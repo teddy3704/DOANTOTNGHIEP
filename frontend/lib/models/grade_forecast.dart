@@ -42,6 +42,11 @@ class ForecastItem {
   );
 }
 
+/// GỌN 3.4: phần trăm kèm thang 10 để con số có đơn vị và ý nghĩa: "75,0% (7,5 / 10)".
+String withTen(double? percent) => percent == null
+    ? formatPercentageVi(percent)
+    : '${formatPercentageVi(percent)} (${(percent / 10).toStringAsFixed(1).replaceAll('.', ',')} / 10)';
+
 enum ForecastOutcome { achieved, feasible, notFeasible, noRemaining }
 
 /// Grade forecast from the server. Projections for other targets or slider values are computed
@@ -118,9 +123,9 @@ class GradeForecast {
       case ForecastOutcome.achieved:
         return 'Bạn đã chắc chắn đạt $t, kể cả khi $n bài còn lại được 0 điểm.';
       case ForecastOutcome.feasible:
-        return 'Bạn cần trung bình ${formatPercentageVi(needFor(target))} ở $n bài còn lại để đạt $t.';
+        return 'Bạn cần trung bình ${withTen(needFor(target))} ở $n bài còn lại để đạt $t.';
       case ForecastOutcome.notFeasible:
-        return 'Không thể đạt $t: kể cả được 100% ở $n bài còn lại, tổng tối đa là ${formatPercentageVi(bestCase)}.';
+        return 'Không thể đạt $t: kể cả được 100% ở $n bài còn lại, tổng tối đa là ${withTen(bestCase)}.';
     }
   }
 }

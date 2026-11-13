@@ -14,6 +14,7 @@ import '../../widgets/learning_health_widgets.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 import '../../widgets/logout_button.dart';
+import '../../widgets/screen_intro.dart';
 import '../../widgets/why_level.dart';
 import '../teacher/advisor_class_screen.dart';
 import '../teacher/class_forecast_section.dart';
@@ -299,18 +300,19 @@ class _SupportTabState extends State<SupportTab> {
     final shown = rows.take(_shown).toList();
     return CourseTabList(
       children: [
+        Intros.support,
         Text(
           data.students.isEmpty
               ? 'Không có sinh viên cần hỗ trợ'
-              : '${data.students.length} sinh viên cần hỗ trợ ở ${flaggedCourses.length} khóa',
+              : '${data.students.length} sinh viên cần hỗ trợ ở ${flaggedCourses.length} học phần',
           key: const Key('support-headline'),
-          style: theme.textTheme.titleMedium,
+          style: theme.textTheme.titleSmall,
         ),
-        Text(
-          'Đỏ $red · Vàng ${data.students.length - red}. '
-          'Vàng từ ${data.thresholds.watch} điểm, Đỏ từ ${data.thresholds.needsSupport} điểm theo dõi.',
-          style: theme.textTheme.bodySmall,
-        ),
+        if (data.students.isNotEmpty)
+          Text(
+            'Mức Đỏ $red · mức Vàng ${data.students.length - red}',
+            style: theme.textTheme.bodySmall,
+          ),
         const SizedBox(height: 8),
         TextField(
           key: const Key('support-search'),
@@ -359,12 +361,12 @@ class _SupportTabState extends State<SupportTab> {
             initialValue: _course,
             isExpanded: true,
             decoration: const InputDecoration(
-              labelText: 'Khóa học',
+              labelText: 'Học phần',
               border: OutlineInputBorder(),
               isDense: true,
             ),
             items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('Tất cả khóa')),
+              const DropdownMenuItem<int?>(value: null, child: Text('Tất cả học phần')),
               for (final c in flaggedCourses)
                 DropdownMenuItem<int?>(
                   value: c.courseId,
@@ -469,7 +471,7 @@ class SupportRow extends StatelessWidget {
                       [
                         DemoDisplayNames.course(s.courseLabel),
                         if (s.metrics.overdue > 0) '${s.metrics.overdue} bài quá hạn',
-                        if (s.courseCount > 1) '${s.courseCount} khóa',
+                        if (s.courseCount > 1) '${s.courseCount} học phần',
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
                       maxLines: 2,
@@ -484,7 +486,6 @@ class SupportRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Text('${s.score}', style: theme.textTheme.titleMedium),
               const Icon(Icons.chevron_right),
             ],
           ),
@@ -530,9 +531,27 @@ class SupportStudentScreen extends StatelessWidget {
         child: CourseTabList(
           children: [
             Text(
-              'Mức ${student.level?.label ?? 'chưa rõ'} · ${student.score} điểm theo dõi'
-              '${courses.length > 1 ? ' · có nguy cơ ở ${courses.length} khóa' : ''}',
+              'Mức ${student.level?.label ?? 'chưa rõ'} · ${student.topReason}'
+              '${courses.length > 1 ? ' · có nguy cơ ở ${courses.length} học phần' : ''}',
               style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 8),
+            // GỌN 5: hành động chính ngay đầu màn (2 lần bấm từ danh sách).
+            FilledButton.icon(
+              key: const Key('support-remind-top'),
+              onPressed: () => remindOne(
+                context,
+                api: api,
+                courseId: courses.first.courseId,
+                userId: student.userId,
+                facts: _facts(courses.first),
+              ),
+              icon: const Icon(Icons.notifications_active_outlined),
+              label: Text(
+                courses.length > 1
+                    ? 'Nhắc riêng (${DemoDisplayNames.course(courses.first.courseLabel)})'
+                    : 'Nhắc riêng',
+              ),
             ),
             for (final c in courses) ...[
               SectionHeader(DemoDisplayNames.course(c.courseName)),
@@ -574,6 +593,7 @@ class SupportStudentScreen extends StatelessWidget {
                     ),
                   ),
                 ),
+              if (c != courses.first)
               FilledButton.icon(
                 key: Key('support-remind-${c.courseId}'),
                 onPressed: () => remindOne(
@@ -827,12 +847,13 @@ class _ForecastTabState extends State<ForecastTab> {
         );
         return CourseTabList(
           children: [
+            Intros.forecast,
             DropdownButtonFormField<int>(
               key: const Key('teacher-forecast-course'),
               initialValue: course.courseId,
               isExpanded: true,
               decoration: const InputDecoration(
-                labelText: 'Khóa học',
+                labelText: 'Học phần',
                 border: OutlineInputBorder(),
               ),
               items: [

@@ -9,6 +9,10 @@ class AppSettings {
   static const _themeKey = 'theme_mode';
   static const _onboardingKey = 'onboarding_seen';
   static const _presentationKey = 'presentation_mode';
+  static const _lmsDiffKey = 'show_lms_diff';
+
+  /// GỌN: dòng "Khác LMS" dưới câu hỏi của mỗi màn nổi bật. Mặc định hiện; ẩn trong Cá nhân › Cài đặt.
+  static final ValueNotifier<bool> showLmsDiff = ValueNotifier(true);
 
   /// TINH-GON C2: "Chế độ trình chiếu" của giảng viên. Bật thì ứng dụng xin máy chủ trả "SV nn" thay MSSV.
   /// Chỉ xin THÊM ẩn danh; máy chủ bắt buộc ẩn danh (force-anonymize) thì tắt ở đây cũng không có tác dụng.
@@ -33,6 +37,7 @@ class AppSettings {
       );
       onboardingSeen = p.getBool(_onboardingKey) ?? false;
       presentationMode.value = p.getBool(_presentationKey) ?? false;
+      showLmsDiff.value = p.getBool(_lmsDiffKey) ?? true;
     } catch (e) {
       debugPrint('App settings: $e');
     }
@@ -59,6 +64,15 @@ class AppSettings {
       );
     } catch (e) {
       debugPrint('Presentation save: $e');
+    }
+  }
+
+  static Future<void> setShowLmsDiff(bool on) async {
+    showLmsDiff.value = on;
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_lmsDiffKey, on);
+    } catch (e) {
+      debugPrint('Lms diff save: $e');
     }
   }
 

@@ -16,7 +16,9 @@ import '../../widgets/learning_widgets.dart';
 import '../../widgets/logout_button.dart';
 import '../../widgets/moodle_button.dart';
 import '../../widgets/offline_banner.dart';
+import '../../widgets/screen_intro.dart';
 import '../../widgets/why_level.dart';
+import '../onboarding_screen.dart';
 import '../student/achievements_screen.dart';
 import '../student/calendar_screen.dart';
 import '../student/flashcard_review_screen.dart';
@@ -263,13 +265,15 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
           final tasks = tasksSnap.data ?? const <StudentTask>[];
           return CourseTabList(
             children: [
+              Intros.overview,
               if (health.hasError)
                 CourseLoadError(onRetry: _refresh)
               else
                 _warning(health.data!, tasks),
-              SectionHeader(DataProfile.isReal
-                  ? 'Việc ưu tiên · Học kỳ hiện tại'
-                  : 'Việc ưu tiên'),
+              SectionHeader(
+                'Việc ưu tiên'
+                '${tasks.any((t) => t.isDone) ? ' · đã xong ${tasks.where((t) => t.isDone).length}' : ''}',
+              ),
               if (tasksSnap.hasError)
                 CourseLoadError(onRetry: _refresh)
               else
@@ -286,8 +290,8 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
   Widget _warning(LearningHealthOverview data, List<StudentTask> tasks) {
     if (data.courses.isEmpty) {
       return const EmptyState(
-        'Chưa có khóa học trong học kỳ này',
-        subtitle: 'Cảnh báo sẽ xuất hiện khi khóa học có bài được giao.',
+        'Chưa có học phần nào trên LMS trong học kỳ này',
+        subtitle: 'Cảnh báo sẽ xuất hiện khi học phần có bài được giao trên LMS.',
       );
     }
     final warned = data.courses
@@ -298,7 +302,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
       return HealthSummaryTile(
         key: const Key('overview-all-green'),
         level: HealthLevel.green,
-        title: 'Tất cả khóa học đang ở mức Xanh',
+        title: 'Tất cả học phần đang ở mức Xanh',
         summary: 'Hãy giữ nhịp nộp bài đúng hạn. ${data.summary}.',
       );
     }
@@ -316,9 +320,16 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                'Cảnh báo cao nhất · mức ${top.level!.label}',
-                style: theme.textTheme.labelLarge?.copyWith(color: fg),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Cảnh báo cao nhất · mức ${top.level!.label}',
+                      style: theme.textTheme.labelLarge?.copyWith(color: fg),
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: fg, semanticLabel: 'Xem vì sao'),
+                ],
               ),
               const SizedBox(height: 4),
               Text(
@@ -329,7 +340,8 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
               if (next != null) ...[
                 const SizedBox(height: 6),
                 Text(
-                  next.title,
+                  improvementFact(next),
+                  key: const Key('overview-next-step'),
                   style: theme.textTheme.bodyMedium?.copyWith(color: fg),
                 ),
               ],
@@ -339,17 +351,13 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
                 runSpacing: 4,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  FilledButton.tonal(
-                    key: const Key('overview-open-warning'),
-                    onPressed: () => _open(top, tasks),
-                    child: const Text('Xem chi tiết'),
-                  ),
+                  _primaryAction(top, tasks),
                   if (warned.length > 1)
                     TextButton(
                       key: const Key('overview-other-warnings'),
                       onPressed: () => _others(warned.skip(1).toList(), tasks),
                       child: Text(
-                        'Còn ${warned.length - 1} khóa khác cần chú ý',
+                        'Còn ${warned.length - 1} học phần khác cần chú ý',
                         style: TextStyle(color: fg),
                       ),
                     ),
@@ -359,6 +367,38 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
           ),
         ),
       ),
+    );
+  }
+
+  /// GỌN 4.4: đúng một nút hành động chính cho cảnh báo — mở bài quá hạn sớm nhất trên LMS, nếu không thì xem điểm cần đạt.
+  Widget _primaryAction(CourseHealth top, List<StudentTask> tasks) {
+    final now = DateTime.now();
+    final overdue = StudentTask.sorted(
+      tasks
+          .where(
+            (t) =>
+                t.courseId == top.courseId &&
+                t.isOverdue(now) &&
+                !t.isDone &&
+                moodleActivityUri(t.moodlePath, t.courseModuleId) != null,
+          )
+          .toList(),
+      now,
+    );
+    if (overdue.isNotEmpty) {
+      final t = overdue.first;
+      return FilledButton.icon(
+        key: const Key('overview-primary-action'),
+        onPressed: () => openMoodle(context, t.moodlePath, t.courseModuleId),
+        icon: const Icon(Icons.open_in_new, size: 18),
+        label: const Text('Mở bài trên LMS'),
+      );
+    }
+    return FilledButton.icon(
+      key: const Key('overview-primary-action'),
+      onPressed: () => widget.onForecast(top.courseId),
+      icon: const Icon(Icons.calculate_outlined, size: 18),
+      label: const Text('Xem điểm cần đạt'),
     );
   }
 
@@ -392,20 +432,10 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
       tasks.where((t) => t.isPending).toList(),
       now,
     ).take(3).toList();
-    final done = tasks.where((t) => t.isDone).length;
     return [
       if (pending.isEmpty)
         const EmptyState('Bạn đã hoàn thành tất cả việc cần làm'),
       ...pending.map((t) => CompactTaskTile(task: t, now: now)),
-      if (done > 0)
-        Padding(
-          padding: const EdgeInsets.only(top: 2, bottom: 4),
-          child: Text(
-            'Đã xong $done việc.',
-            key: const Key('overview-done-count'),
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
     ];
   }
 }
@@ -456,7 +486,7 @@ class _GpaHomeCardState extends State<GpaHomeCard> {
         key: const Key('gpa-card'),
         child: ListTile(
           leading: const Icon(Icons.school_outlined),
-          title: Text('GPA tích lũy ${vn(s.cumulativeGpa4)}'),
+          title: Text('GPA tích lũy ${vn(s.cumulativeGpa4)} / 4'),
           subtitle: Text(
             '${vn(s.cumulativeCredits, 0)} tín chỉ · xem GPA dự kiến',
           ),
@@ -545,7 +575,7 @@ class CourseStatusScreen extends StatelessWidget {
                 key: const Key('status-open-forecast'),
                 onPressed: onForecast,
                 icon: const Icon(Icons.calculate_outlined),
-                label: const Text('Xem điểm cần đạt của khóa này'),
+                label: const Text('Xem điểm cần đạt'),
               ),
             if (AppFeatures.showConfidence)
               Padding(
@@ -681,8 +711,12 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
             }
             return Column(
               children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Intros.target,
+                ),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
                   child: DropdownButtonFormField<int>(
                     key: const Key('forecast-course-picker'),
                     initialValue: course.id,
@@ -749,6 +783,7 @@ class GpaTab extends StatelessWidget {
       key: const Key('gpa-tab-list'),
       padding: const EdgeInsets.all(16),
       children: [
+        Intros.gpa,
         const SectionHeader('Học kỳ'),
         TermSection(api: api, onOpenCourse: onForecast),
         const SectionHeader('GPA dự kiến'),
@@ -837,6 +872,30 @@ class PersonalTab extends StatelessWidget {
           ),
         ),
         const _ThemeTile(),
+        const Divider(),
+        const ListTile(
+          dense: true,
+          title: Text('Cài đặt'),
+        ),
+        ValueListenableBuilder<bool>(
+          valueListenable: AppSettings.showLmsDiff,
+          builder: (context, on, _) => SwitchListTile(
+            key: const Key('setting-lms-diff'),
+            secondary: const Icon(Icons.info_outline),
+            title: const Text('Hiện dòng "Khác LMS"'),
+            subtitle: const Text('Dòng ngắn dưới câu hỏi của mỗi màn chính'),
+            value: on,
+            onChanged: AppSettings.setShowLmsDiff,
+          ),
+        ),
+        ListTile(
+          key: const Key('personal-intro'),
+          leading: const Icon(Icons.slideshow_outlined),
+          title: const Text('Xem lại giới thiệu'),
+          subtitle: const Text('Ứng dụng làm gì mà LMS và Portal chưa có'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () => _push(context, const OnboardingScreen()),
+        ),
         ExpansionTile(
           key: const Key('personal-other-tools'),
           leading: const Icon(Icons.apps_outlined),
@@ -902,19 +961,21 @@ class CompactTaskTile extends StatelessWidget {
     final theme = Theme.of(context);
     final overdue = task.isOverdue(now) && !task.isDone;
     final soon = !overdue && task.isDueSoon(now);
+    // GỌN 4.2: Xanh, Vàng, Đỏ chỉ dành cho mức cảnh báo; trạng thái việc dùng biểu tượng và chữ.
+    final muted = theme.colorScheme.onSurfaceVariant;
     final (icon, color, status) = task.isDone
-        ? (Icons.check_circle_outline, Colors.green.shade700, 'Đã xong')
+        ? (Icons.check_circle_outline, muted, 'Đã xong')
         : overdue
-        ? (Icons.error_outline, theme.colorScheme.error, 'Quá hạn')
+        ? (Icons.error_outline, theme.colorScheme.onSurface, 'Quá hạn')
         : soon
-        ? (Icons.schedule, Colors.orange.shade800, 'Sắp đến hạn')
-        : (Icons.radio_button_unchecked, theme.colorScheme.outline, 'Chưa đến hạn');
+        ? (Icons.schedule, muted, 'Sắp đến hạn')
+        : (Icons.radio_button_unchecked, muted, 'Chưa đến hạn');
     final link = moodleActivityUri(task.moodlePath, task.courseModuleId) != null;
     return Card(
       key: Key('compact-task-${task.sourceId ?? task.title}'),
       margin: const EdgeInsets.symmetric(vertical: 3),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+        padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(
           children: [
             Icon(icon, color: color, size: 22),
@@ -936,10 +997,10 @@ class CompactTaskTile extends StatelessWidget {
                       if (task.courseName != null)
                         DemoDisplayNames.course(task.courseName!),
                     ].join(' · '),
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodySmall?.copyWith(
-                      color: overdue ? theme.colorScheme.error : null,
+                      fontWeight: overdue ? FontWeight.w600 : null,
                     ),
                   ),
                 ],

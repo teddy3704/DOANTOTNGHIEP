@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/app_features.dart';
 import '../../../core/data_profile.dart';
 
 import '../../../core/gpa_simulator.dart';
@@ -117,8 +118,8 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    PortalStat('GPA hiện tại', vn(s.gpa4)),
-                    PortalStat('GPA dự kiến', vn(r.projectedGpa)),
+                    PortalStat('GPA hiện tại', '${vn(s.gpa4)} / 4'),
+                    PortalStat('GPA dự kiến', '${vn(r.projectedGpa)} / 4'),
                     if (s.gpa4 != null && r.projectedGpa != null)
                       PortalStat(
                         'Thay đổi',
@@ -291,13 +292,43 @@ class _CoursePicker extends StatelessWidget {
     final lms = course.lmsCourseName != null;
     final details = [
       course.improvement
-          ? 'Học cải thiện ${course.credits} TC (thay điểm cũ ${vn(course.previousScore4)} nếu cao hơn)'
-          : '${course.credits} TC',
+          ? 'Học cải thiện ${course.credits} tín chỉ (thay điểm cũ ${vn(course.previousScore4)} / 4 nếu cao hơn)'
+          : '${course.credits} tín chỉ',
       if (lms) 'LMS: ${course.lmsCourseName}',
       if (course.forecastPercent != null)
-        'hiện ${vn(course.forecastPercent, 1)}%',
+        'điểm hiện có ${vn(course.forecastPercent, 1)}%',
       if (!lms && course.status == ProgramStatus.inProgress) 'Đang học',
     ].join(' · ');
+    // GỌN 5: bản gọn chọn điểm bằng nút (một lần bấm), bản đầy đủ giữ danh sách thả xuống.
+    if (AppFeatures.compact) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(course.name, style: Theme.of(context).textTheme.titleSmall),
+              Text(details, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 6),
+              Wrap(
+                key: Key('pick-${course.code}'),
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final l in letters)
+                    ChoiceChip(
+                      key: Key('pick-${course.code}-$l'),
+                      label: Text(l),
+                      selected: value == l,
+                      onSelected: (on) => onChanged(on ? l : null),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Card(
       child: ListTile(
         leading: Icon(

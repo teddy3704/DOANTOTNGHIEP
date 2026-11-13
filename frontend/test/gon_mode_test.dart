@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lms_mobile_app/core/app_features.dart';
 import 'package:lms_mobile_app/core/app_settings.dart';
+import 'package:lms_mobile_app/core/theme/app_theme.dart';
 import 'package:lms_mobile_app/models/grade_forecast.dart';
 import 'package:lms_mobile_app/models/learning_health.dart';
 import 'package:lms_mobile_app/models/teacher_support.dart';
@@ -100,8 +101,15 @@ MockClient _studentApi({bool portalLinked = true, bool healthFails = false, Obje
     return _json({
       'gpa4': 2.3, 'credits': 135, 'remainingCredits': 18,
       'bands': [{'name': 'Khá', 'min': 2.5}, {'name': 'Trung bình', 'min': 2.0}],
-      'conversion': [{'letter': 'A', 'min10': 8.5, 'score4': 4.0}, {'letter': 'B', 'min10': 7.0, 'score4': 3.0}],
-      'courses': [],
+      'conversion': [
+        {'letter': 'A', 'min10': 8.5, 'score4': 4.0},
+        {'letter': 'B', 'min10': 7.0, 'score4': 3.0},
+        {'letter': 'D', 'min10': 4.0, 'score4': 1.0},
+      ],
+      'courses': [
+        {'code': '20CT2202', 'name': 'Phát triển ứng dụng Desktop', 'credits': 4, 'status': 'IN_LMS',
+          'improvement': true, 'previousScore4': 1.0},
+      ],
     });
   }
   if (p.endsWith('/learning-health')) {
@@ -242,14 +250,14 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.textContaining('Phát triển ứng dụng Desktop: 3 bài quá hạn'), findsOneWidget);
-        expect(find.textContaining('Còn 1 khóa khác cần chú ý'), findsOneWidget);
+        expect(find.textContaining('Còn 1 học phần khác cần chú ý'), findsOneWidget);
         final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
         final viewport = scrollable.position.viewportDimension;
         // 1,5 màn ở cỡ chữ 1,0; chữ phóng to 1,3 thì nội dung cao thêm tương ứng.
         expect(scrollable.position.maxScrollExtent + viewport, lessThanOrEqualTo(832 * 1.5 * scale + 1),
             reason: 'Tổng quan dài ${scrollable.position.maxScrollExtent + viewport} dp');
         await _see(tester, find.byKey(const Key('gpa-card')));
-        expect(find.text('Đã xong 1 việc.'), findsOneWidget);
+        expect(find.text('Việc ưu tiên · đã xong 1'), findsOneWidget);
         expect(tester.takeException(), isNull);
       });
     }
@@ -258,7 +266,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byKey(const Key('overview-open-warning')));
+      await tester.tap(find.byKey(const Key('overview-top-cause')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('why-level')), findsOneWidget);
       expect(find.text('Tổng: 80/100 điểm · mức Đỏ'), findsOneWidget);
@@ -396,9 +404,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('gon-teacher-nav')), findsOneWidget);
-        expect(find.text('3 sinh viên cần hỗ trợ ở 1 khóa'), findsOneWidget);
+        expect(find.text('3 sinh viên cần hỗ trợ ở 1 học phần'), findsOneWidget);
         expect(find.text('2212472'), findsOneWidget);
-        expect(find.text('Thiếu MSSV'), findsOneWidget);
+        final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
+        await tester.scrollUntilVisible(find.text('Thiếu MSSV'), 200, scrollable: list);
+        await tester.drag(list, const Offset(0, 3000));
+        await tester.pumpAndSettle();
         await tester.enterText(find.byKey(const Key('support-search')), '221249');
         await tester.pumpAndSettle();
         expect(find.text('2212472'), findsNothing);
@@ -417,10 +428,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('2212472'));
       await tester.pumpAndSettle();
+      expect(find.byKey(const Key('support-remind-top')), findsOneWidget);
       expect(find.byKey(const Key('why-level')), findsOneWidget);
-      expect(find.textContaining('quá hạn 5 ngày'), findsOneWidget);
+      await _see(tester, find.textContaining('quá hạn 5 ngày'));
       await _see(tester, find.text('Đề xuất hỗ trợ'));
-      await _see(tester, find.byKey(const Key('support-remind-1')));
       await _see(tester, find.byKey(const Key('support-notes')));
       expect(find.text('Chưa có ghi chú về sinh viên này.'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -513,5 +524,145 @@ void main() {
       await openGpa(tester, _studentApi(terms: 'fail'));
       expect(find.text('Thử lại'), findsWidgets);
     });
+  });
+
+  group('Số lần bấm (GỌN 5)', () {
+    late int taps;
+    Future<void> tap(WidgetTester tester, Finder f) async {
+      taps++;
+      await tester.ensureVisible(f);
+      await tester.pumpAndSettle();
+      await tester.tap(f);
+      await tester.pumpAndSettle();
+    }
+
+    Future<void> student(WidgetTester tester) async {
+      taps = 0;
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pumpAndSettle();
+    }
+
+    Finder nav(IconData icon) =>
+        find.descendant(of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(icon));
+
+    testWidgets('1. học phần nào đang nguy cơ và vì sao: 0 lần bấm', (tester) async {
+      await student(tester);
+      expect(find.textContaining('Phát triển ứng dụng Desktop: 3 bài quá hạn'), findsOneWidget);
+      expect(find.byKey(const Key('overview-next-step')), findsOneWidget);
+      expect(find.textContaining('điểm theo dõi'), findsNothing, reason: 'không đưa điểm nội bộ lên màn chính');
+      expect(taps, 0);
+    });
+
+    testWidgets('2. điểm cần đạt của một học phần: 2 lần bấm', (tester) async {
+      await student(tester);
+      await tap(tester, nav(Icons.school_outlined));
+      await tap(tester, find.byKey(const Key('term-course-20CT2202')));
+      expect(find.byKey(const Key('forecast-conclusion')), findsOneWidget);
+      expect(find.textContaining('(4,0 / 10)'), findsOneWidget, reason: 'con số có đơn vị');
+      expect(taps, 2);
+    });
+
+    testWidgets('3. GPA nếu được B rồi xóa giả định: 3 lần bấm', (tester) async {
+      await student(tester);
+      await tap(tester, nav(Icons.school_outlined));
+      // Cuộn không phải lần bấm.
+      await tester.scrollUntilVisible(find.byKey(const Key('pick-20CT2202-B')), 200,
+          scrollable: find.descendant(of: find.byKey(const Key('gpa-tab-list')), matching: find.byType(Scrollable)).first);
+      await tap(tester, find.byKey(const Key('pick-20CT2202-B')));
+      expect(find.text('2,36 / 4'), findsOneWidget, reason: '(2,3 × 135 + 4 × (3 − 1)) ÷ 135');
+      await tap(tester, find.text('Xóa giả định'));
+      expect(find.text('2,30 / 4'), findsWidgets);
+      expect(taps, 3);
+    });
+
+    testWidgets('4. đủ học phần của học kỳ hiện tại: 1 lần bấm', (tester) async {
+      await student(tester);
+      await tap(tester, nav(Icons.school_outlined));
+      expect(find.text('HK1 2026-2027 (hiện tại)'), findsOneWidget);
+      expect(find.text('3 học phần · 7 tín chỉ · 2 đang học'), findsOneWidget);
+      expect(taps, 1);
+    });
+
+    MockClient teacherApi() => MockClient((r) async {
+      final p = r.url.path;
+      if (p.endsWith('/support')) {
+        return _json({
+          'thresholds': {'watch': 30, 'needsSupport': 60, 'max': 100},
+          'courses': [{'courseId': 1, 'courseName': 'Lập trình hướng đối tượng', 'studentCount': 40, 'flagged': 1}],
+          'students': [
+            {
+              'userid': 1, 'fullname': '2212472', 'courseId': 1, 'courseName': 'Lập trình hướng đối tượng',
+              'courseShortname': 'OOP-K49A', 'score': 80, 'level': 'RED',
+              'reasons': [{'points': 30, 'label': '3 bài quá hạn (≥3 bài)', 'code': 'OVERDUE'}],
+              'metrics': {'overdueTasks': 3}, 'improvements': [], 'suggestions': [], 'tasks': [], 'courseCount': 1,
+            },
+          ],
+        });
+      }
+      if (p.endsWith('/notifications') || p.endsWith('/notes')) return _json([]);
+      return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
+    });
+
+    testWidgets('5–6. giảng viên: ai cần giúp và vì sao (0), soạn nhắc riêng (2, không gửi)', (tester) async {
+      taps = 0;
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
+      await tester.pumpAndSettle();
+      expect(find.text('2212472'), findsOneWidget);
+      expect(find.text('3 bài quá hạn (≥3 bài)'), findsOneWidget);
+      expect(find.text('80'), findsNothing, reason: 'điểm theo dõi chỉ nằm trong màn Vì sao');
+      expect(taps, 0);
+      await tap(tester, find.text('2212472'));
+      await tap(tester, find.byKey(const Key('support-remind-top')));
+      expect(find.text('Gửi'), findsOneWidget);
+      expect(taps, 2);
+      await tester.tap(find.text('Hủy'));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('Chế độ tối, 384 dp', () {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('các màn chính không tràn (chữ $scale)', (tester) async {
+        await _phone(tester, textScale: scale);
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: StudentMainScreen(apiService: testApi(client: _studentApi())),
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        for (final icon in [Icons.calculate_outlined, Icons.school_outlined, Icons.person_outline]) {
+          await tester.tap(find.descendant(of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(icon)));
+          await tester.pumpAndSettle();
+          expect(tester.takeException(), isNull);
+        }
+      });
+    }
+  });
+
+  testWidgets('giới thiệu bản gọn: 3 trang về điểm khác LMS, có Bỏ qua', (tester) async {
+    await _phone(tester);
+    await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(Icons.person_outline)));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('personal-intro')));
+    await tester.tap(find.byKey(const Key('personal-intro')));
+    await tester.pumpAndSettle();
+    expect(find.text('Ứng dụng làm gì mà LMS và Portal chưa có'), findsOneWidget);
+    expect(find.text('Cảnh báo sớm kèm lý do'), findsOneWidget);
+    expect(find.byKey(const Key('onboarding-skip')), findsOneWidget);
+  });
+
+  testWidgets('dòng "Khác LMS" mặc định hiện, ẩn được trong Cá nhân', (tester) async {
+    await _phone(tester);
+    await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+    await tester.pumpAndSettle();
+    expect(find.text('Khác LMS: LMS không cho bạn biết học phần nào đang nguy cơ và vì sao.'), findsOneWidget);
+    AppSettings.showLmsDiff.value = false;
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lms-diff')), findsNothing);
+    AppSettings.showLmsDiff.value = true;
   });
 }

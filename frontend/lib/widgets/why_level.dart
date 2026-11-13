@@ -139,6 +139,13 @@ class WhyLevelTable extends StatelessWidget {
   }
 }
 
+/// GỌN 3.1: nói bằng sự việc trên màn chính — "Nộp 1 trong 3 bài quá hạn để lên mức Xanh." (không đưa điểm theo dõi ra ngoài).
+String improvementFact(HealthImprovement i) {
+  final cut = i.title.indexOf(' thì điểm');
+  final what = cut > 0 ? i.title.substring(0, cut) : i.title;
+  return i.levelTo.isEmpty ? what : '$what để lên mức ${i.levelTo}.';
+}
+
 /// TINH-GON 3.1: "Làm gì để lên mức tốt hơn", mỗi dòng có số điểm trước và sau (server tính bằng RiskScore).
 class ImprovementList extends StatelessWidget {
   final List<HealthImprovement> items;
