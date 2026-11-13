@@ -1,4 +1,8 @@
+import '../../widgets/metric_detail_sheet.dart';
+import '../../models/student_course.dart';
+import 'student_course_detail_screen.dart';
 import '../../widgets/chart_axis.dart';
+import '../../core/display_text.dart';
 import '../../core/data_profile.dart';
 import '../../core/theme/app_colors.dart';
 import 'achievements_screen.dart';
@@ -126,30 +130,118 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
       childAspectRatio: 1.3,
       children: [
         MetricCard(
+          key: const Key('analytics-tile-courses'),
           title: 'Khóa học',
           value: '${summary.courseCount ?? 0}',
           icon: Icons.school,
           iconColor: Theme.of(context).colorScheme.primary,
+          onTap: () => _explain(
+            'Khóa học',
+            '${summary.courseCount ?? 0}',
+            'Số khóa học bạn đang được ghi danh trên LMS và có trong dữ liệu của ứng dụng. '
+                'Danh sách đầy đủ ở thẻ Khóa học trên thanh dưới.',
+          ),
         ),
         MetricCard(
+          key: const Key('analytics-tile-streak'),
           title: DataProfile.streak,
           value: '${streak.currentDays} ngày',
           icon: Icons.local_fire_department,
           iconColor: Colors.orange,
+          onTap: () => _explain(
+            DataProfile.streak,
+            '${streak.currentDays} ngày',
+            '${DataProfile.isReal ? 'Số ngày liên tiếp có ít nhất một lần nộp bài hoặc làm bài kiểm tra' : 'Số ngày liên tiếp có ít nhất một hoạt động học tập được LMS ghi nhận'}, '
+                'tính lùi từ hôm nay (hoặc từ hôm qua nếu hôm nay chưa có). '
+                'Chuỗi dài nhất trong 180 ngày qua: ${streak.longestDays} ngày.',
+          ),
         ),
         MetricCard(
+          key: const Key('analytics-tile-progress'),
           title: DataProfile.averageProgress,
-          value: '${(summary.averageProgress ?? 0).toStringAsFixed(1)}%',
+          value: formatPercentageVi(summary.averageProgress),
           icon: Icons.trending_up,
           iconColor: Colors.green,
+          onTap: () => _progressDetail(summary.averageProgress),
         ),
         MetricCard(
+          key: const Key('analytics-tile-active-days'),
           title: DataProfile.activeDays,
           value: '${summary.activeDays ?? 0}',
           icon: Icons.calendar_today,
           iconColor: Colors.purple,
+          onTap: () => _explain(
+            DataProfile.activeDays,
+            '${summary.activeDays ?? 0}',
+            '${DataProfile.isReal ? 'Số ngày có ít nhất một lần nộp bài hoặc làm bài kiểm tra' : 'Số ngày có ít nhất một hoạt động học tập'} '
+                'trong 8 tuần gần nhất, đếm từ bản đồ theo ngày ở phía dưới.',
+          ),
         ),
       ],
+    );
+  }
+
+  /// What a summary figure means and where it comes from.
+  void _explain(String title, String value, String text) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        useSafeArea: true,
+        isScrollControlled: true,
+        builder: (sheet) => SingleChildScrollView(
+          key: const Key('analytics-explain-sheet'),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: Theme.of(
+                  sheet,
+                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                value,
+                style: Theme.of(sheet).textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                text,
+                style: TextStyle(
+                  fontSize: 13.5,
+                  color: sheet.muted,
+                  height: 1.35,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
+  /// Same per-course sheet as the Home progress tile.
+  Future<void> _progressDetail(double? shown) async {
+    List<StudentCourse> courses;
+    try {
+      courses = await _api.getStudentCourses();
+    } catch (_) {
+      courses = const [];
+    }
+    if (!mounted) return;
+    await showHomeMetricSheet(
+      context,
+      metric: HomeMetric.progress,
+      shown: shown,
+      courses: courses,
+      onCourse: (c) => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) =>
+              StudentCourseDetailScreen(course: c, apiService: _api),
+        ),
+      ),
     );
   }
 
@@ -191,7 +283,7 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '${summary.activeGoals ?? 0} đang HĐ • ${summary.achievedGoals ?? 0} đã đạt',
+                        '${summary.activeGoals ?? 0} đang thực hiện • ${summary.achievedGoals ?? 0} đã đạt',
                         style: TextStyle(color: context.muted, fontSize: 13),
                       ),
                     ],
@@ -315,6 +407,25 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
                     ),
                   ),
                   borderData: FlBorderData(show: false),
+                  // Touch a point: which week and how many graded activities were completed.
+                  lineTouchData: LineTouchData(
+                    touchTooltipData: LineTouchTooltipData(
+                      fitInsideHorizontally: true,
+                      fitInsideVertically: true,
+                      getTooltipItems: (spots) => [
+                        for (final s in spots)
+                          LineTooltipItem(
+                            'Tuần từ ${points[s.x.toInt()].weekStart.day}/${points[s.x.toInt()].weekStart.month}\n'
+                            '${s.y.toInt()} ${DataProfile.isReal ? 'hoạt động có chấm điểm đã hoàn thành' : 'bài đã hoàn thành'}',
+                            const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                   minX: 0,
                   maxX: (points.length - 1).toDouble(),
                   minY: 0,
@@ -609,15 +720,23 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
                             .clamp(0.2, 1.0);
                   }
 
-                  return Tooltip(
-                    message:
-                        '${day.date.day}/${day.date.month}: ${DataProfile.activityCount(day.events)}',
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: day.events > 0
-                            ? Colors.green.withValues(alpha: opacity)
-                            : Colors.grey.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(4),
+                  final label =
+                      'Ngày ${day.date.day}/${day.date.month}/${day.date.year}: ${DataProfile.activityCount(day.events)}';
+                  // Tap a day: its date and count (the app has no per-day task list).
+                  return GestureDetector(
+                    key: Key('heatmap-day-$index'),
+                    onTap: () => ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(SnackBar(content: Text(label))),
+                    child: Tooltip(
+                      message: label,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: day.events > 0
+                              ? Colors.green.withValues(alpha: opacity)
+                              : Colors.grey.withValues(alpha: 0.1),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
                     ),
                   );
