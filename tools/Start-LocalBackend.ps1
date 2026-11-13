@@ -5,7 +5,9 @@ param(
     # A real deployment keeps the default 10 minutes and no warm-up.
     [switch]$DemoCache,
     # TINH-GON C2: app.privacy.force-anonymize=true (luôn "SV nn" trên màn giảng viên).
-    [switch]$ForceAnonymize
+    [switch]$ForceAnonymize,
+    # TINH-GON 4: không làm nóng bộ nhớ đệm khi khởi động (để đo thời gian "lần đầu" bằng tools\Measure-Gon.ps1).
+    [switch]$NoCacheWarm
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Use-LocalToolchain.ps1')
@@ -63,6 +65,7 @@ if ($authBlock -and $authBlock.users) {
     foreach ($u in $authBlock.users) { $redact += [string]$u.bcrypt }
 }
 if ($ForceAnonymize) { $app.privacy = @{ 'force-anonymize' = $true } }
+if ($NoCacheWarm) { $app.'real-warm' = @{ enabled = $false } }
 if ($app.Count -gt 0) { $portalJson = @{ app = $app } | ConvertTo-Json -Depth 10 -Compress }
 if ($config.PORTAL) {
     $redact += [string]$config.PORTAL.apiKey
