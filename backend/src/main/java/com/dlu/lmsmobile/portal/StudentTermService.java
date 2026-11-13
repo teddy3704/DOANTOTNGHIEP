@@ -27,6 +27,7 @@ public class StudentTermService {
     private final JdbcTemplate jdbc;
     private final LearningHealthService health;
     private volatile Boolean hasView;
+    private volatile Boolean hasOtherFaculty;
 
     public StudentTermService(LocalTranscriptService local, JdbcTemplate jdbc, LearningHealthService health) {
         this.local = local;
@@ -34,8 +35,15 @@ public class StudentTermService {
         this.health = health;
     }
 
-    /** One enrolled LMS course with its term (null = unknown) and course code (null = none). */
-    public record LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress) {
+    /**
+     * One enrolled LMS course with its term (null = unknown) and course code (null = none). {@code noGradeData}: a course
+     * of another faculty (lms_mobile_group_real_v2 only) - the class exists on the LMS but the export has no grades for it,
+     * so the app says "Có lớp trên LMS, chưa có điểm trong dữ liệu" and does not open Điểm cần đạt.
+     */
+    public record LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress, boolean noGradeData) {
+        public LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress) {
+            this(courseId, name, code, termKey, inProgress, false);
+        }
     }
 
     /** Short warning of a course (current term only): level RED/YELLOW/GREEN and the heaviest reason. */
@@ -55,6 +63,33 @@ public class StudentTermService {
             hasView = v;
         }
         return v;
+    }
+
+    /** derived.other_faculty_enrolments exists only on lms_mobile_group_real_v2 (database/real/70_other_faculty.sql). */
+    boolean otherFacultyView() {
+        Boolean v = hasOtherFaculty;
+        if (v == null) {
+            try {
+                v = Boolean.TRUE.equals(jdbc.queryForObject("SELECT to_regclass('derived.other_faculty_enrolments') IS NOT NULL", Boolean.class));
+            } catch (RuntimeException e) {
+                v = false;
+            }
+            hasOtherFaculty = v;
+        }
+        return v;
+    }
+
+    /** Other-faculty classes of this student (v2 only): course info and enrolment, never grades. */
+    List<LmsCourse> otherFacultyCourses(Long userId) {
+        if (!otherFacultyView()) return List.of();
+        List<LmsCourse> out = new ArrayList<>();
+        for (Map<String, Object> r : jdbc.queryForList("""
+                SELECT courseid, course_name, course_code, term_key FROM derived.other_faculty_enrolments
+                WHERE userid = ? ORDER BY courseid""", userId)) {
+            out.add(new LmsCourse(((Number) r.get("courseid")).longValue(), Objects.toString(r.get("course_name"), "Khóa học"),
+                (String) r.get("course_code"), (String) r.get("term_key"), false, true));
+        }
+        return out;
     }
 
     List<LmsCourse> lmsCourses(Long userId) {
@@ -90,8 +125,10 @@ public class StudentTermService {
 
     public Map<String, Object> terms(Long userId) {
         Optional<LocalTranscriptService.Parsed> parsed = local.parsed(userId);
+        List<LmsCourse> lms = new ArrayList<>(lmsCourses(userId));
+        lms.addAll(otherFacultyCourses(userId));
         return merge(parsed.map(LocalTranscriptService.Parsed::terms).orElse(List.of()), parsed.isPresent(),
-            lmsCourses(userId), parsed.isPresent() ? local.manualLinks(userId) : Map.of(), warnings(userId));
+            lms, parsed.isPresent() ? local.manualLinks(userId) : Map.of(), warnings(userId));
     }
 
     // ------------------------------------------------------------------ pure merge
@@ -207,7 +244,7 @@ public class StudentTermService {
         m.put("code", c.code());
         m.put("name", c.name());
         m.put("credits", null);
-        m.put("status", c.inProgress() ? "IN_PROGRESS" : "LMS_ONLY");
+        m.put("status", c.inProgress() ? "IN_PROGRESS" : c.noGradeData() ? "LMS_NO_GRADES" : "LMS_ONLY");
         m.put("inProgress", c.inProgress());
         m.put("score10", null);
         m.put("score4", null);
@@ -219,7 +256,10 @@ public class StudentTermService {
     }
 
     static void putLms(Map<String, Object> m, LmsCourse lms, Map<Long, Warning> warnings) {
-        m.put("lmsCourseId", lms == null ? null : lms.courseId());
+        // A class of another faculty has no grade data: no lmsCourseId, so nothing opens Điểm cần đạt for it.
+        boolean noGrades = lms != null && lms.noGradeData();
+        m.put("lmsCourseId", lms == null || noGrades ? null : lms.courseId());
+        m.put("lmsNoGrades", noGrades);
         Warning w = lms == null ? null : warnings.get(lms.courseId());
         m.put("level", w == null ? null : w.level());
         m.put("reason", w == null || "GREEN".equals(w.level()) ? null : w.reason());

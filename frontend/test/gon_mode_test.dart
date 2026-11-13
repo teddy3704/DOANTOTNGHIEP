@@ -511,6 +511,34 @@ void main() {
       expect(find.byKey(const Key('forecast-conclusion')), findsOneWidget);
     });
 
+    testWidgets('lớp của khoa khác: ghi "chưa có điểm trong dữ liệu", không mở Điểm cần đạt', (tester) async {
+      final t = _terms();
+      final rows = ((t['terms'] as List).first as Map)['courses'] as List;
+      rows.add({'code': '20TR0001', 'name': 'Triết học Mác - Lênin', 'credits': 3, 'status': 'IN_PROGRESS',
+        'source': 'BOTH', 'lmsNoGrades': true, 'lmsCourseId': null});
+      rows.add({'code': null, 'name': 'Giáo dục quốc phòng', 'credits': null, 'status': 'LMS_NO_GRADES',
+        'source': 'LMS_ONLY', 'notInPortal': true, 'lmsNoGrades': true, 'lmsCourseId': 901});
+      for (final scale in [1.0, 1.3]) {
+        await tester.pumpWidget(const SizedBox());
+        await openGpa(tester, _studentApi(terms: t), scale: scale);
+        expect(tester.takeException(), isNull);
+        await tester.ensureVisible(find.byKey(const Key('term-course-20TR0001')));
+        await tester.pumpAndSettle();
+        expect(find.text('Có lớp trên LMS, chưa có điểm trong dữ liệu'), findsNWidgets(2));
+        expect(find.textContaining('Lớp của khoa khác'), findsOneWidget);
+        expect(find.descendant(of: find.byKey(const Key('term-course-20TR0001')), matching: find.byIcon(Icons.chevron_right)),
+            findsNothing);
+        await tester.tap(find.byKey(const Key('term-course-20TR0001')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('forecast-course-picker')), findsNothing, reason: 'không mở Điểm cần đạt');
+        await tester.ensureVisible(find.byKey(const Key('term-course-Giáo dục quốc phòng')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('term-course-Giáo dục quốc phòng')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('forecast-course-picker')), findsNothing);
+      }
+    });
+
     testWidgets('chưa có bảng điểm Portal: ghi rõ chưa đầy đủ', (tester) async {
       await openGpa(tester, _studentApi(portalLinked: false, terms: _terms(complete: false)));
       expect(find.byKey(const Key('terms-incomplete')), findsOneWidget);

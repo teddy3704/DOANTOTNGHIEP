@@ -9,7 +9,14 @@ List<Map<String, dynamic>> _maps(Object? v) =>
 enum TermSource { both, portalOnly, lmsOnly }
 
 /// HỌC KỲ: trạng thái của một học phần trong học kỳ.
-enum TermCourseStatus { inProgress, scored, failed, notGpa, lmsOnly }
+enum TermCourseStatus {
+  inProgress,
+  scored,
+  failed,
+  notGpa,
+  lmsOnly,
+  lmsNoGrades,
+}
 
 class TermCourse {
   final String? code;
@@ -20,6 +27,9 @@ class TermCourse {
   final String? letter;
   final TermSource source;
   final bool notInPortal;
+
+  /// Lớp của khoa khác (chỉ có thông tin lớp và ghi danh, chưa có điểm trong dữ liệu): không mở Điểm cần đạt.
+  final bool lmsNoGrades;
   final int? lmsCourseId;
   final HealthLevel? level;
   final String? reason;
@@ -34,6 +44,7 @@ class TermCourse {
     this.score4,
     this.letter,
     this.notInPortal = false,
+    this.lmsNoGrades = false,
     this.lmsCourseId,
     this.level,
     this.reason,
@@ -48,6 +59,7 @@ class TermCourse {
       'FAILED' => TermCourseStatus.failed,
       'NOT_GPA' => TermCourseStatus.notGpa,
       'LMS_ONLY' => TermCourseStatus.lmsOnly,
+      'LMS_NO_GRADES' => TermCourseStatus.lmsNoGrades,
       _ => TermCourseStatus.scored,
     },
     score10: _d(j['score10']),
@@ -59,7 +71,8 @@ class TermCourse {
       _ => TermSource.portalOnly,
     },
     notInPortal: j['notInPortal'] == true,
-    lmsCourseId: _i(j['lmsCourseId']),
+    lmsNoGrades: j['lmsNoGrades'] == true,
+    lmsCourseId: j['lmsNoGrades'] == true ? null : _i(j['lmsCourseId']),
     level: HealthLevel.parse(j['level']),
     reason: j['reason']?.toString(),
   );

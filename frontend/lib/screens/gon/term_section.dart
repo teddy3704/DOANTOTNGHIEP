@@ -30,7 +30,9 @@ class _TermSectionState extends State<TermSection> {
       if (snap.connectionState != ConnectionState.done) {
         return const Padding(
           padding: EdgeInsets.all(16),
-          child: Center(child: CircularProgressIndicator(key: Key('terms-loading'))),
+          child: Center(
+            child: CircularProgressIndicator(key: Key('terms-loading')),
+          ),
         );
       }
       if (snap.hasError) {
@@ -42,7 +44,8 @@ class _TermSectionState extends State<TermSection> {
       if (data.terms.isEmpty) {
         return const EmptyState(
           'Chưa có học phần nào',
-          subtitle: 'Học phần sẽ hiện khi có bảng điểm Portal hoặc khi bạn được ghi danh vào lớp trên LMS.',
+          subtitle:
+              'Học phần sẽ hiện khi có bảng điểm Portal hoặc khi bạn được ghi danh vào lớp trên LMS.',
         );
       }
       final term = data.terms.firstWhere(
@@ -109,23 +112,33 @@ class _TermSectionState extends State<TermSection> {
     );
   }
 
-  static String _vn(double? v) => v == null ? '—' : v.toStringAsFixed(2).replaceAll('.', ',');
+  static String _vn(double? v) =>
+      v == null ? '—' : v.toStringAsFixed(2).replaceAll('.', ',');
 
   String _status(TermCourse c) => switch (c.status) {
     TermCourseStatus.inProgress => 'Đang học',
     TermCourseStatus.lmsOnly => 'Có lớp trên LMS',
-    TermCourseStatus.failed => 'Không đạt${c.letter != null ? ' (${c.letter})' : ''}',
+    TermCourseStatus.lmsNoGrades => 'Lớp của khoa khác',
+    TermCourseStatus.failed =>
+      'Không đạt${c.letter != null ? ' (${c.letter})' : ''}',
     TermCourseStatus.notGpa =>
       'Không tính GPA${c.score10 != null ? ' · ${_vn(c.score10)} / 10' : ''}',
     TermCourseStatus.scored =>
       '${_vn(c.score10)} / 10 · ${c.letter ?? ''} · ${_vn(c.score4)} / 4',
   };
 
-  String _source(TermCourse c) => switch (c.source) {
-    TermSource.both => 'Có lớp trên LMS',
-    TermSource.portalOnly => 'Chỉ có trên Portal',
-    TermSource.lmsOnly => c.notInPortal ? 'Chưa có trong bảng điểm Portal' : 'Chỉ có trên LMS',
-  };
+  static const noGradesLabel = 'Có lớp trên LMS, chưa có điểm trong dữ liệu';
+
+  String _source(TermCourse c) => c.lmsNoGrades
+      ? noGradesLabel
+      : switch (c.source) {
+          TermSource.both => 'Có lớp trên LMS',
+          TermSource.portalOnly => 'Chỉ có trên Portal',
+          TermSource.lmsOnly =>
+            c.notInPortal
+                ? 'Chưa có trong bảng điểm Portal'
+                : 'Chỉ có trên LMS',
+        };
 
   Widget _row(BuildContext context, TermCourse c) {
     final theme = Theme.of(context);
@@ -169,7 +182,9 @@ class _TermSectionState extends State<TermSection> {
                     ),
                     Text(
                       _source(c),
-                      key: Key('term-source-${c.code ?? c.lmsCourseId ?? c.name}'),
+                      key: Key(
+                        'term-source-${c.code ?? c.lmsCourseId ?? c.name}',
+                      ),
                       style: theme.textTheme.labelSmall,
                     ),
                     if (warn && c.reason != null)

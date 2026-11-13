@@ -59,6 +59,32 @@ class StudentTermServiceTest {
     }
 
     @Test
+    void otherFacultyClassesAreListedButNeverOpenTheTargetScreen() {
+        // v2 only: a class of another faculty (course info + enrolment, no grades in the export).
+        var p = portal(
+            "HK1 2025-2026,20TR0001,Triết học Mác - Lênin,3,7,3,B,1",
+            "HK1 2025-2026,20CT2102,Kiến trúc máy tính,3,8,3.5,B+,1");
+        var lms = List.of(
+            new LmsCourse(1, "Kiến trúc máy tính-CTK49A", "20CT2102", "HK1 2025-2026", false),
+            new LmsCourse(900, "Triết học Mác - Lênin - K49", "20TR0001", "HK1 2025-2026", false, true),
+            new LmsCourse(901, "Giáo dục quốc phòng - K49", null, "HK1 2025-2026", false, true));
+        var rows = courses(term(StudentTermService.merge(p, true, lms, Map.of(), Map.of()), "HK1 2025-2026"));
+        assertEquals(3, rows.size());
+        Map<String, Object> matched = rows.get(0);
+        assertEquals("BOTH", matched.get("source"), "ghép theo mã học phần như mọi lớp");
+        assertEquals(true, matched.get("lmsNoGrades"));
+        assertNull(matched.get("lmsCourseId"), "không mở Điểm cần đạt");
+        assertEquals("SCORED", matched.get("status"), "điểm Portal vẫn giữ");
+        assertEquals(false, rows.get(1).get("lmsNoGrades"));
+        assertEquals(1L, rows.get(1).get("lmsCourseId"));
+        Map<String, Object> only = rows.get(2);
+        assertEquals("LMS_ONLY", only.get("source"));
+        assertEquals("LMS_NO_GRADES", only.get("status"));
+        assertEquals(true, only.get("lmsNoGrades"));
+        assertNull(only.get("lmsCourseId"));
+    }
+
+    @Test
     void retakeInTwoTermsShowsEachAttemptInItsOwnTermAndSummerIsKept() {
         var p = portal(
             "HK1 2024-2025,20CT1201,Cấu trúc dữ liệu,3,3,0,F,1",
