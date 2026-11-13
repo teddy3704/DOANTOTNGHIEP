@@ -1,38 +1,35 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-13 11:38 (+07) · Branch update-bao-ve (cây mã = codex/group-stack-takeover + PHONE 13/11) · Writer: Claude Code
-Nguồn việc: PHONE HOÀN THIỆN 13/11 (owner): demo 14:00 trên điện thoại của Vương, chiếu bằng scrcpy. Không push.
+Cập nhật: 2026-11-13 12:16 (+07) · Branch update-bao-ve · Writer: Claude Code
+Nguồn việc: CHI TIẾT 13/11 (owner, mở khóa đến 12:50) sau PHONE HOÀN THIỆN 13/11. Không push.
 Luật: dữ liệu cá nhân thật (không commit/không copy vào docs/log/fixture/APK/HANDOFF); không đọc/gõ mật khẩu
-(người demo tự gõ); không sửa demo/dev; không gọi lms.dlu.edu.vn; không import; không đổi cài đặt điện thoại qua adb.
+(người demo tự gõ); không sửa demo/dev; không gọi lms.dlu.edu.vn; không import; không đổi cài đặt điện thoại qua adb;
+không bật máy ảo (đã tắt 11:54 để trả RAM).
 
 ## Trạng thái
-- KHÓA CODE LẠI từ 11:38 13/11 (không sửa code, không build, không đổi cấu hình). Đợt mở khóa đến 12:30 đã xong 3 việc (a) lỗi giao diện điện thoại, (b) Back/← ở màn gốc mất phiên,
-  (c) Start-Demo dừng vì stderr adb. Cả 3 đã sửa và commit cục bộ:
-  50d9b8a (a) biểu đồ tiến độ GV: khe ≥ 64 dp/khóa, cuộn ngang, nhãn không đè;
-  9b33858 (b) PopScope ở StudentMainScreen/TeacherMainScreen: Back/← về Trang chủ, ở Trang chủ không làm gì;
-  690a1be, 1935fae (c) Start-Demo: adb chạy qua Invoke-Adb (Continue, bỏ stderr); -PhysicalDevice ra SẴN SÀNG (PS 5.1).
-- Test: flutter analyze sạch; flutter test 348/348 (thêm test/phone_demo_fixes_test.dart, đỏ trên mã cũ). Backend không đổi (mvn không chạy lại).
-- APK real mới: SHA-256 d33fc6680115ec72edeed18df4c25cc028363b7f751f3b0225d179a72641451c
-  (D:\DLU-LMS\Artifacts\real\, SHA256.txt). Bản trước 80e646fc… ở Artifacts\real\prev-80e646fc\.
-  Đã cài trên điện thoại R5CYA2GFBPA (SM-S936B, Android 17) và máy ảo emulator-5554 (đăng nhập 2212472).
-  Máy ảo 11:30 không lên khi RAM trống ~1,7 GB (daemon Gradle/Kotlin sót lại); đã tắt daemon, khởi động nguội (-no-snapshot-load) thì lên ~60 s.
-- scrcpy 5.0.1 (SHA-256 khớp GitHub) ở D:\DLU-LMS\tools\scrcpy\; D:\DLU-LMS\tools\Chieu-Dien-Thoai.cmd (CRLF) đã chạy, cửa sổ "Demo" mở.
-- Ảnh chẩn đoán: D:\DLU-LMS\RealData\screens\phone\ (gv-01..08, sv-01..07, phone-110051 = lỗi biểu đồ).
-- 2212496: có trong lms_mobile_group_real, AUTH_REAL có hash BCrypt, userId khớp; file bảng điểm đọc mỗi lần gọi
-  (không cache, không cần khởi động lại backend); HK3 2023-2024 xếp giữa HK2 2023-2024 và HK1 2024-2025.
-- Hạn chế nhỏ không sửa: tab thứ 5 ở chi tiết khóa nằm ngoài mép phải 384 dp, vuốt dải tab.
+- KHÓA CODE LẠI từ 12:14 13/11 (không sửa code, không build, không đổi cấu hình).
+- CHI TIẾT 13/11 đã xong 3 việc, commit cục bộ: 7e216b8 + 8e08cf1 (1) màn Phân tích: trục biểu đồ "Vị trí của tôi
+  trong lớp" không còn vệt số, nhãn không viết tắt, 76,1% dấu phẩy; 23e806d (2) Trang chủ: ô Tiến độ / Điểm chuyên
+  cần mở bảng công thức + từng khóa (khớp trong 0,1), ô Khóa học chuyển tab; 0f0728f (3) Phân tích: 4 ô mở giải
+  thích, chú thích biểu đồ tuần, chạm ô ngày hiện ngày + số lượt (ứng dụng không có danh sách việc theo ngày).
+- Công thức (view derived.student_dashboard trên view real): Tiến độ = trung bình progress_percentage các khóa
+  (khóa không có hoạt động chấm điểm = NULL, không tính); Điểm chuyên cần = trung bình attendance_percentage các khóa có điểm danh.
+- Test: flutter analyze sạch; flutter test 355/355 (thêm test/chi_tiet_test.dart 7 test). Backend không đổi.
+- APK real đang cài trên điện thoại: SHA-256 5033cc1d55953a304031090332eacd7372a40514419b0eb0146ce29ceb5fa698
+  (D:\DLU-LMS\Artifacts\real\, SHA256.txt). Bản an toàn: prev-d33fc668\ (d33fc668…); cũ hơn: prev-80e646fc\.
+- Kiểm trên điện thoại (bản 71f57941, khác bản cuối chỉ ở nhãn trục/nhãn nút): bảng Tiến độ 10 khóa trung bình 76,1
+  (2 khóa không tính), Chuyên cần 7 khóa trung bình 96,1 (5 không có điểm danh), bấm khóa mở đúng khóa, ô Khóa học
+  chuyển tab; Phân tích 4 ô mở giải thích, trục đọc được. Đường demo SV: GPA 2,30; Desktop K48 Đỏ 80/100; Kế hoạch tuần;
+  Học vụ 2,30/6,47/135; Mô phỏng B → 2,36 (Khá cần 3,53); Rèn luyện 72,4; Khóa học; Back/← giữ phiên.
+- Ảnh: D:\DLU-LMS\RealData\screens\phone\chi-tiet\ (trước) và chi-tiet\sau-sua\ (sau).
+- Máy ảo đang tắt; trên máy ảo vẫn là bản d33fc668.
 
-## Kiểm sau khi cài (11:30–11:38)
-- 2212496: GPA 2,31 / 6,46 / 135 TC; HK3 2023-2024 đúng thứ tự; Rèn luyện TB 75,5; Mô phỏng GPA chạy.
-- Back/← ở màn gốc: SV 6/6 giữ phiên, GV (danh sách khóa) giữ phiên. Biểu đồ GV: nhãn rõ, vuốt ngang
-  (ảnh RealData\screens\phone\sau-sua\). Không màn nào còn đang tải sau ~2,5 s chờ mỗi bước.
-- Start-Demo -PhysicalDevice (PS 5.1): 8/8, Kết luận SẴN SÀNG. Chieu-Dien-Thoai.cmd: cửa sổ Demo mở; owner xác nhận bấm chuột.
-
-NEXT_ACTION: điện thoại đăng nhập lại 2212472 (người demo), để Trang chủ; 13:30 theo DEMO_DAY_REAL.md §1b. Không sửa code.
-NEXT_ACTION_IS_MUTATING: no (chỉ chạm/chụp trên app).
+NEXT_ACTION: người demo đăng nhập 2212472 trên điện thoại (bản 5033cc1d); kiểm nhanh trục biểu đồ; để ở Trang chủ.
+Sau đó quay lại A3, A4 của prompt CHỐT 13/11 (agent chưa có nội dung A1–A4: hỏi owner).
+NEXT_ACTION_IS_MUTATING: no.
 
 ## DO_NOT_REPEAT
 - Không làm lại REAL-DATA-1/2, không import lại, không chép dữ liệu vào repo, không chạy shift_demo_dates lên real. CẤM push.
 - Không ghi đè D:\DLU-LMS\RealData\portal\*_bangdiem.csv / _renluyen.csv (2212472, 2212496).
 - Nhắc riêng / "Nhắc N SV" chỉ bấm Hủy; không tạo ghi chú/dữ liệu cho sinh viên thật.
-- Không quay video. Không đổi cài đặt điện thoại qua adb.
+- Không quay video. Không đổi cài đặt điện thoại qua adb. Không bật máy ảo.
