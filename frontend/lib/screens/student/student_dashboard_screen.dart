@@ -1,3 +1,4 @@
+import '../../widgets/metric_detail_sheet.dart';
 import '../../widgets/logout_button.dart';
 import '../../core/data_profile.dart';
 import 'package:flutter/material.dart';
@@ -98,6 +99,19 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
       _suggestions = _capture(_api.getContinueLearning());
     });
     await Future.wait([_profile, _courseData, _taskData, _suggestions]);
+  }
+
+  /// Home figure details: the course rows behind it, from the course list already loaded here.
+  Future<void> _metric(HomeMetric metric, double? shown) async {
+    final courses = (await _courseData).data ?? const <StudentCourse>[];
+    if (!mounted) return;
+    await showHomeMetricSheet(
+      context,
+      metric: metric,
+      shown: shown,
+      courses: courses,
+      onCourse: _openCourse,
+    );
   }
 
   void _openCourse(StudentCourse course, {int initialTab = 0}) =>
@@ -221,20 +235,35 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   ],
                 ),
                 const SizedBox(height: 16),
-                CompactMetrics({
-                  DataProfile.progress: detailValue(
-                    profile.averageProgress,
-                    suffix: '%',
-                  ),
-                  'Khóa học': detailValue(profile.totalCourses),
-                  if (profile.averageAttendancePercentage != null)
-                    DataProfile.isReal
-                        ? 'Điểm chuyên cần'
-                        : 'Chuyên cần': detailValue(
+                CompactMetrics(
+                  onTap: {
+                    DataProfile.progress: () =>
+                        _metric(HomeMetric.progress, profile.averageProgress),
+                    'Khóa học': _courses,
+                    'Điểm chuyên cần': () => _metric(
+                      HomeMetric.attendance,
                       profile.averageAttendancePercentage,
+                    ),
+                    'Chuyên cần': () => _metric(
+                      HomeMetric.attendance,
+                      profile.averageAttendancePercentage,
+                    ),
+                  },
+                  {
+                    DataProfile.progress: detailValue(
+                      profile.averageProgress,
                       suffix: '%',
                     ),
-                }),
+                    'Khóa học': detailValue(profile.totalCourses),
+                    if (profile.averageAttendancePercentage != null)
+                      DataProfile.isReal
+                          ? 'Điểm chuyên cần'
+                          : 'Chuyên cần': detailValue(
+                        profile.averageAttendancePercentage,
+                        suffix: '%',
+                      ),
+                  },
+                ),
               ];
             },
           ),
