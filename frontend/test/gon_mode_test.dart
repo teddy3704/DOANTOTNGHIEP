@@ -199,8 +199,14 @@ void main() {
   group('công tắc', () {
     test('mặc định là bản gọn; day_du bật bản đầy đủ', () {
       AppFeatures.debugSetCompact(null);
-      expect(AppFeatures.mode, 'gon');
-      expect(AppFeatures.compact, isTrue);
+      // 14/11: kiểm theo cờ build, để lần chạy --dart-define=APP_MODE=day_du cũng đúng (trước đây luôn hỏng ở lần đó).
+      if (const String.fromEnvironment('APP_MODE') == 'day_du') {
+        expect(AppFeatures.mode, 'day_du');
+        expect(AppFeatures.compact, isFalse);
+      } else {
+        expect(AppFeatures.mode, 'gon');
+        expect(AppFeatures.compact, isTrue);
+      }
       expect(AppFeatures.showConfidence, isFalse);
     });
 
