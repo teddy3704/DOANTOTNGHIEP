@@ -65,8 +65,20 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
     super.dispose();
   }
 
+  /// System Back or an app-bar ← on a tab root must never leave this screen: leaving it signs out.
+  /// Another tab goes back to Home; Home stays put. Sign-out uses its own menu entry.
+  void _onBack(bool didPop, Object? _) {
+    if (!didPop && _index != 0) _select(0);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: _onBack,
+    child: _scaffold(context),
+  );
+
+  Widget _scaffold(BuildContext context) {
     final unread = _teacherUnread.length;
     return Scaffold(
       body: Column(
