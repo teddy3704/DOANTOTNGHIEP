@@ -194,12 +194,15 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
               '$step. ${c.name} (học cải thiện): điểm ${e.value} không cao hơn điểm cũ ${vn(old)} nên giữ điểm cũ.',
             );
           }
-        } else if (c.credits > 0) {
-          // Đúng như GpaSimulator.simulate: mọi học phần mới chọn điểm đều cộng tín chỉ vào mẫu số.
+        } else if (c.credits > 0 && s4 > 0) {
           sum += c.credits * s4;
           credits += c.credits;
           lines.add(
             '$step. ${c.name}: ${c.credits} tín chỉ × ${vn(s4)} (${e.value}) = ${vn(c.credits * s4)}.',
+          );
+        } else if (c.credits > 0) {
+          lines.add(
+            '$step. ${c.name}: điểm ${e.value} không đạt nên không vào GPA tích lũy (như Portal).',
           );
         }
         step++;

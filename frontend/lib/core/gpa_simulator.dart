@@ -1,7 +1,9 @@
 import '../models/portal.dart';
 
-/// V3-P3 what-if engine. Same formulas as the backend's AcademicEngine:
-/// projected = (GPA × C + Σ credits × score4) / (C + Σ credits);
+/// V3-P3 what-if engine. Same rules as the Portal cumulative GPA (LocalTranscriptService.project, owner 13/11):
+/// only passed courses accumulate, so a course chosen as F (score4 = 0) adds neither points nor credits;
+/// an improvement retake replaces the old score only when higher and adds no credits;
+/// projected = (GPA × C + Σ passed credits × score4) / (C + Σ passed credits);
 /// need(band) = (band × (C + R) − GPA × C) / R.
 enum TargetStatus { achieved, feasible, notFeasible }
 
@@ -98,9 +100,11 @@ class GpaSimulator {
     for (final (cr, letter) in chosen) {
       final s4 = score4(letter);
       if (s4 == null || cr <= 0) continue;
+      // The course is decided either way (no longer "remaining"); only a pass accumulates.
+      used += cr;
+      if (s4 <= 0) continue;
       points += s4 * cr;
       total += cr;
-      used += cr;
     }
     for (final (cr, letter, old4) in improvements) {
       final s4 = score4(letter);

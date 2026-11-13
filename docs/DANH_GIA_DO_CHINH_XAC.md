@@ -79,6 +79,17 @@ số của cách mới. Số trong ngoặc là cách cũ (chia đều mọi bài
   tích lũy hệ 10 và hệ 4 như Portal: **khớp 2/2 bảng điểm**
   (`GpaPortalCheckIT`, chạy với `GPA_CHECK_FILE` và `REAL_TRANSCRIPT_DIR` trỏ vào thư mục ngoài repo).
 
+- **Quy tắc GPA dự kiến (owner duyệt 13/11), đúng cách Portal tính GPA tích lũy:**
+  - chỉ gồm học phần đạt; học phần F không vào mẫu số;
+  - học lại hay học cải thiện thì lấy lần có điểm hệ 4 cao nhất, và học cải thiện không cộng thêm tín chỉ;
+  - học phần không tính GPA (giáo dục thể chất, quốc phòng) bị loại.
+  
+  Căn cứ là bảng điểm Portal của hai thành viên, đã đối chiếu từng học kỳ (`RealData\portal\README_bangdiem.txt`).
+  Máy chủ (`LocalTranscriptService.project`) vốn đã đúng. Bộ mô phỏng của ứng dụng (`GpaSimulator.simulate`) trước đây
+  cộng tín chỉ của học phần chọn F, nay đã sửa (`test/gpa_portal_rules_test.dart`). Kiểm lại trên bảng điểm thật
+  (`GpaPortalCheckIT.projectedGpaAndBandNeedMatchTheHandCheckedScenario`): GPA hiện tại, GPA khi chọn B cho học phần học
+  cải thiện, và điểm cần cho xếp loại Khá khớp đúng số tính tay trước đây, khớp 1/1. Số không đổi vì kịch bản không có học phần F.
+
 ## Ví dụ tính tay (số giả định)
 
 **Điểm cần đạt.** Khóa có 4 bài, chưa đặt trọng số, nên mỗi bài 1/4. Đã chấm bài 1: 6/10 (60%) và bài 2: 8/10 (80%).
