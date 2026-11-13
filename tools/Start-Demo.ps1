@@ -8,7 +8,10 @@ param(
     [switch]$NoEmulator,
     # FINAL-F2: demo on a real phone over USB instead of the emulator. The backend still listens on
     # 127.0.0.1 only; the phone reaches it through `adb reverse`.
-    [switch]$PhysicalDevice
+    [switch]$PhysicalDevice,
+    # TINH-GON C2: luôn ẩn danh sinh viên ("SV nn") trên mọi màn giảng viên, ứng dụng không tắt được.
+    # Dùng khi trình chiếu mà chưa có sự đồng ý của cô hướng dẫn.
+    [switch]$ForceAnonymize
 )
 $ErrorActionPreference = 'Stop'
 # V2-O1 demo launcher. Every long-running service gets its OWN PowerShell window (Start-Process), so
@@ -156,7 +159,7 @@ Step '3/8' 'Backend 127.0.0.1:8081'
 if (Test-Port 8081) {
     Ok 'cổng 8081 đã có tiến trình, dùng lại (nếu là bản cũ: Stop-Demo.ps1 rồi chạy lại)'
 } else {
-    $p = Open-Window 'DLU Demo - Backend' "& '$tools\Start-LocalBackend.ps1' -DemoCache"
+    $p = Open-Window 'DLU Demo - Backend' "& '$tools\Start-LocalBackend.ps1' -DemoCache$(if ($ForceAnonymize) { ' -ForceAnonymize' })"
     Save-Pid 'backendWindow' $p.Id
     Ok "mở cửa sổ Backend (PID $($p.Id)); lần đầu Maven có thể mất 1-2 phút"
 }

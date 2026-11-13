@@ -52,26 +52,7 @@ class MoodleButton extends StatelessWidget {
     final uri = moodleActivityUri(path, courseModuleId);
     final VoidCallback? onOpen = uri == null
         ? null
-        : () async {
-            try {
-              final opened = await launchUrl(
-                uri,
-                mode: LaunchMode.externalApplication,
-              );
-              if (!opened) {
-                throw StateError('External launch returned false');
-              }
-            } catch (error, stack) {
-              debugPrint('Moodle launch: $error\n$stack');
-              if (context.mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Không thể mở LMS. Vui lòng thử lại.'),
-                  ),
-                );
-              }
-            }
-          };
+        : () => openMoodle(context, path, courseModuleId);
     final style = compact
         ? TextButton.styleFrom(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -111,5 +92,26 @@ class MoodleButton extends StatelessWidget {
           ),
       ],
     );
+  }
+}
+
+/// Mở một hoạt động trên LMS bằng trình duyệt ngoài; báo lỗi bằng SnackBar khi không mở được.
+Future<void> openMoodle(
+  BuildContext context,
+  String? path,
+  int? courseModuleId,
+) async {
+  final uri = moodleActivityUri(path, courseModuleId);
+  if (uri == null) return;
+  try {
+    final opened = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!opened) throw StateError('External launch returned false');
+  } catch (error, stack) {
+    debugPrint('Moodle launch: $error\n$stack');
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Không thể mở LMS. Vui lòng thử lại.')),
+      );
+    }
   }
 }

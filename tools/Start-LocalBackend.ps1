@@ -3,7 +3,9 @@ param(
     [string]$ConfigPath = (Join-Path (Split-Path $PSScriptRoot) '.local\backend.json'),
     # POLISH-1 (Start-Demo only): Portal cache 6 h (simulated data does not change) + warm-up of the demo advisor class.
     # A real deployment keeps the default 10 minutes and no warm-up.
-    [switch]$DemoCache
+    [switch]$DemoCache,
+    # TINH-GON C2: app.privacy.force-anonymize=true (luôn "SV nn" trên màn giảng viên).
+    [switch]$ForceAnonymize
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Use-LocalToolchain.ps1')
@@ -60,6 +62,7 @@ if ($authBlock -and $authBlock.users) {
     $app.auth = @{ local = @{ enabled = $true; users = @($authBlock.users) } }
     foreach ($u in $authBlock.users) { $redact += [string]$u.bcrypt }
 }
+if ($ForceAnonymize) { $app.privacy = @{ 'force-anonymize' = $true } }
 if ($app.Count -gt 0) { $portalJson = @{ app = $app } | ConvertTo-Json -Depth 10 -Compress }
 if ($config.PORTAL) {
     $redact += [string]$config.PORTAL.apiKey

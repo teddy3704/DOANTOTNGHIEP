@@ -19,17 +19,24 @@ import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** REAL-DATA-2: anonymous teacher screens on real data. Codes below are invented. */
+/** REAL-DATA-2 + TINH-GON C2: MSSV by default, aliases in presentation mode / force. Codes below are invented. */
 class TeacherAnonymizerTest {
 
     @RestController
     static class FakeTeacherApi {
         @GetMapping("/api/v1/dev/teachers/9/courses/1/students")
         public List<Map<String, Object>> students() {
+            Map<String, Object> missing = new java.util.HashMap<>();
+            missing.put("studentid", 503);
+            missing.put("fullname", "nguyenvana");
+            missing.put("student_code", null);
+            missing.put("email", "a@example.invalid");
             return List.of(
-                Map.of("studentid", 501, "fullname", "1234567", "student_code", "1234567", "risk_score", 70),
+                Map.of("studentid", 501, "fullname", "1234567", "student_code", "1234567", "risk_score", 70,
+                    "email", "x@example.invalid", "username", "1234567"),
                 Map.of("studentid", 502, "fullname", "7654321", "student_code", "7654321", "risk_score", 10,
-                    "notes", List.of(Map.of("student_id", 501, "fullname", "1234567", "note", "x"))));
+                    "notes", List.of(Map.of("student_id", 501, "fullname", "1234567", "note", "x"))),
+                missing);
         }
 
         @GetMapping("/api/v1/dev/students/501/dashboard")
@@ -39,13 +46,41 @@ class TeacherAnonymizerTest {
     }
 
     static MockMvc mvc(DataProfile profile) {
+        return mvc(profile, false);
+    }
+
+    static MockMvc mvc(DataProfile profile, boolean force) {
         return MockMvcBuilders.standaloneSetup(new FakeTeacherApi())
-            .setControllerAdvice(new TeacherAnonymizer(profile)).build();
+            .setControllerAdvice(new TeacherAnonymizer(profile, force)).build();
     }
 
     @Test
-    void realTeacherResponsesContainNoStudentCodeOnlyStableAliases() throws Exception {
+    void byDefaultTeacherSeesMssvNeverNamesOrEmailAndMissingCodeIsLabelled() throws Exception {
         String body = mvc(DataProfile.real()).perform(get("/api/v1/dev/teachers/9/courses/1/students"))
+            .andExpect(status().isOk()).andReturn().getResponse()
+            .getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(body.contains("\"student_code\":\"1234567\""), body);
+        assertTrue(body.contains("\"fullname\":\"7654321\""), body);
+        assertFalse(body.contains("nguyenvana"), body);
+        assertFalse(body.contains("@example.invalid"), body);
+        assertTrue(body.contains("\"fullname\":\"Thiếu MSSV\""), body);
+        assertFalse(body.contains("SV 0"), body);
+    }
+
+    @Test
+    void forcedAnonymiseCannotBeTurnedOffByTheApp() throws Exception {
+        String body = mvc(DataProfile.real(), true).perform(get("/api/v1/dev/teachers/9/courses/1/students")
+                .header(TeacherAnonymizer.PRESENTATION_HEADER, "off"))
+            .andReturn().getResponse().getContentAsString();
+        assertFalse(body.contains("1234567"), body);
+        assertFalse(body.contains("7654321"), body);
+        assertTrue(body.contains("SV 0"), body);
+    }
+
+    @Test
+    void presentationModeResponsesContainNoStudentCodeOnlyStableAliases() throws Exception {
+        String body = mvc(DataProfile.real()).perform(get("/api/v1/dev/teachers/9/courses/1/students")
+                .header(TeacherAnonymizer.PRESENTATION_HEADER, "on"))
             .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
         assertFalse(body.contains("1234567"), body);
         assertFalse(body.contains("7654321"), body);
@@ -54,7 +89,8 @@ class TeacherAnonymizerTest {
         assertTrue(body.contains("\"fullname\":\"SV 02\""), body);
         // The same student keeps the same alias inside nested rows and in later responses.
         assertEquals(3, body.split("SV 01", -1).length - 1, body);
-        String again = mvc(DataProfile.real()).perform(get("/api/v1/dev/teachers/9/courses/1/students"))
+        String again = mvc(DataProfile.real()).perform(get("/api/v1/dev/teachers/9/courses/1/students")
+                .header(TeacherAnonymizer.PRESENTATION_HEADER, "on"))
             .andReturn().getResponse().getContentAsString();
         assertTrue(again.contains("SV 01"));
     }

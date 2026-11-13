@@ -237,7 +237,7 @@ class _PortalSummaryCardState extends State<PortalSummaryCard> {
                         [
                           '${vn(s.cumulativeCredits, 0)} tín chỉ',
                           if (s.remainingCompulsoryCredits != null)
-                            'còn thiếu ${s.remainingCompulsoryCredits} TC bắt buộc',
+                            'còn thiếu ${s.remainingCompulsoryCredits} tín chỉ bắt buộc',
                         ].join(' · '),
                         style: t.bodyMedium,
                       ),

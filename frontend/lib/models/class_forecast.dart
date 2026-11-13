@@ -69,15 +69,43 @@ class ClassForecast {
   final Map<PassBand, int> counts;
   final List<StudentPassForecast> students;
 
+  /// Ngưỡng "điểm cần ở các bài còn lại" của từng nhóm, gửi từ server (SAFE 60, EFFORT 85, HIGH_RISK 100).
+  final int safeMax, effortMax, highRiskMax;
+
   const ClassForecast({
     required this.passPercent,
     required this.counts,
     required this.students,
+    this.safeMax = 60,
+    this.effortMax = 85,
+    this.highRiskMax = 100,
   });
+
+  /// Định nghĩa ngắn của từng nhóm, đúng công thức đang chạy (GradeForecastService.passBand).
+  String definition(PassBand b) {
+    final pass = passPercent.toStringAsFixed(1).replaceAll('.', ',');
+    return switch (b) {
+      PassBand.surePass =>
+        'Điểm đã có nhân trọng số đạt ngưỡng qua $pass%, kể cả khi các bài còn lại được 0.',
+      PassBand.safe =>
+        'Cần trung bình từ $safeMax% trở xuống ở các bài còn lại để qua môn.',
+      PassBand.effort =>
+        'Cần trung bình trên $safeMax% đến $effortMax% ở các bài còn lại.',
+      PassBand.highRisk =>
+        'Cần trung bình trên $effortMax% đến $highRiskMax% ở các bài còn lại.',
+      PassBand.notFeasible =>
+        'Cần trên $highRiskMax% ở các bài còn lại, hoặc đã chấm hết mà chưa đạt $pass%.',
+      PassBand.noData => 'Khóa chưa có bài nào có điểm trên sổ điểm nên chưa dự báo được.',
+    };
+  }
 
   factory ClassForecast.fromJson(Map<String, dynamic> j) {
     final raw = j['counts'] is Map ? j['counts'] as Map : const {};
+    final t = j['thresholds'] is Map ? j['thresholds'] as Map : const {};
     return ClassForecast(
+      safeMax: t['SAFE'] is num ? (t['SAFE'] as num).toInt() : 60,
+      effortMax: t['EFFORT'] is num ? (t['EFFORT'] as num).toInt() : 85,
+      highRiskMax: t['HIGH_RISK'] is num ? (t['HIGH_RISK'] as num).toInt() : 100,
       passPercent: _d(j['passPercent']) ?? 50,
       counts: {for (final b in PassBand.values) b: _i(raw[b.code])},
       students: (j['students'] is List ? j['students'] as List : const [])

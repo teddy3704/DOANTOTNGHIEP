@@ -117,6 +117,11 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
                   children: [
                     PortalStat('GPA hiện tại', vn(s.gpa4)),
                     PortalStat('GPA dự kiến', vn(r.projectedGpa)),
+                    if (s.gpa4 != null && r.projectedGpa != null)
+                      PortalStat(
+                        'Thay đổi',
+                        '${r.projectedGpa! - s.gpa4! >= 0 ? '+' : '−'}${vn((r.projectedGpa! - s.gpa4!).abs())}',
+                      ),
                     if (r.band != null) Chip(label: Text(r.band!)),
                   ],
                 ),
@@ -137,7 +142,11 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
             children: [for (final target in r.targets) _TargetRow(target)],
           ),
         ),
-        SectionHeader('Nếu tôi được… (${s.courses.length} học phần)'),
+        SectionHeader(
+          'Nếu tôi được… (${s.courses.length} học phần)',
+          action: _chosen.isEmpty ? null : 'Xóa giả định',
+          onAction: _chosen.isEmpty ? null : () => setState(_chosen.clear),
+        ),
         if (s.courses.isEmpty) const EmptyState('Không còn học phần nào'),
         for (var i = 0; i < s.courses.length; i++)
           _CoursePicker(
@@ -152,7 +161,73 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
               }
             }),
           ),
+        _method(s, r),
       ],
+    );
+  }
+
+  /// TINH-GON 3.2: từng bước của GPA dự kiến với chính số đang chọn.
+  Widget _method(GpaSimulation s, SimulationResult r) {
+    final gpa = s.gpa4;
+    final lines = <String>[];
+    if (gpa != null && s.credits > 0) {
+      final points = gpa * s.credits;
+      lines.add(
+        '1. Hiện tại: GPA ${vn(gpa)} × ${s.credits} tín chỉ tích lũy = ${vn(points)} điểm tín chỉ.',
+      );
+      var sum = points;
+      var credits = s.credits;
+      var step = 2;
+      for (final e in _chosen.entries) {
+        final c = s.courses[e.key];
+        final s4 = _engine.score4(e.value);
+        if (s4 == null) continue;
+        if (c.improvement) {
+          final old = c.previousScore4 ?? 0;
+          if (s4 > old) {
+            sum += c.credits * (s4 - old);
+            lines.add(
+              '$step. ${c.name} (học cải thiện, ${c.credits} tín chỉ): điểm ${e.value} = ${vn(s4)} cao hơn điểm cũ ${vn(old)} nên thay điểm cũ, cộng ${c.credits} × (${vn(s4)} − ${vn(old)}) = ${vn(c.credits * (s4 - old))}, không cộng thêm tín chỉ.',
+            );
+          } else {
+            lines.add(
+              '$step. ${c.name} (học cải thiện): điểm ${e.value} không cao hơn điểm cũ ${vn(old)} nên giữ điểm cũ.',
+            );
+          }
+        } else if (c.credits > 0) {
+          // Đúng như GpaSimulator.simulate: mọi học phần mới chọn điểm đều cộng tín chỉ vào mẫu số.
+          sum += c.credits * s4;
+          credits += c.credits;
+          lines.add(
+            '$step. ${c.name}: ${c.credits} tín chỉ × ${vn(s4)} (${e.value}) = ${vn(c.credits * s4)}.',
+          );
+        }
+        step++;
+      }
+      lines.add(
+        '$step. GPA dự kiến = ${vn(sum)} ÷ $credits tín chỉ = ${vn(r.projectedGpa)}.',
+      );
+    } else {
+      lines.add('Chưa có GPA tích lũy để tính.');
+    }
+    lines.add(
+      'Học phần không tính GPA (giáo dục thể chất, quốc phòng) không vào cả tử số lẫn mẫu số. '
+      'Học nhiều lần thì lấy lần có điểm cao nhất.',
+    );
+    return Card(
+      key: const Key('gpa-method'),
+      child: ExpansionTile(
+        title: const Text('Cách tính GPA dự kiến'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(l),
+            ),
+        ],
+      ),
     );
   }
 }

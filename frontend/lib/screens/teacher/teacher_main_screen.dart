@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_features.dart';
 import '../../services/api_service.dart';
+import '../gon/teacher_gon.dart';
 import 'teacher_home_screen.dart';
 import 'teacher_courses_screen.dart';
 import '../notifications_screen.dart';
@@ -36,11 +38,13 @@ class _TeacherMainScreenState extends State<TeacherMainScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: false,
-    onPopInvokedWithResult: _onBack,
-    child: _scaffold(context),
-  );
+  Widget build(BuildContext context) => AppFeatures.compact
+      ? TeacherGonShell(api: _api)
+      : PopScope(
+          canPop: false,
+          onPopInvokedWithResult: _onBack,
+          child: _scaffold(context),
+        );
 
   Widget _scaffold(BuildContext context) => Scaffold(
     body: IndexedStack(

@@ -109,6 +109,21 @@ public class TeacherRepository {
     }
 
     /** Real profile only: course ids of the current term (same rule as the student side, REAL-DATA-1). */
+    /**
+     * TINH-GON C4: bài chưa xong (quá hạn hoặc đang chờ) của sinh viên trong khóa giảng viên này dạy.
+     * Cùng view unified_tasks của cảnh báo, nên bài năm học cũ và bài giới hạn cho nhóm lớp khác đã bị loại.
+     */
+    public List<Map<String, Object>> findOpenTasks(Long teacherId, Long courseId) {
+        return jdbcTemplate.queryForList("""
+            SELECT ut.userid, ut.task_type, ut.title, ut.due_time, ut.task_status
+            FROM derived.unified_tasks ut
+            WHERE ut.courseid = ? AND ut.task_status <> 'completed'
+              AND ut.userid IN (SELECT m.studentid FROM derived.teacher_student_monitoring m
+                                WHERE m.teacherid = ? AND m.courseid = ?)
+            ORDER BY ut.userid, NULLIF(ut.due_time, 0) NULLS LAST, ut.title
+            """, courseId, teacherId, courseId);
+    }
+
     public List<Long> findCurrentTermCourseIds() {
         return jdbcTemplate.queryForList("SELECT courseid FROM derived.real_courses_in_progress", Long.class);
     }

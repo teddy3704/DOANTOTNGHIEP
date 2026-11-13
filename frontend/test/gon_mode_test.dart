@@ -1,0 +1,415 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:lms_mobile_app/core/app_features.dart';
+import 'package:lms_mobile_app/core/app_settings.dart';
+import 'package:lms_mobile_app/models/grade_forecast.dart';
+import 'package:lms_mobile_app/models/learning_health.dart';
+import 'package:lms_mobile_app/models/teacher_support.dart';
+import 'package:lms_mobile_app/screens/gon/teacher_gon.dart';
+import 'package:lms_mobile_app/screens/student/grade_forecast_screen.dart';
+import 'package:lms_mobile_app/screens/student/student_main_screen.dart';
+import 'package:lms_mobile_app/screens/teacher/teacher_main_screen.dart';
+
+import 'support/mock_api.dart';
+
+/// TINH-GON: bản gọn (APP_MODE=gon) — lối vào, nội dung ba điểm nổi bật, trạng thái trống/lỗi, không tràn ở 384 dp.
+http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
+  utf8.encode(jsonEncode(body)),
+  status,
+  headers: {'content-type': 'application/json; charset=utf-8'},
+);
+
+final _now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+
+Map<String, dynamic> _course(int id, String name, int score, String level, {int overdue = 0}) => {
+  'courseId': id,
+  'courseName': name,
+  'score': score,
+  'level': level,
+  'reasons': [
+    if (overdue >= 3) {'points': 30, 'label': '$overdue bài quá hạn (≥3 bài)', 'code': 'OVERDUE'},
+    if (score >= 60) {'points': 40, 'label': '20 ngày chưa nộp bài (≥14 ngày)', 'code': 'INACTIVE'},
+  ],
+  'actions': [],
+  'metrics': {
+    'daysSinceLastActivity': 20,
+    'overdueTasks': overdue,
+    'progress': 80.0,
+    'eventsLast7Days': 0,
+    'completedActivities': 8,
+    'totalActivities': 10,
+  },
+  'thresholds': {'watch': 30, 'needsSupport': 60, 'max': 100},
+  'improvements': [
+    if (score >= 30)
+      {
+        'code': 'SUBMIT_OVERDUE',
+        'count': 1,
+        'scoreFrom': score,
+        'scoreTo': 15,
+        'levelTo': 'Xanh',
+        'title': 'Nộp 1 trong 3 bài quá hạn thì điểm theo dõi giảm từ $score xuống 15, lên mức Xanh.',
+      },
+  ],
+};
+
+MockClient _studentApi({bool portalLinked = true, bool healthFails = false}) => MockClient((r) async {
+  final p = r.url.path;
+  if (p.endsWith('/learning-health')) {
+    if (healthFails) return _json({'message': 'lỗi'}, 500);
+    return _json({
+      'level': 'RED',
+      'counts': {'RED': 1, 'YELLOW': 1, 'GREEN': 1},
+      'courses': [
+        _course(1, 'Phát triển ứng dụng Desktop', 80, 'RED', overdue: 3),
+        _course(2, 'Lập trình Web', 30, 'YELLOW', overdue: 3),
+        _course(3, 'Cơ sở dữ liệu', 0, 'GREEN'),
+      ],
+    });
+  }
+  if (p.endsWith('/tasks')) {
+    return _json([
+      for (var i = 0; i < 3; i++)
+        {
+          'courseid': 1,
+          'course_name': 'Phát triển ứng dụng Desktop',
+          'title': 'Bài quá hạn ${i + 1}',
+          'task_type': 'assignment',
+          'due_time': _now - (i + 2) * 86400,
+          'task_status': 'overdue',
+          'moodle_path': '/mod/assign/view.php?id=${10 + i}',
+          'coursemoduleid': 10 + i,
+        },
+      {
+        'courseid': 2,
+        'title': 'Bài đã xong',
+        'task_type': 'assignment',
+        'due_time': _now - 86400,
+        'task_status': 'completed',
+      },
+    ]);
+  }
+  if (p.endsWith('/portal/summary')) {
+    if (!portalLinked) return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
+    return _json({'cumulativeGpa4': 2.3, 'cumulativeCredits': 135});
+  }
+  if (p.endsWith('/notifications')) return _json([]);
+  if (p.endsWith('/courses')) {
+    return _json([
+      {'courseid': 1, 'course_name': 'Phát triển ứng dụng Desktop'},
+      {'courseid': 2, 'course_name': 'Lập trình Web'},
+    ]);
+  }
+  if (p.endsWith('/grade-forecast')) {
+    return _json({
+      'current': 60.0,
+      'passPercent': 50.0,
+      'passSource': 'default',
+      'gradedContribution': 30.0,
+      'remainingWeight': 0.5,
+      'items': [
+        {'gradeItemId': 1, 'name': 'Bài 1', 'scorePercent': 60.0, 'weight': 0.5},
+        {'gradeItemId': 2, 'name': 'Bài 2', 'weight': 0.5},
+      ],
+    });
+  }
+  return _json({'message': 'not mocked $p'}, 404);
+});
+
+Future<void> _phone(WidgetTester tester, {double textScale = 1.0}) async {
+  tester.view.physicalSize = const Size(384, 832);
+  tester.view.devicePixelRatio = 1;
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.view.reset);
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+}
+
+Future<void> _see(WidgetTester tester, Finder f) async {
+  await tester.scrollUntilVisible(f, 150, scrollable: find.byType(Scrollable).last);
+  await tester.pumpAndSettle();
+}
+
+void main() {
+  setUp(() => AppFeatures.debugSetCompact(true));
+  tearDown(() {
+    AppFeatures.debugSetCompact(false);
+    AppFeatures.debugSetConfidence(null);
+    AppSettings.presentationMode.value = false;
+  });
+
+  group('công tắc', () {
+    test('mặc định là bản gọn; day_du bật bản đầy đủ', () {
+      AppFeatures.debugSetCompact(null);
+      expect(AppFeatures.mode, 'gon');
+      expect(AppFeatures.compact, isTrue);
+      expect(AppFeatures.showConfidence, isFalse);
+    });
+
+    testWidgets('bản gọn: 4 tab, không còn lối vào chức năng ẩn ở các tab chính', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pumpAndSettle();
+      final nav = find.byKey(const Key('gon-student-nav'));
+      expect(nav, findsOneWidget);
+      expect(find.descendant(of: nav, matching: find.byType(NavigationDestination)), findsNWidgets(4));
+      for (final hidden in ['Phân tích', 'Việc cần làm', 'Khóa học', 'Lịch học', 'Tìm kiếm']) {
+        expect(find.text(hidden), findsNothing, reason: hidden);
+      }
+      expect(find.byTooltip('Tìm kiếm'), findsNothing);
+      expect(find.byKey(const Key('notification-bell')), findsOneWidget);
+    });
+
+    testWidgets('bản đầy đủ vẫn còn tab Phân tích và Việc cần làm', (tester) async {
+      AppFeatures.debugSetCompact(false);
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pump();
+      expect(find.byKey(const Key('gon-student-nav')), findsNothing);
+      expect(find.text('Trang chủ'), findsWidgets);
+      expect(find.byTooltip('Tìm kiếm'), findsOneWidget);
+    });
+
+    testWidgets('chức năng phụ chỉ nằm trong Cá nhân › Tiện ích khác', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.pumpAndSettle();
+      expect(find.text('Rèn luyện'), findsOneWidget);
+      expect(find.text('Đăng xuất'), findsOneWidget);
+      expect(find.text('Phân tích học tập'), findsNothing);
+      await tester.tap(find.byKey(const Key('personal-other-tools')));
+      await tester.pumpAndSettle();
+      expect(find.text('Phân tích học tập'), findsOneWidget);
+      expect(find.text('Học tập trung'), findsOneWidget);
+    });
+  });
+
+  group('Tổng quan (cảnh báo sớm)', () {
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('cảnh báo cao nhất có nguyên nhân cụ thể, không tràn, dài tối đa 1,5 màn (chữ $scale)', (tester) async {
+        await _phone(tester, textScale: scale);
+        await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.textContaining('Phát triển ứng dụng Desktop: 3 bài quá hạn'), findsOneWidget);
+        expect(find.textContaining('Còn 1 khóa khác cần chú ý'), findsOneWidget);
+        final scrollable = tester.state<ScrollableState>(find.byType(Scrollable).first);
+        final viewport = scrollable.position.viewportDimension;
+        // 1,5 màn ở cỡ chữ 1,0; chữ phóng to 1,3 thì nội dung cao thêm tương ứng.
+        expect(scrollable.position.maxScrollExtent + viewport, lessThanOrEqualTo(832 * 1.5 * scale + 1),
+            reason: 'Tổng quan dài ${scrollable.position.maxScrollExtent + viewport} dp');
+        await _see(tester, find.byKey(const Key('gpa-card')));
+        expect(find.text('Đã xong 1 việc.'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    testWidgets('chi tiết: bảng "Vì sao ở mức này" với ngưỡng từ máy chủ và kịch bản lên mức', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('overview-open-warning')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('why-level')), findsOneWidget);
+      expect(find.text('Tổng: 80/100 điểm · mức Đỏ'), findsOneWidget);
+      expect(find.text('Vàng từ 30 điểm, Đỏ từ 60 điểm.'), findsOneWidget);
+      expect(find.text('+30'), findsOneWidget);
+      await _see(tester, find.textContaining('giảm từ 80 xuống 15, lên mức Xanh'));
+      await _see(tester, find.text('Bài quá hạn 1'));
+      expect(find.byKey(const Key('confidence-line')), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('không có bảng điểm Portal: "Chưa nhập bảng điểm Portal"', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: StudentMainScreen(apiService: testApi(client: _studentApi(portalLinked: false)))));
+      await tester.pumpAndSettle();
+      await _see(tester, find.text('Chưa nhập bảng điểm Portal'));
+    });
+
+    testWidgets('lỗi tải cảnh báo có nút thử lại, không hiện màn trắng', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(
+          home: StudentMainScreen(apiService: testApi(client: _studentApi(healthFails: true)))));
+      await tester.pumpAndSettle();
+      expect(find.text('Thử lại'), findsWidgets);
+    });
+  });
+
+  group('Điểm cần đạt', () {
+    test('Cách tính: không còn khả thi nói rõ điểm cao nhất có thể đạt; điểm 0 khác chưa có điểm', () {
+      final f = GradeForecast.fromJson({
+        'passPercent': 50.0,
+        'passSource': 'default',
+        'gradedContribution': 0.0,
+        'remainingWeight': 0.5,
+        'items': [
+          {'gradeItemId': 1, 'name': 'A', 'scorePercent': 0.0, 'weight': 0.5},
+          {'gradeItemId': 2, 'name': 'B', 'weight': 0.5},
+        ],
+      });
+      expect(f.graded.length, 1, reason: 'điểm 0 là đã có điểm');
+      final steps = ForecastMethodCard(data: f).steps().join('\n');
+      expect(steps, contains('cần trung bình 100,0%'));
+      expect(steps, contains('90%: không còn khả thi'));
+      expect(steps, contains('điểm cao nhất có thể đạt là 50,0%'));
+      final all = GradeForecast.fromJson({
+        'passPercent': 50.0,
+        'gradedContribution': 70.0,
+        'remainingWeight': 0.0,
+        'items': [
+          {'gradeItemId': 1, 'name': 'A', 'scorePercent': 70.0, 'weight': 1.0},
+        ],
+      });
+      expect(ForecastMethodCard(data: all).steps().join(), contains('Đã chấm hết các bài'));
+    });
+
+    testWidgets('chọn khóa và xem điểm cần đạt, có mục Cách tính', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.calculate_outlined));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('forecast-course-picker')), findsOneWidget);
+      expect(find.byKey(const Key('forecast-conclusion')), findsOneWidget);
+      await _see(tester, find.byKey(const Key('forecast-method')));
+      expect(find.text('Cách tính'), findsOneWidget);
+      expect(find.textContaining('Lưu làm mục tiêu'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('Giảng viên: Cần hỗ trợ', () {
+    Map<String, dynamic> row(int id, String label, int score, String level, int overdue, {int courseId = 1}) => {
+      'userid': id,
+      'fullname': label,
+      'student_code': label,
+      'courseId': courseId,
+      'courseName': 'Lập trình hướng đối tượng',
+      'courseShortname': 'OOP-K49A',
+      'score': score,
+      'level': level,
+      'reasons': [
+        {'points': 30, 'label': '$overdue bài quá hạn (≥3 bài)', 'code': 'OVERDUE'},
+      ],
+      'metrics': {'overdueTasks': overdue, 'daysSinceLastActivity': 9, 'eventsLast7Days': 0},
+      'improvements': [],
+      'suggestions': [
+        {'code': 'REMIND_OVERDUE', 'text': 'Nhắc sinh viên nộp các bài quá hạn; cân nhắc gia hạn nếu có lý do chính đáng.'},
+      ],
+      'tasks': [
+        {'title': 'Bài 3', 'type': 'assignment', 'dueTime': _now - 5 * 86400, 'status': 'OVERDUE', 'overdueDays': 5},
+      ],
+      'courseCount': 1,
+    };
+
+    MockClient teacherApi({bool empty = false, bool fail = false}) => MockClient((r) async {
+      final p = r.url.path;
+      if (p.endsWith('/support')) {
+        if (fail) return _json({'message': 'lỗi'}, 500);
+        return _json({
+          'thresholds': {'watch': 30, 'needsSupport': 60, 'max': 100},
+          'courses': [
+            {'courseId': 1, 'courseName': 'Lập trình hướng đối tượng', 'courseShortname': 'OOP-K49A', 'studentCount': 40, 'flagged': empty ? 0 : 3},
+          ],
+          'students': empty
+              ? []
+              : [
+                  row(1, '2212472', 80, 'RED', 3),
+                  row(2, '2212496', 40, 'YELLOW', 1),
+                  row(3, 'Thiếu MSSV', 30, 'YELLOW', 0),
+                ],
+        });
+      }
+      if (p.endsWith('/notifications')) return _json([]);
+      if (p.endsWith('/notes')) return _json([]);
+      if (p.contains('/portal/')) return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
+      return _json({'message': 'not mocked $p'}, 404);
+    });
+
+    test('lọc theo mức và tìm MSSV khớp phần đầu', () {
+      SupportStudent s(int id, String label, String level) => SupportStudent(
+          userId: id, courseId: 1, score: 50, name: label, courseName: 'A', level: HealthLevel.parse(level));
+      final all = [s(1, '2212472', 'RED'), s(2, '2212496', 'YELLOW'), s(3, '2112001', 'YELLOW')];
+      expect(filterSupport(all, query: '2212').map((e) => e.userId), [1, 2]);
+      expect(filterSupport(all, query: '472'), isEmpty, reason: 'chỉ khớp phần đầu');
+      expect(filterSupport(all, level: LevelFilter.red).map((e) => e.userId), [1]);
+      expect(filterSupport(all, level: LevelFilter.yellow, query: '22').map((e) => e.userId), [2]);
+      expect(filterSupport(all, courseId: 9), isEmpty);
+    });
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('danh sách MSSV, lọc, "Thiếu MSSV", không tràn ở 384 dp (chữ $scale)', (tester) async {
+        await _phone(tester, textScale: scale);
+        await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.byKey(const Key('gon-teacher-nav')), findsOneWidget);
+        expect(find.text('3 sinh viên cần hỗ trợ ở 1 khóa'), findsOneWidget);
+        expect(find.text('2212472'), findsOneWidget);
+        expect(find.text('Thiếu MSSV'), findsOneWidget);
+        await tester.enterText(find.byKey(const Key('support-search')), '221249');
+        await tester.pumpAndSettle();
+        expect(find.text('2212472'), findsNothing);
+        expect(find.text('2212496'), findsOneWidget);
+        await tester.enterText(find.byKey(const Key('support-search')), '');
+        await tester.tap(find.byKey(const Key('support-level-red')));
+        await tester.pumpAndSettle();
+        expect(find.text('2212496'), findsNothing);
+        expect(find.text('2212472'), findsOneWidget);
+      });
+    }
+
+    testWidgets('chi tiết: vì sao, bài đang ảnh hưởng, đề xuất, nhắc riêng, ghi chú', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('2212472'));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('why-level')), findsOneWidget);
+      expect(find.textContaining('quá hạn 5 ngày'), findsOneWidget);
+      await _see(tester, find.text('Đề xuất hỗ trợ'));
+      await _see(tester, find.byKey(const Key('support-remind-1')));
+      await _see(tester, find.byKey(const Key('support-notes')));
+      expect(find.text('Chưa có ghi chú về sinh viên này.'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('chế độ trình chiếu tắt tìm theo MSSV', (tester) async {
+      AppSettings.presentationMode.value = true;
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(find.byKey(const Key('support-search')));
+      expect(field.enabled, isFalse);
+      expect(find.text('Đang trình chiếu: tắt tìm theo MSSV'), findsOneWidget);
+    });
+
+    testWidgets('trạng thái trống và lỗi có câu hướng dẫn', (tester) async {
+      await _phone(tester);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi(empty: true)))));
+      await tester.pumpAndSettle();
+      expect(find.text('Không có sinh viên cần hỗ trợ'), findsWidgets);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(
+          key: const Key('again'), apiService: testApi(client: teacherApi(fail: true)))));
+      await tester.pumpAndSettle();
+      expect(find.text('Thử lại'), findsWidgets);
+    });
+
+    testWidgets('đang tải hiện vòng chờ', (tester) async {
+      await _phone(tester);
+      final never = MockClient((r) => Completer<http.Response>().future);
+      await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: never))));
+      await tester.pump();
+      expect(find.byKey(const Key('support-loading')), findsOneWidget);
+      await tester.pump(const Duration(minutes: 3)); // hết thời gian chờ của ApiService
+    });
+  });
+}

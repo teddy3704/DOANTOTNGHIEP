@@ -539,7 +539,7 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(
-        find.text('16 tín chỉ · còn thiếu 10 TC bắt buộc'),
+        find.text('16 tín chỉ · còn thiếu 10 tín chỉ bắt buộc'),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const Key('portal-summary-card')));

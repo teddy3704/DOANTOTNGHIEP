@@ -71,6 +71,9 @@ public class RealResponseCache extends OncePerRequestFilter {
             return;
         }
         String key = path + "?" + (request.getQueryString() == null ? "" : request.getQueryString());
+        // TINH-GON C2: MSSV and "SV nn" bodies of the same path never share an entry.
+        String presentation = request.getHeader(com.dlu.lmsmobile.security.TeacherAnonymizer.PRESENTATION_HEADER);
+        if (presentation != null && !presentation.isBlank()) key += "#presentation=" + presentation.trim().toLowerCase();
         Entry hit = cache.get(key);
         if (hit != null && System.currentTimeMillis() - hit.at() < TTL.toMillis()) {
             response.setStatus(200);

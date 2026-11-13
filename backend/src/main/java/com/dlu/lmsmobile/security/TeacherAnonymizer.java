@@ -13,18 +13,28 @@ import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * REAL-DATA-2: on the real export every teacher response is anonymised on the server, so no screen
- * (assistant, roster, watch list, forecast, quiz analysis, heat map, reminder box, search) can show
- * another student's name, student code, username or e-mail. Each student gets an alias "SV 01",
- * "SV 02"… in first-seen order, stable for the life of the backend so the same student keeps the same
- * alias on every screen. Internal numeric ids stay (they are not personal identifiers on screen).
- * Off on the demo profile (fictional data, unchanged behaviour).
+ * REAL-DATA-2 + TINH-GON C2: privacy of every teacher response on the real export.
+ * <ul>
+ *   <li><b>Mặc định (MSSV):</b> giảng viên thấy MSSV ({@code lms."user".idnumber}, 7 chữ số) của sinh viên trong khóa
+ *       mình dạy. Họ tên, username, email bị lọc bỏ: các trường tên được thay bằng MSSV của chính dòng đó, email và
+ *       username thành null. Không có MSSV hợp lệ thì "Thiếu MSSV" (không suy từ nguồn khác).</li>
+ *   <li><b>Chế độ trình chiếu</b> (ứng dụng gửi header {@value #PRESENTATION_HEADER}: on) hoặc
+ *       {@code app.privacy.force-anonymize=true}: mọi trường định danh thành "SV 01", "SV 02"… ổn định theo id.
+ *       Ứng dụng chỉ xin thêm ẩn danh; không có cách nào bỏ ẩn danh khi máy chủ bắt buộc.</li>
+ * </ul>
+ * Internal numeric ids stay (they are not personal identifiers on screen). Off on the demo profile.
  */
 @ControllerAdvice
 public class TeacherAnonymizer implements ResponseBodyAdvice<Object> {
     static final Set<String> IDENTITY = Set.of("fullname", "full_name", "student_name", "studentName", "firstname",
         "lastname", "username", "email", "student_code", "studentCode", "idnumber", "fullName");
     static final List<String> ID_KEYS = List.of("studentid", "student_id", "studentId", "userid", "userId", "user_id");
+    /** Trường mang MSSV (giữ ở chế độ mặc định); các trường còn lại của IDENTITY là tên hoặc liên hệ. */
+    static final Set<String> CODE_KEYS = Set.of("student_code", "studentCode", "idnumber");
+    static final Set<String> DROP_KEYS = Set.of("email", "username");
+    public static final String PRESENTATION_HEADER = "X-Presentation-Mode";
+    public static final String MISSING_CODE = "Thiếu MSSV";
+    static final java.util.regex.Pattern MSSV = java.util.regex.Pattern.compile("^[0-9]{7}$");
 
     /**
      * Real export: the only activity signal is a hand-in, so teacher-side reason/legend texts built for
@@ -46,18 +56,30 @@ public class TeacherAnonymizer implements ResponseBodyAdvice<Object> {
         new String[]{"Tiến độ học tập", "Tiến độ (theo hoạt động có chấm điểm)"});
 
     private final boolean on;
+    private final boolean force;
     private final Map<Long, String> aliases = new ConcurrentHashMap<>();
     private final Map<String, String> byValue = new ConcurrentHashMap<>();
     private final java.util.concurrent.atomic.AtomicInteger counter = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Reads the property directly: controller advice also loads in slice tests that have no DataProfile bean. */
     @org.springframework.beans.factory.annotation.Autowired
-    public TeacherAnonymizer(@org.springframework.beans.factory.annotation.Value("${app.data-profile:demo}") String profile) {
-        this(new DataProfile(profile));
+    public TeacherAnonymizer(@org.springframework.beans.factory.annotation.Value("${app.data-profile:demo}") String profile,
+                             @org.springframework.beans.factory.annotation.Value("${app.privacy.force-anonymize:false}") boolean force) {
+        this(new DataProfile(profile), force);
     }
 
     public TeacherAnonymizer(DataProfile profile) {
+        this(profile, false);
+    }
+
+    public TeacherAnonymizer(DataProfile profile, boolean force) {
         this.on = profile.handInsOnly();
+        this.force = force;
+    }
+
+    /** Ẩn danh "SV nn" cho yêu cầu này: máy chủ bắt buộc, hoặc ứng dụng xin (chế độ trình chiếu). */
+    public boolean aliasFor(String presentationHeader) {
+        return force || "on".equalsIgnoreCase(presentationHeader) || "true".equalsIgnoreCase(presentationHeader);
     }
 
     @Override
@@ -70,7 +92,44 @@ public class TeacherAnonymizer implements ResponseBodyAdvice<Object> {
                                   Class<? extends HttpMessageConverter<?>> converterType,
                                   ServerHttpRequest request, ServerHttpResponse response) {
         String path = request.getURI().getPath();
-        return path != null && path.contains("/api/v1/dev/teachers/") ? anonymise(body) : body;
+        if (path == null || !path.contains("/api/v1/dev/teachers/")) return body;
+        return aliasFor(request.getHeaders().getFirst(PRESENTATION_HEADER)) ? anonymise(body) : codesOnly(body);
+    }
+
+    /** MSSV của một dòng: student_code/idnumber 7 chữ số; nếu dòng không mang mã thì tên đăng nhập 7 chữ số
+     * (trên dữ liệu thật idnumber được điền đúng từ username 7 chữ số); không có thì "Thiếu MSSV". */
+    static String codeOf(Map<?, ?> m, String fallbackValue) {
+        for (String k : CODE_KEYS) {
+            if (m.get(k) instanceof String c && MSSV.matcher(c.trim()).matches()) return c.trim();
+        }
+        boolean hasCodeKey = CODE_KEYS.stream().anyMatch(m::containsKey);
+        if (!hasCodeKey && fallbackValue != null && MSSV.matcher(fallbackValue.trim()).matches()) return fallbackValue.trim();
+        return MISSING_CODE;
+    }
+
+    /** Chế độ mặc định: deep copy, tên → MSSV của dòng, email/username → null, mã giữ nếu hợp lệ. */
+    public Object codesOnly(Object v) {
+        if (v instanceof Map<?, ?> m) {
+            Map<Object, Object> out = new LinkedHashMap<>();
+            for (Map.Entry<?, ?> e : m.entrySet()) {
+                Object key = e.getKey();
+                Object val = e.getValue();
+                if (key instanceof String s && IDENTITY.contains(s) && val != null) {
+                    if (DROP_KEYS.contains(s)) out.put(key, null);
+                    else out.put(key, codeOf(m, CODE_KEYS.contains(s) ? null : String.valueOf(val)));
+                } else {
+                    out.put(key, codesOnly(val));
+                }
+            }
+            return out;
+        }
+        if (v instanceof Collection<?> c) {
+            List<Object> out = new ArrayList<>(c.size());
+            for (Object o : c) out.add(codesOnly(o));
+            return out;
+        }
+        if (v instanceof String str) return relabel(str);
+        return v;
     }
 
     /** Deep copy with every identity field replaced by the student's alias. */
@@ -85,7 +144,7 @@ public class TeacherAnonymizer implements ResponseBodyAdvice<Object> {
                 Object key = e.getKey();
                 Object val = e.getValue();
                 if (key instanceof String s && IDENTITY.contains(s) && val != null) {
-                    out.put(key, alias(id, String.valueOf(val)));
+                    out.put(key, DROP_KEYS.contains(s) ? null : alias(id, String.valueOf(val)));
                 } else {
                     out.put(key, anonymise(val));
                 }
