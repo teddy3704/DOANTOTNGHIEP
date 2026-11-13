@@ -62,7 +62,7 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
               SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(value: false, label: Text('Tiến độ')),
-                  ButtonSegment(value: true, label: Text('Điểm TB')),
+                  ButtonSegment(value: true, label: Text('Điểm trung bình')),
                 ],
                 selected: {_grade},
                 onSelectionChanged: (s) => setState(() => _grade = s.first),

@@ -16,6 +16,10 @@ AxisTitles countAxisTitles(BuildContext context, double maxY) {
       reservedSize: width,
       getTitlesWidget: (value, meta) {
         if (value != value.roundToDouble()) return const SizedBox.shrink();
+        // fl_chart also labels maxY; off the step it lands on the label below ("63" over "60").
+        if (value == meta.max && value % meta.appliedInterval != 0) {
+          return const SizedBox.shrink();
+        }
         return Padding(
           padding: const EdgeInsets.only(right: 4),
           child: Text(
