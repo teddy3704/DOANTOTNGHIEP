@@ -19,7 +19,7 @@ không bật máy ảo; không đổi cài đặt Windows (Windows hiện không
 - Test: mvn 330/0/0/1; flutter analyze sạch; flutter test 356/356.
 - APK real đang cài trên điện thoại: SHA-256 2c808aa34af339481e39f271dc289c3d31e3d8e652f9a48e5a9a3d80c9ac796c.
   Trước: prev-5033cc1d\ (CHI TIẾT); bản an toàn: prev-d33fc668\.
-- Máy chủ khởi động lại 12:36 (Stop-Demo -KeepPostgres, Start-Demo -PhysicalDevice: SẴN SÀNG), làm nóng 131/0 done.
+- Máy chủ khởi động lại 12:36; sau đó tắt hẳn, khởi động lại 13/11 (Start-Demo -PhysicalDevice: SẴN SÀNG, APK 2c808aa3 = bản real, app đã mở; làm nóng đang chạy).
 - Kiểm trên điện thoại: SV 2212472 đường demo đúng (GPA 2,30; Desktop K48 Đỏ 80/100; Lập lại → 3 việc quá hạn;
   Học vụ 2,30/6,47/135; Mô phỏng B → 2,36; Rèn luyện 72,4; Back giữ phiên). GV ngaptt: tab Phân tích 3 khóa demo hiện
   đủ ngay lần đọc màn hình đầu (≤ 2,5 s gồm 2,4 s của chính lần đọc; trước sửa ~12 s đến > 30 s). DATN-K46: 1 hoạt động
