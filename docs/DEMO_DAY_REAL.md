@@ -18,10 +18,25 @@ Không có dữ liệu cá nhân trong tài liệu này. Dữ liệu, bảng đi
    (Windows gửi Ctrl+C, đã xảy ra 12/11 21:59). Thu nhỏ chúng xuống thanh tác vụ.
 
 APK real đang dùng: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, SHA-256
-`80e646fc410f189e34e6184526f61dcf9ffe91a85b76392c1a0eea22b6fe4ad0` (commit 39c7a4e; cũng ghi trong `SHA256.txt`).
+`d33fc6680115ec72edeed18df4c25cc028363b7f751f3b0225d179a72641451c` (commit 9b33858, bản debug real; cũng ghi trong `SHA256.txt`).
+Bản trước 80e646fc410f… (commit 39c7a4e) giữ ở `D:\DLU-LMS\Artifacts\real\prev-80e646fc\`.
 
 Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /health UP, database CONNECTED`,
 `Portal TẮT, làm nóng N/0 done` (hoặc `running` trong 1–2 phút đầu), `APK … (= bản real)`, `Kết luận SẴN SÀNG`.
+
+## 1b. Điện thoại của Vương (máy demo chính, chiếu bằng scrcpy)
+
+- Máy: Samsung SM-S936B (Android 17), serial `R5CYA2GFBPA`, 1080x2340 / 450 dpi, cỡ chữ mặc định, chế độ sáng.
+- APK đang cài: bản real ở trên, SHA-256 `d33fc6680115ec72edeed18df4c25cc028363b7f751f3b0225d179a72641451c`. Máy ảo (dự phòng) cài cùng bản, đăng nhập sẵn 2212472.
+- Chiếu màn hình: `D:\DLU-LMS\tools\Chieu-Dien-Thoai.cmd` (adb reverse 8081 rồi mở scrcpy 5.0.1, cửa sổ **Demo**,
+  bấm được bằng chuột; scrcpy ở `D:\DLU-LMS\tools\scrcpy\`, không cài gì lên điện thoại).
+- Thứ tự lúc 13:30:
+  1. Cắm cáp USB, mở khóa điện thoại.
+  2. `.\tools\Start-Demo.ps1 -PhysicalDevice` → `Kết luận SẴN SÀNG`.
+  3. Chạy `D:\DLU-LMS\tools\Chieu-Dien-Thoai.cmd` → cửa sổ Demo hiện màn hình điện thoại.
+  4. Vương bật **Không làm phiền** trên điện thoại (tự bật trong Cài đặt nhanh; agent không đổi cài đặt máy).
+  5. Người demo đăng nhập 2212472 (trong vòng 1 giờ trước giờ trình bày), để ở Trang chủ.
+- Nút Back hệ thống và ← ở màn gốc các tab không còn làm đăng xuất (về Trang chủ; ở Trang chủ thì không làm gì).
 
 ## 2. Kiểm tra 5 phút trước giờ
 
@@ -33,6 +48,9 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
 | Học vụ | bấm thẻ Học vụ · GPA | dòng "Bảng điểm: sinh viên nhập từ Portal đào tạo · đến HK2 2025-2026" |
 | Đăng nhập GV | đăng xuất, gõ tài khoản giảng viên | Trang chủ ghi "Được tổng hợp từ các khóa học · Học kỳ hiện tại"; danh sách khóa có "Bắt đầu MM/YYYY", sinh viên hiện "SV nn" |
 | Ẩn danh | mở một khóa › Sinh viên cần theo dõi | không có MSSV nào, nút xuất CSV có khóa |
+| Chuyển cổng 8081 | `adb -s R5CYA2GFBPA reverse --list` (Chieu-Dien-Thoai.cmd in ra) | có dòng `tcp:8081 tcp:8081` |
+| Cửa sổ Demo | nhìn màn chiếu | cửa sổ "Demo" hiện màn hình điện thoại, bấm chuột được |
+| Điện thoại đã đăng nhập | nhìn cửa sổ Demo | Trang chủ "Xin chào, 2212472" |
 
 ## 3. Cứu hộ
 
@@ -44,7 +62,9 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
 | Màn báo "Không thể tải dữ liệu" sau thời gian dài | phiên đã hết hạn (1 giờ): đăng xuất, đăng nhập lại. |
 | Emulator treo | đóng cửa sổ Emulator, `.\tools\Start-Demo.ps1`. |
 | Máy hỏng / dữ liệu thật lỗi | `.\tools\Stop-Demo.ps1` rồi `.\tools\Start-Demo.ps1 -Target demo` (dữ liệu minh họa, APK final cũ chạy được; nói rõ với hội đồng đây là bản dự phòng). |
-| Hết mọi cách | trình bày bằng ảnh trên slide (ảnh trong `D:\DLU-LMS\RealData\screens\slides\`). Không có video dự phòng. |
+| Điện thoại mất kết nối / cửa sổ Demo đóng | cắm lại cáp, mở khóa máy, chạy lại `Chieu-Dien-Thoai.cmd`. |
+| Điện thoại vẫn không được | chuyển sang máy ảo (đã đăng nhập sẵn 2212472). |
+| Hết mọi cách | trình bày bằng ảnh trên slide: phía sinh viên slide 11, phía giảng viên slide 14 (ảnh trong `D:\DLU-LMS\RealData\screens\slides\`). Không có video dự phòng. |
 
 Tắt sau buổi: `.\tools\Stop-Demo.ps1`.
 
