@@ -313,6 +313,16 @@ public class LocalTranscriptService {
         return out;
     }
 
+    /** HỌC KỲ: bảng điểm đã đọc (rỗng khi không có tệp hay không phải dữ liệu thật). */
+    public Optional<Parsed> parsed(Long userId) {
+        return load(userId);
+    }
+
+    /** HỌC KỲ: bảng ghép tay ma_hp → khóa LMS ({@code <MSSV>_anhxa.csv} trong RealData). */
+    public Map<String, Long> manualLinks(Long userId) {
+        return manualMap(userId);
+    }
+
     private Parsed required(Long userId) {
         return load(userId).orElseThrow(PortalNotLinkedException::new);
     }

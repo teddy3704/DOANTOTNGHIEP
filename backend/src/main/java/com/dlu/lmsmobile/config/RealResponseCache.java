@@ -30,6 +30,7 @@ public class RealResponseCache extends OncePerRequestFilter {
         Pattern.compile("^/api/v1/dev/students/\\d+/study-recommendations$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/study-recommendations$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/learning-health$"),
+        Pattern.compile("^/api/v1/dev/students/\\d+/terms$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/grade-forecast$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/peer-comparison$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses$"),
