@@ -1,3 +1,4 @@
+import 'course_progress_sheet.dart';
 import '../../widgets/logout_button.dart';
 import '../../core/theme/app_colors.dart';
 import '../search_screen.dart';
@@ -282,6 +283,11 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
               'Tỷ lệ hoàn thành trung bình của sinh viên trong từng khóa học.',
               style: TextStyle(fontSize: 13, color: context.muted),
             ),
+            const SizedBox(height: 2),
+            Text(
+              'Chạm vào cột để xem chi tiết.',
+              style: TextStyle(fontSize: 12, color: context.muted),
+            ),
             const SizedBox(height: 24),
             LayoutBuilder(
               builder: (context, box) {
@@ -312,6 +318,15 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
     );
   }
 
+  void _openBar(TeacherCourse c, List<TeacherCourse> chart) =>
+      showCourseProgressSheet(
+        context,
+        api: _api,
+        course: c,
+        chart: chart,
+        onOpenAnalytics: () => _open(c, 4),
+      );
+
   /// Narrowest slot per course in the progress comparison chart.
   static const chartSlotMinWidth = 64.0;
 
@@ -322,7 +337,19 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
     BarChartData(
       alignment: BarChartAlignment.spaceAround,
       maxY: 100,
-      barTouchData: BarTouchData(enabled: false),
+      // Tap a bar (or its label): why this course sits where it does.
+      barTouchData: BarTouchData(
+        handleBuiltInTouches: false,
+        touchCallback: (event, response) {
+          final i = response?.spot?.touchedBarGroupIndex;
+          if (event is FlTapUpEvent &&
+              i != null &&
+              i >= 0 &&
+              i < validCourses.length) {
+            _openBar(validCourses[i], validCourses);
+          }
+        },
+      ),
       titlesData: FlTitlesData(
         show: true,
         bottomTitles: AxisTitles(
@@ -337,18 +364,21 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
                 if (name.length > 10) {
                   name = '${name.substring(0, 8)}...';
                 }
-                return Padding(
-                  padding: const EdgeInsets.only(top: 8.0),
-                  child: SizedBox(
-                    width: slot - 4,
-                    child: Text(
-                      name,
-                      key: const Key('progress-chart-label'),
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10),
+                return GestureDetector(
+                  onTap: () => _openBar(validCourses[index], validCourses),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 8.0),
+                    child: SizedBox(
+                      width: slot - 4,
+                      child: Text(
+                        name,
+                        key: const Key('progress-chart-label'),
+                        textAlign: TextAlign.center,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10),
+                      ),
                     ),
                   ),
                 );
