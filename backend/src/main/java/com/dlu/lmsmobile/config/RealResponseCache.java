@@ -61,7 +61,7 @@ public class RealResponseCache extends OncePerRequestFilter {
         String method = request.getMethod();
         if (!"GET".equals(method)) {
             chain.doFilter(request, response);
-            if (!"OPTIONS".equals(method) && !"HEAD".equals(method)) cache.clear();
+            if (!"OPTIONS".equals(method) && !"HEAD".equals(method)) invalidate(request.getRequestURI());
             return;
         }
         String path = request.getRequestURI();
@@ -87,5 +87,30 @@ public class RealResponseCache extends OncePerRequestFilter {
         wrapper.copyBodyToResponse();
     }
 
+    private static final Pattern STUDENT_WRITE = Pattern.compile("^(/api/v1/dev/students/\\d+/)");
+
+    /**
+     * Sign-in, sign-out and token refresh change no cached row: nothing is dropped. A write under one
+     * student's path (plan, goals, flashcards, focus, notifications read) only drops that student's
+     * entries: the cached teacher read models use LMS views and teacher notes only, never rows a
+     * student writes through the app. Any other write (teacher notes, reminders, ...) clears everything.
+     */
+    void invalidate(String path) {
+        if (path == null) {
+            cache.clear();
+            return;
+        }
+        if (path.startsWith("/api/v1/auth/")) return;
+        java.util.regex.Matcher m = STUDENT_WRITE.matcher(path);
+        if (m.find()) {
+            String prefix = m.group(1);
+            cache.keySet().removeIf(k -> k.startsWith(prefix));
+            return;
+        }
+        cache.clear();
+    }
+
     int size() { return cache.size(); }
+
+    boolean contains(String key) { return cache.containsKey(key); }
 }
