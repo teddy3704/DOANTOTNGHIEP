@@ -84,3 +84,15 @@ Tắt sau buổi: `.\tools\Stop-Demo.ps1`.
 - Chi tiết từng buổi điểm danh, lượt xem tài liệu: không có; chuyên cần = điểm mục điểm danh, "hoạt động" = nộp bài
   hoặc làm bài kiểm tra.
 - Chi tiết: docs/REAL_DATA_IMPORT.md.
+
+---
+
+## Cập nhật 13/11 tối: bản gọn (TINH GỌN, nhánh tinh-gon-sau-bao-ve)
+
+- APK mặc định nay là **bản gọn**: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, SHA-256
+  `e665e1bbfdd6a16238a3f7a241575c2d869f39dbeb5b3b0cb83197ce3bc99c26`. Bản 13/11 (2c808aa3…) ở `prev-2c808aa3\`.
+- Sinh viên có 4 tab: Tổng quan, Điểm cần đạt, GPA dự kiến, Cá nhân. Giảng viên có 3 tab: Cần hỗ trợ, Dự báo qua môn, Lớp cố vấn (chỉ cố vấn).
+- Giảng viên thấy MSSV. Khi trình chiếu: **Tài khoản › Chế độ trình chiếu**, hoặc `Start-Demo.ps1 -PhysicalDevice -ForceAnonymize`.
+- Kịch bản: `docs\KICH_BAN_DEMO_90_GIAY.md`; bản có số liệu thật: `D:\DLU-LMS\RealData\kich-ban-demo-gon.txt`.
+- An toàn và tài khoản thử: `docs\HUONG_DAN_DEMO_AN_TOAN.md`.
+- **Chưa kiểm trên điện thoại.** Cụm PostgreSQL chính cần khởi động lại trước (xem `docs\RESUME_STATE.md`).
