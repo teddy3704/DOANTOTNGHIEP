@@ -13,7 +13,7 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 
 | Bộ | Lệnh | Nguồn số | Lượt chạy | Đạt | Không đạt | Lỗi | Bỏ qua |
 |---|---|---|---:|---:|---:|---:|---:|
-| Backend | `mvn test` (tools\Use-LocalToolchain.ps1 rồi `$groupMaven $groupMavenCache test`) | `backend\target\surefire-reports\TEST-*.xml` của lần chạy (56 tệp) | 353 | 352 | 0 | 0 | 1 |
+| Backend | `mvn test` (tools\Use-LocalToolchain.ps1 rồi `$groupMaven $groupMavenCache test`) | `backend\target\surefire-reports\TEST-*.xml` của lần chạy | 367 | 366 | 0 | 0 | 1 |
 | Ứng dụng | `flutter test --machine` | sự kiện `testDone` không ẩn | 392 | 392 | 0 | 0 | 0 |
 | Ứng dụng | `flutter analyze` | | — | không có vấn đề | | | |
 
