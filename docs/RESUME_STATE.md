@@ -28,6 +28,16 @@ Luật: dữ liệu cá nhân chỉ ở D:\DLU-LMS\RealData; không đọc/gõ m
 NEXT_ACTION: chờ owner làm 1 và 2; rồi chụp màn hình, đo thời gian mở màn, cập nhật SLIDE_SO_LIEU mục 5 và DEMO_DAY_REAL.
 NEXT_ACTION_IS_MUTATING: no.
 
+## Sự cố PostgreSQL 13/11 (đã xử lý 22:25)
+- 16:40 cụm 55432 sập (0x40010004 = cửa sổ console bị đóng); 21:10 agent khởi động lại TRONG shell của công cụ;
+  21:26 agent dừng shell đó (TaskStop) → console mất → tiến trình con lỗi 0xC0000142 → cụm treo ở
+  "reinitializing / could not reserve shared memory, error 487". Không phải thiếu RAM (6,3/15,7 GiB trống).
+- 22:25: pg_ctl stop -m fast, khởi động lại trong cửa sổ riêng "DLU Demo - PostgreSQL" (như Start-Demo), phục hồi WAL xong,
+  SELECT 1 = 1, không lỗi mới. Không sửa cấu hình, không xóa gì trong data.
+- QUY TẮC: chỉ khởi động PostgreSQL bằng Start-Demo.ps1 hoặc trong một cửa sổ PowerShell riêng; KHÔNG đóng cửa sổ
+  "DLU Demo - PostgreSQL" khi đang dùng; agent KHÔNG chạy pg_ctl start trong shell của công cụ và KHÔNG TaskStop
+  shell đang giữ postgres.
+
 ## DO_NOT_REPEAT
 - Không chạy lại Giai đoạn 1 trừ khi owner muốn số trên cụm chính (`.\tools\Run-Backtest.ps1`, owner gõ mật khẩu).
 - Không import lại, không chép dữ liệu vào repo. CẤM push.
