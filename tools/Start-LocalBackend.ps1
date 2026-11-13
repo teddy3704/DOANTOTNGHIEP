@@ -64,6 +64,13 @@ if ($authBlock -and $authBlock.users) {
     $app.auth = @{ local = @{ enabled = $true; users = @($authBlock.users) } }
     foreach ($u in $authBlock.users) { $redact += [string]$u.bcrypt }
 }
+# 14/11: committee test accounts (app.user_accounts, tools\Demo-Accounts.ps1) only when $env:DEMO_MODE = 'on' and only on real.
+# Off: sign-in exactly as before (backend.json). The sign-in screen then shows "Chế độ thử nghiệm cho hội đồng".
+$demoMode = ($env:DEMO_MODE -eq 'on') -and $isReal
+if ($demoMode) {
+    if (-not $app.auth) { $app.auth = @{} }
+    $app.auth.'demo-mode' = $true
+}
 if ($ForceAnonymize) { $app.privacy = @{ 'force-anonymize' = $true } }
 if ($NoCacheWarm) { $app.'real-warm' = @{ enabled = $false } }
 if ($app.Count -gt 0) { $portalJson = @{ app = $app } | ConvertTo-Json -Depth 10 -Compress }
@@ -99,6 +106,7 @@ try {
     } else {
         Write-Output 'Login: no local accounts (tools\Set-DemoPasswords.ps1); only the demo mode works.'
     }
+    if ($demoMode) { Write-Output 'DEMO_MODE: ON - committee test accounts (app.user_accounts) accepted. Revoke after the session.' }
     if ($isReal) {
         Write-Output 'Portal API: OFF on real (simulated data); transcript from D:\DLU-LMS\RealData\portal if present.'
     } elseif ($config.PORTAL) {

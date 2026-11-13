@@ -244,6 +244,28 @@ class ApiService {
     }
   }
 
+  /// GET /auth/mode (public): true only while the server runs the committee test accounts (DEMO_MODE).
+  /// Any error or an older server counts as off.
+  Future<bool> serverDemoMode() async {
+    try {
+      final base = ApiConstants.validateBaseUrl(
+        baseUrl,
+        localDevelopment: localDevelopment,
+      );
+      final r = await _client
+          .get(
+            Uri.parse('$base/auth/mode'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (r.statusCode != 200) return false;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      return j is Map && j['demoMode'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String> login(String login, String password) async {
     session.clear();
     clearPortalCache();
@@ -581,7 +603,9 @@ class ApiService {
 
   /// TINH-GON 2.3: sinh viên cần theo dõi ở mọi khóa đang dạy (một lần gọi).
   Future<TeacherSupport> getTeacherSupport({int? teacherId}) async {
-    final data = await _getJson('/dev/teachers/${_teacherId(teacherId)}/support');
+    final data = await _getJson(
+      '/dev/teachers/${_teacherId(teacherId)}/support',
+    );
     if (data is! Map<String, dynamic>) {
       throw const FormatException('Expected teacher support object');
     }

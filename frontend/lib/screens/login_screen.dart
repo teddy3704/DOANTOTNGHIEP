@@ -62,9 +62,15 @@ class _LoginScreenState extends State<LoginScreen> {
   /// Hidden once the server says it serves the real export (REAL-DATA-2).
   bool _demoAllowed = true;
 
+  /// Server runs the committee test accounts (DEMO_MODE on).
+  bool _committeeMode = false;
+
   @override
   void initState() {
     super.initState();
+    _api.serverDemoMode().then((on) {
+      if (mounted && on) setState(() => _committeeMode = true);
+    });
     if (_api.localDevelopment) {
       _api.serverDataProfile().then((p) {
         if (mounted && p == 'real') setState(() => _demoAllowed = false);
@@ -173,6 +179,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
+                      if (_committeeMode) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          key: const Key('login-committee-mode'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: theme.colorScheme.secondaryContainer,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            'Chế độ thử nghiệm cho hội đồng',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.onSecondaryContainer,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 28),
                       TextFormField(
                         key: const Key('login-id'),
