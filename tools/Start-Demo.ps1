@@ -67,13 +67,21 @@ function Get-Health {
 }
 
 # Serial of the target device (emulator or USB phone), or $null.
+# adb writes progress to stderr ("daemon not running; starting now", monkey, install, pull). Under
+# Windows PowerShell 5.1 with ErrorActionPreference=Stop that stderr becomes a terminating
+# NativeCommandError even with 2>$null, so adb runs with Continue and its stderr is dropped;
+# success is judged by $LASTEXITCODE and stdout only.
+function Invoke-Adb {
+    $ErrorActionPreference = 'Continue'
+    & $adb @args 2>$null | ForEach-Object { "$_" }
+}
 function Get-Serial {
     $pattern = if ($PhysicalDevice) { '^(?!emulator-)(\S+)\s+device$' } else { '^(emulator-\d+)\s+device$' }
-    $m = (& $adb devices 2>$null) | Select-String $pattern | Select-Object -First 1
+    $m = (Invoke-Adb devices) | Select-String $pattern | Select-Object -First 1
     if ($m) { $m.Matches[0].Groups[1].Value } else { $null }
 }
 function Get-Devices { Get-Serial }
-function Adb { & $adb -s $script:serial @args }
+function Adb { Invoke-Adb -s $script:serial @args }
 
 $finalApk = 'D:\DLU-LMS\Artifacts\final\dlu-lms-group-final-debug.apk'
 $deviceName = 'chưa có'
