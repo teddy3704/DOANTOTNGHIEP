@@ -33,6 +33,7 @@ public class RealResponseCache extends OncePerRequestFilter {
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/grade-forecast$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/peer-comparison$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses$"),
+        Pattern.compile("^/api/v1/dev/teachers/\\d+/support$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses/\\d+/(engagement-heatmap|grade-forecast|quiz-insights|class-insights)$"));
     static final Duration TTL = Duration.ofHours(6);
 

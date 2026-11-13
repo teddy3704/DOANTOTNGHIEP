@@ -87,6 +87,7 @@ public class RealCacheWarmer {
             } else if ("TEACHER".equals(role)) {
                 String t = "/dev/teachers/" + a.getUserId();
                 paths.add(t + "/courses");
+                paths.add(t + "/support");
                 for (Long c : teacherCourses) {
                     for (String p : List.of("class-insights?weeks=8", "grade-forecast", "quiz-insights", "engagement-heatmap")) {
                         paths.add(t + "/courses/" + c + "/" + p);
