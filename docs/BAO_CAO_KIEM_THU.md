@@ -14,15 +14,15 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 | Bộ | Lệnh | Nguồn số | Lượt chạy | Đạt | Không đạt | Lỗi | Bỏ qua |
 |---|---|---|---:|---:|---:|---:|---:|
 | Backend | `mvn test` (tools\Use-LocalToolchain.ps1 rồi `$groupMaven $groupMavenCache test`) | `backend\target\surefire-reports\TEST-*.xml` của lần chạy (56 tệp) | 353 | 352 | 0 | 0 | 1 |
-| Ứng dụng | `flutter test --machine` | sự kiện `testDone` không ẩn (48 tệp test) | 374 | 374 | 0 | 0 | 0 |
+| Ứng dụng | `flutter test --machine` | sự kiện `testDone` không ẩn | 392 | 392 | 0 | 0 | 0 |
 | Ứng dụng | `flutter analyze` | | — | không có vấn đề | | | |
 
 - Một lượt bỏ qua của backend là kiểm thử cần cơ sở dữ liệu riêng (bật bằng biến môi trường), không phải lỗi.
 - **Không cộng thêm** số trường hợp bảo mật: chúng đã nằm trong 353. Đếm theo tên lớp (Security, Anonymizer, PathIdentity,
   Login, SignIn): 13 lớp, 64 lượt chạy trong lần chạy trên.
 - Các con số cũ được đếm hoặc đo lại:
-  - "327 ca" → nay 353 lượt chạy backend.
-  - "348" → nay 374 lượt chạy ứng dụng.
+  - "327 ca" → nay 367 lượt chạy backend.
+  - "348" → nay 392 lượt chạy ứng dụng.
   - "50 bảo mật" → nay đếm 64, theo cách đếm nêu trên.
   - "99,82%" → kiểm lại, đúng.
   - "9 API, 95% dưới 0,2 giây" → **bỏ**: chưa đo lại đúng bộ đó. Thay bằng số đo mới của bản gọn ở mục Hiệu năng.
@@ -36,9 +36,11 @@ Kiểm thử chạy trên **cụm sao chép dữ liệu thật** (cổng 55499, 
 | `TeacherSupportRealIT` | 4 | 4 đạt |
 | `AccuracyBacktestIT` | 1 | đạt (SQL dựng lại khớp view: lệch 0 trên 2.288 lượt) |
 | `GpaPortalCheckIT` | 1 | đạt (khớp 2/2 bảng điểm) |
-| `RealDatabaseQueriesIT` | 6 | 5 đạt, **1 không đạt** |
+| `RealDatabaseQueriesIT` | 6 | 6 đạt (test bài kiểm tra đã sửa theo dữ liệu ngày 12/11: bài có hạn đóng quá hạn giống bài tập) |
+| `StudentTermRealIT` | 1 | đạt: 19/19 học kỳ của hai bảng điểm thật khớp số học phần và số tín chỉ |
+| `GpaPortalCheckIT` (kịch bản GPA dự kiến) | 1 | đạt: khớp số tính tay (1/1) |
 
-Lượt không đạt là `quizzesHaveNoCloseTimeAndAreNeverOverdue`. Test này viết trước khi có file bài kiểm tra thật ngày 12/11, nên khẳng định cũ không còn đúng. Cần sửa lại test, chưa sửa.
+
 
 ## 1. Cảnh báo sớm kèm lý do
 
@@ -82,6 +84,26 @@ Lượt không đạt là `quizzesHaveNoCloseTimeAndAreNeverOverdue`. Test này 
 | DB-06 | Trọng số từng bài cộng lại bằng 1 | cây hai cấp | | Đạt | `GradeForecastServiceTest.twoLevelTreeWeightsSumToOneAndFollowEachLevel` |
 | DB-07 | Dùng đúng hàm của ứng dụng khi chạy lại giữa khóa | tín hiệu tại T | khớp `passBand` | Đạt | `service/AccuracyBacktestTest.forecastBandUsesTheAppEngine` |
 
+## 4. Học kỳ và học phần
+
+| Mã | Mô tả | Đầu vào | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|---|
+| HK-01 | Ghép theo mã hoặc tên trùng khớp trong cùng học kỳ, một dòng mỗi học phần | 4 dòng Portal, 3 lớp LMS | 5 dòng; nhãn BOTH, PORTAL_ONLY, LMS_ONLY | Đạt | `portal/StudentTermServiceTest.portalAndLmsMergeByCodeOrExactName…` |
+| HK-02 | Học lại ở hai học kỳ; có HK3; học kỳ hiện tại; GPA học kỳ chỉ khi đủ điểm | F ở HK1, B ở HK3 | mỗi học kỳ đúng lần học của nó | Đạt | `StudentTermServiceTest.retakeInTwoTerms…` |
+| HK-03 | Không có bảng điểm Portal: chỉ lớp LMS và cờ chưa đầy đủ; khóa không rõ học kỳ được gom riêng | | `complete=false`, nhóm "Chưa xác định học kỳ" | Đạt | `StudentTermServiceTest.withoutPortal…` |
+| HK-04 | Bảng ghép tay ưu tiên; hai lớp cùng tên thì không đoán | | | Đạt | `StudentTermServiceTest.manualMapWinsAndAmbiguousNamesNeverMatch` |
+| HK-05 | Sinh viên A không lấy được của sinh viên B | | 401 / 403 / 403 / 200 | Đạt | `StudentTermSecurityTest` |
+| HK-06 | Ứng dụng: chọn học kỳ, dòng tổng, nhãn nguồn, chạm sang Điểm cần đạt, chưa đầy đủ, trống, lỗi, 384 dp chữ 1,0 và 1,3 | | | Đạt | `test/gon_mode_test.dart` nhóm "Học kỳ" |
+| HK-07 | Đối chiếu bảng điểm thật | 2 bảng điểm | khớp từng học kỳ | Đạt (19/19) | `portal/StudentTermRealIT` |
+
+## 5. Gọn và dễ hiểu: số lần bấm
+
+Nhóm "Số lần bấm (GỌN 5)" trong `test/gon_mode_test.dart` đi đúng số bước:
+- sinh viên: 0 / 2 / 3 / 1;
+- giảng viên: 0 / 2.
+
+Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thiệu, và dòng "Khác LMS" ẩn được.
+
 ## Độ bao phủ mã (chỉ phần ba điểm nổi bật, tỉ lệ dòng)
 
 Backend: JaCoCo (`backend/pom.xml`, chạy cùng `mvn test`), `backend\target\site\jacoco\jacoco.csv`.
@@ -95,7 +117,7 @@ Backend: JaCoCo (`backend/pom.xml`, chạy cùng `mvn test`), `backend\target\si
 | ClassInsightsService (cả lớp) | 597/615 | 97,1% |
 | TeacherSupportService | 109/110 | 99,1% |
 | AcademicEngine | 102/103 | 99,0% |
-| LocalTranscriptService | 177/374 | 47,3% (phần đọc tệp và ghép khóa học kỳ hiện tại chưa có test đơn vị) |
+| LocalTranscriptService | 367/374 | 98,1% (trước 47,3%; thêm `LocalTranscriptEndpointsTest`) |
 
 Ứng dụng: `flutter test --coverage`, `frontend\coverage\lcov.info` (không vào repo).
 
