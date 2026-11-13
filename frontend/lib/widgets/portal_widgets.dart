@@ -15,7 +15,15 @@ class PortalView<T> extends StatefulWidget {
   )
   builder;
 
-  const PortalView({super.key, required this.load, required this.builder});
+  /// Nằm trong một danh sách cuộn khác (tab GPA dự kiến): không tự cuộn, không chiếm hết chiều cao.
+  final bool embedded;
+
+  const PortalView({
+    super.key,
+    required this.load,
+    required this.builder,
+    this.embedded = false,
+  });
 
   @override
   State<PortalView<T>> createState() => _PortalViewState<T>();
@@ -46,10 +54,17 @@ class _PortalViewState<T> extends State<PortalView<T>>
       future: _future,
       builder: (context, snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const Center(child: CircularProgressIndicator());
+          return const Padding(
+            padding: EdgeInsets.all(24),
+            child: Center(child: CircularProgressIndicator()),
+          );
         }
         if (snapshot.hasError) {
-          return PortalErrorView(error: snapshot.error!, onRetry: _refresh);
+          return PortalErrorView(
+            error: snapshot.error!,
+            onRetry: _refresh,
+            embedded: widget.embedded,
+          );
         }
         return widget.builder(context, snapshot.data as T, _refresh);
       },
@@ -60,18 +75,24 @@ class _PortalViewState<T> extends State<PortalView<T>>
 class PortalErrorView extends StatelessWidget {
   final Object error;
   final VoidCallback onRetry;
+  final bool embedded;
   const PortalErrorView({
     super.key,
     required this.error,
     required this.onRetry,
+    this.embedded = false,
   });
+
+  Widget _list(List<Widget> children) => embedded
+      ? Column(mainAxisSize: MainAxisSize.min, children: children)
+      : ListView(children: children);
 
   @override
   Widget build(BuildContext context) {
     final e = error is ApiException ? error as ApiException : null;
     if (e != null && (e.portalNotLinked || e.portalDisabled)) {
-      return ListView(
-        children: [
+      return _list(
+        [
           EmptyState(
             DataProfile.isReal
                 ? DataProfile.portalNotLinked
@@ -83,8 +104,8 @@ class PortalErrorView extends StatelessWidget {
         ],
       );
     }
-    return ListView(
-      children: [
+    return _list(
+      [
         EmptyState(apiErrorMessage(error), icon: Icons.cloud_off),
         Center(
           child: OutlinedButton.icon(

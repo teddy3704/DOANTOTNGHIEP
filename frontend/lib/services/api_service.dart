@@ -9,6 +9,7 @@ import 'api_exception.dart';
 import 'api_session.dart';
 import 'offline_cache.dart';
 import '../core/app_settings.dart';
+import '../models/student_terms.dart';
 import '../models/teacher_support.dart';
 import '../models/student_dashboard.dart';
 import '../models/student_course.dart';
@@ -693,6 +694,15 @@ class ApiService {
       throw const FormatException('Expected peer comparison object');
     }
     return PeerComparison.fromJson(data);
+  }
+
+  /// HỌC KỲ: học kỳ và học phần đã ghép Portal + LMS ở máy chủ.
+  Future<StudentTerms> getStudentTerms({int? studentId}) async {
+    final data = await _getJson('/dev/students/${_studentId(studentId)}/terms');
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected student terms object');
+    }
+    return StudentTerms.fromJson(data);
   }
 
   Future<LearningHealthOverview> getLearningHealth({int? studentId}) async {

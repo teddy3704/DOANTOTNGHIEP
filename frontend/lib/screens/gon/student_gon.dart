@@ -6,7 +6,6 @@ import '../../core/data_profile.dart';
 import '../../core/display_text.dart';
 import '../../models/learning_health.dart';
 import '../../models/portal.dart';
-import '../../models/student_course.dart';
 import '../../models/student_course_detail.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
@@ -33,6 +32,7 @@ import '../student/student_goals_screen.dart';
 import '../student/student_task_center_screen.dart';
 import '../student/study_plan_screen.dart';
 import 'notification_bell.dart';
+import 'term_section.dart';
 
 /// TINH-GON A1: bản gọn của sinh viên, 4 tab. Mỗi tab trả lời một câu mà LMS và Portal không trả lời:
 /// Tổng quan (nguy cơ gì, làm gì), Điểm cần đạt, GPA dự kiến; tiện ích phụ nằm ở Cá nhân.
@@ -106,7 +106,14 @@ class _StudentGonShellState extends State<StudentGonShell> {
                   else
                     const SizedBox.shrink(),
                   if (_visited.contains(2))
-                    GpaTab(api: widget.api, unread: _unread)
+                    GpaTab(
+                      api: widget.api,
+                      unread: _unread,
+                      onForecast: (courseId) {
+                        _forecastCourse.value = courseId;
+                        _select(1);
+                      },
+                    )
                   else
                     const SizedBox.shrink(),
                   if (_visited.contains(3))
@@ -573,27 +580,36 @@ class GradeTargetTab extends StatefulWidget {
   State<GradeTargetTab> createState() => _GradeTargetTabState();
 }
 
+/// Một khóa LMS trong danh sách chọn, kèm học kỳ của nó.
+typedef PickCourse = ({int id, String name, String term});
+
 class _GradeTargetTabState extends State<GradeTargetTab> {
-  late Future<List<StudentCourse>> _courses = _load();
+  late Future<List<PickCourse>> _courses = _load();
 
-  /// Khóa học kỳ hiện tại (có trong cảnh báo) lên trước, khóa nặng nhất đầu tiên.
-  Future<List<StudentCourse>> _load() async {
-    final all = await widget.api.getStudentCourses();
-    List<int> current = const [];
+  /// Khóa LMS nhóm theo học kỳ (mới nhất trước, học kỳ hiện tại đầu tiên). Không có API học kỳ thì dùng
+  /// danh sách khóa của LMS, khóa đang có cảnh báo lên trước.
+  Future<List<PickCourse>> _load() async {
     try {
-      current = [
-        for (final c in (await widget.api.getLearningHealth()).courses)
-          c.courseId,
+      final t = await widget.api.getStudentTerms();
+      final ordered = [
+        ...t.terms.where((x) => x.current),
+        ...t.terms.where((x) => !x.current),
       ];
+      final out = <PickCourse>[];
+      final seen = <int>{};
+      for (final term in ordered) {
+        for (final c in term.courses) {
+          final id = c.lmsCourseId;
+          if (id == null || !seen.add(id)) continue;
+          out.add((id: id, name: c.name, term: term.label));
+        }
+      }
+      if (out.isNotEmpty) return out;
     } catch (_) {
-      /* Không có cảnh báo thì giữ thứ tự của máy chủ. */
+      /* dùng danh sách khóa bên dưới */
     }
-    int rank(StudentCourse c) {
-      final i = current.indexOf(c.courseId);
-      return i < 0 ? current.length : i;
-    }
-
-    return [...all]..sort((a, b) => rank(a).compareTo(rank(b)));
+    final all = await widget.api.getStudentCourses();
+    return [for (final c in all) (id: c.courseId, name: c.courseName, term: 'Khóa học trên LMS')];
   }
 
   @override
@@ -602,7 +618,7 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
       title: const Text('Điểm cần đạt'),
       actions: [NotificationBell(counter: widget.unread)],
     ),
-    body: FutureBuilder<List<StudentCourse>>(
+    body: FutureBuilder<List<PickCourse>>(
       future: _courses,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
@@ -620,48 +636,73 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
         final courses = snap.data!;
         if (courses.isEmpty) {
           return const CourseTabList(
-            children: [EmptyState('Bạn chưa có khóa học')],
+            children: [
+              EmptyState(
+                'Bạn chưa có lớp nào trên LMS',
+                subtitle: 'Điểm cần đạt tính từ điểm các bài trên LMS.',
+              ),
+            ],
           );
         }
         return ValueListenableBuilder<int?>(
           valueListenable: widget.selected,
           builder: (context, chosen, _) {
             final course = courses.firstWhere(
-              (c) => c.courseId == chosen,
+              (c) => c.id == chosen,
               orElse: () => courses.first,
             );
+            final items = <DropdownMenuItem<int>>[];
+            String? group;
+            var header = -1;
+            for (final c in courses) {
+              if (c.term != group) {
+                group = c.term;
+                items.add(
+                  DropdownMenuItem<int>(
+                    value: header--,
+                    enabled: false,
+                    child: Text(
+                      c.term,
+                      style: Theme.of(context).textTheme.labelLarge,
+                    ),
+                  ),
+                );
+              }
+              items.add(
+                DropdownMenuItem<int>(
+                  value: c.id,
+                  child: Text(
+                    DemoDisplayNames.course(c.name),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              );
+            }
             return Column(
               children: [
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                   child: DropdownButtonFormField<int>(
                     key: const Key('forecast-course-picker'),
-                    initialValue: course.courseId,
+                    initialValue: course.id,
                     isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Khóa học',
-                      border: OutlineInputBorder(),
+                    decoration: InputDecoration(
+                      labelText: 'Học phần · ${course.term}',
+                      border: const OutlineInputBorder(),
                     ),
-                    items: [
-                      for (final c in courses)
-                        DropdownMenuItem(
-                          value: c.courseId,
-                          child: Text(
-                            DemoDisplayNames.course(c.courseName),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                    ],
-                    onChanged: (id) => widget.selected.value = id,
+                    items: items,
+                    onChanged: (id) {
+                      if (id != null && id > 0) widget.selected.value = id;
+                    },
                   ),
                 ),
                 Expanded(
                   child: GradeForecastScreen(
-                    key: ValueKey(course.courseId),
+                    key: ValueKey(course.id),
                     api: widget.api,
-                    courseId: course.courseId,
-                    courseName: course.courseName,
+                    courseId: course.id,
+                    courseName: course.name,
                     embedded: true,
                   ),
                 ),
@@ -679,7 +720,8 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
 class GpaTab extends StatelessWidget {
   final ApiService api;
   final UnreadCounter unread;
-  const GpaTab({super.key, required this.api, required this.unread});
+  final void Function(int courseId)? onForecast;
+  const GpaTab({super.key, required this.api, required this.unread, this.onForecast});
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -703,7 +745,16 @@ class GpaTab extends StatelessWidget {
         NotificationBell(counter: unread),
       ],
     ),
-    body: GpaSimulationTab(api: api),
+    body: ListView(
+      key: const Key('gpa-tab-list'),
+      padding: const EdgeInsets.all(16),
+      children: [
+        const SectionHeader('Học kỳ'),
+        TermSection(api: api, onOpenCourse: onForecast),
+        const SectionHeader('GPA dự kiến'),
+        GpaSimulationTab(api: api, embedded: true),
+      ],
+    ),
   );
 }
 

@@ -58,8 +58,52 @@ Map<String, dynamic> _course(int id, String name, int score, String level, {int 
   ],
 };
 
-MockClient _studentApi({bool portalLinked = true, bool healthFails = false}) => MockClient((r) async {
+Map<String, dynamic> _terms({bool complete = true}) => {
+  'complete': complete,
+  'note': complete ? null : 'Chỉ gồm học phần có lớp trên LMS. Danh sách đầy đủ cần bảng điểm Portal.',
+  'currentTerm': 'HK1 2026-2027',
+  'terms': [
+    {
+      'key': 'HK1 2026-2027',
+      'label': 'HK1 2026-2027',
+      'current': true,
+      'summary': {'courses': 3, 'credits': 7, 'inProgress': 2, 'lmsOnly': 1, 'gpa4': null},
+      'courses': [
+        {'code': '20CT2202', 'name': 'Phát triển ứng dụng Desktop', 'credits': 4, 'status': 'IN_PROGRESS', 'source': 'BOTH',
+          'lmsCourseId': 1, 'level': 'RED', 'reason': '3 bài quá hạn (≥3 bài)'},
+        {'code': '20TA0003', 'name': 'Tiếng Anh 3', 'credits': 3, 'status': 'IN_PROGRESS', 'source': 'PORTAL_ONLY'},
+        {'code': null, 'name': 'Lập trình Web', 'credits': null, 'status': 'IN_PROGRESS', 'source': 'LMS_ONLY',
+          'notInPortal': true, 'lmsCourseId': 2},
+      ],
+    },
+    {
+      'key': 'HK3 2025-2026',
+      'label': 'HK3 2025-2026',
+      'current': false,
+      'summary': {'courses': 1, 'credits': 3, 'inProgress': 0, 'lmsOnly': 0, 'gpa4': 3.0, 'gpa10': 7.0},
+      'courses': [
+        {'code': '20CT1201', 'name': 'Cấu trúc dữ liệu', 'credits': 3, 'status': 'SCORED', 'source': 'PORTAL_ONLY',
+          'score10': 7.0, 'score4': 3.0, 'letter': 'B'},
+      ],
+    },
+  ],
+};
+
+MockClient _studentApi({bool portalLinked = true, bool healthFails = false, Object? terms}) => MockClient((r) async {
   final p = r.url.path;
+  if (p.endsWith('/terms')) {
+    if (terms == 'fail') return _json({'message': 'lỗi'}, 500);
+    return _json(terms ?? _terms());
+  }
+  if (p.endsWith('/portal/gpa-simulation')) {
+    if (!portalLinked) return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
+    return _json({
+      'gpa4': 2.3, 'credits': 135, 'remainingCredits': 18,
+      'bands': [{'name': 'Khá', 'min': 2.5}, {'name': 'Trung bình', 'min': 2.0}],
+      'conversion': [{'letter': 'A', 'min10': 8.5, 'score4': 4.0}, {'letter': 'B', 'min10': 7.0, 'score4': 3.0}],
+      'courses': [],
+    });
+  }
   if (p.endsWith('/learning-health')) {
     if (healthFails) return _json({'message': 'lỗi'}, 500);
     return _json({
@@ -410,6 +454,64 @@ void main() {
       await tester.pump();
       expect(find.byKey(const Key('support-loading')), findsOneWidget);
       await tester.pump(const Duration(minutes: 3)); // hết thời gian chờ của ApiService
+    });
+  });
+
+  group('Học kỳ (tab GPA dự kiến)', () {
+    Future<void> openGpa(WidgetTester tester, MockClient api, {double scale = 1.0}) async {
+      await _phone(tester, textScale: scale);
+      await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: api))));
+      await tester.pumpAndSettle();
+      await tester.tap(find.descendant(
+          of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(Icons.school_outlined)));
+      await tester.pumpAndSettle();
+    }
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('mặc định học kỳ hiện tại, dòng tổng, nhãn nguồn, không tràn (chữ $scale)', (tester) async {
+        await openGpa(tester, _studentApi(), scale: scale);
+        expect(tester.takeException(), isNull);
+        expect(find.text('HK1 2026-2027 (hiện tại)'), findsOneWidget);
+        expect(find.text('3 học phần · 7 tín chỉ · 2 đang học'), findsOneWidget);
+        expect(find.byKey(const Key('term-source-20CT2202')), findsOneWidget);
+        expect(find.text('Có lớp trên LMS'), findsWidgets);
+        expect(find.text('Chỉ có trên Portal'), findsOneWidget);
+        expect(find.text('Chưa có trong bảng điểm Portal'), findsOneWidget);
+        expect(find.textContaining('Mức Đỏ: 3 bài quá hạn'), findsOneWidget);
+      });
+    }
+
+    testWidgets('chọn học kỳ khác: dòng tổng có GPA học kỳ', (tester) async {
+      await openGpa(tester, _studentApi());
+      await tester.ensureVisible(find.byKey(const Key('term-HK3 2025-2026')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('term-HK3 2025-2026')));
+      await tester.pumpAndSettle();
+      expect(find.text('1 học phần · 3 tín chỉ · GPA học kỳ 3,00 / 4'), findsOneWidget);
+      expect(find.textContaining('7,00 / 10 · B · 3,00 / 4'), findsOneWidget);
+    });
+
+    testWidgets('chạm học phần có lớp LMS mở đúng Điểm cần đạt của khóa đó', (tester) async {
+      await openGpa(tester, _studentApi());
+      await tester.tap(find.byKey(const Key('term-course-20CT2202')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('forecast-course-picker')), findsOneWidget);
+      expect(find.text('Học phần · HK1 2026-2027'), findsOneWidget);
+      expect(find.byKey(const Key('forecast-conclusion')), findsOneWidget);
+    });
+
+    testWidgets('chưa có bảng điểm Portal: ghi rõ chưa đầy đủ', (tester) async {
+      await openGpa(tester, _studentApi(portalLinked: false, terms: _terms(complete: false)));
+      expect(find.byKey(const Key('terms-incomplete')), findsOneWidget);
+      expect(find.text('Chỉ gồm học phần có lớp trên LMS. Danh sách đầy đủ cần bảng điểm Portal.'), findsOneWidget);
+    });
+
+    testWidgets('trống và lỗi có câu hướng dẫn', (tester) async {
+      await openGpa(tester, _studentApi(terms: {'complete': true, 'terms': []}));
+      expect(find.text('Chưa có học phần nào'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await openGpa(tester, _studentApi(terms: 'fail'));
+      expect(find.text('Thử lại'), findsWidgets);
     });
   });
 }

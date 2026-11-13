@@ -10,21 +10,25 @@ import '../../../widgets/portal_widgets.dart';
 /// V3-P3: cumulative GPA projection and graduation-band targets, bridging N1 forecasts.
 class GpaSimulationTab extends StatelessWidget {
   final ApiService api;
-  const GpaSimulationTab({super.key, required this.api});
+
+  /// Nằm trong tab GPA dự kiến, dưới phần Học kỳ (cùng một danh sách cuộn).
+  final bool embedded;
+  const GpaSimulationTab({super.key, required this.api, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => PortalView<GpaSimulation>(
+    embedded: embedded,
     load: (refresh) => api.getGpaSimulation(refresh: refresh),
-    builder: (context, s, refresh) => RefreshIndicator(
-      onRefresh: refresh,
-      child: GpaSimulationView(sim: s),
-    ),
+    builder: (context, s, refresh) => embedded
+        ? GpaSimulationView(sim: s, embedded: true)
+        : RefreshIndicator(onRefresh: refresh, child: GpaSimulationView(sim: s)),
   );
 }
 
 class GpaSimulationView extends StatefulWidget {
   final GpaSimulation sim;
-  const GpaSimulationView({super.key, required this.sim});
+  final bool embedded;
+  const GpaSimulationView({super.key, required this.sim, this.embedded = false});
 
   @override
   State<GpaSimulationView> createState() => _GpaSimulationViewState();
@@ -100,9 +104,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
       ],
     );
     final t = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    final children = <Widget>[
         Card(
           color: Theme.of(context).colorScheme.primaryContainer,
           child: Padding(
@@ -162,8 +164,10 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
             }),
           ),
         _method(s, r),
-      ],
-    );
+      ];
+    return widget.embedded
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+        : ListView(padding: const EdgeInsets.all(16), children: children);
   }
 
   /// TINH-GON 3.2: từng bước của GPA dự kiến với chính số đang chọn.
