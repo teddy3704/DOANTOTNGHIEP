@@ -20,8 +20,7 @@ class DataProfile {
   static String get progress =>
       isReal ? 'Tiến độ (theo hoạt động có chấm điểm)' : 'Tiến độ';
 
-  static String get averageProgress =>
-      isReal ? 'Tiến độ TB (hoạt động có chấm điểm)' : 'Tiến độ TB';
+  static String get averageProgress => 'Tiến độ trung bình';
 
   static String get progressTimeline => isReal
       ? 'Hoạt động có chấm điểm đã hoàn thành (theo tuần)'
@@ -77,7 +76,7 @@ class DataProfile {
       isReal ? 'Ưu tiên hôm nay · Học kỳ hiện tại' : 'Ưu tiên hôm nay';
 
   /// Days with at least one event in the selected range (real: a hand-in).
-  static String get activeDays => isReal ? 'Ngày có nộp bài' : 'Ngày HĐ';
+  static String get activeDays => isReal ? 'Ngày có nộp bài' : 'Ngày hoạt động';
 
   /// Teacher-side texts written for the access log, relabelled on real data (hand-ins only).
   /// Mirrors the backend TeacherAnonymizer table; longest phrases first.
