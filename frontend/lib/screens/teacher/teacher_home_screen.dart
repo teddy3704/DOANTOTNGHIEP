@@ -283,76 +283,105 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
               style: TextStyle(fontSize: 13, color: context.muted),
             ),
             const SizedBox(height: 24),
-            SizedBox(
-              height: 200,
-              child: BarChart(
-                BarChartData(
-                  alignment: BarChartAlignment.spaceAround,
-                  maxY: 100,
-                  barTouchData: BarTouchData(enabled: false),
-                  titlesData: FlTitlesData(
-                    show: true,
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        getTitlesWidget: (double value, TitleMeta meta) {
-                          final index = value.toInt();
-                          if (index >= 0 && index < validCourses.length) {
-                            String name =
-                                validCourses[index].courseShortname ??
-                                validCourses[index].courseName;
-                            if (name.length > 10) {
-                              name = '${name.substring(0, 8)}...';
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8.0),
-                              child: Text(
-                                name,
-                                style: const TextStyle(fontSize: 10),
-                              ),
-                            );
-                          }
-                          return const SizedBox.shrink();
-                        },
-                        reservedSize: 32,
-                      ),
-                    ),
-                    leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                  ),
-                  gridData: const FlGridData(show: false),
-                  borderData: FlBorderData(show: false),
-                  barGroups: validCourses.asMap().entries.map((entry) {
-                    return BarChartGroupData(
-                      x: entry.key,
-                      barRods: [
-                        BarChartRodData(
-                          toY: entry.value.averageProgress!
-                              .clamp(0, 100)
-                              .toDouble(),
-                          color: Theme.of(context).colorScheme.primary,
-                          width: 20,
-                          borderRadius: const BorderRadius.only(
-                            topLeft: Radius.circular(4),
-                            topRight: Radius.circular(4),
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
-                ),
-              ),
+            LayoutBuilder(
+              builder: (context, box) {
+                // Each course gets a slot wide enough for its label; many courses scroll sideways
+                // instead of squeezing labels on top of each other on a phone.
+                final slot = (box.maxWidth / validCourses.length).clamp(
+                  chartSlotMinWidth,
+                  double.infinity,
+                );
+                final width = slot * validCourses.length;
+                final chart = SizedBox(
+                  width: width,
+                  height: 200,
+                  child: _progressBarChart(validCourses, slot),
+                );
+                return width > box.maxWidth + 0.5
+                    ? SingleChildScrollView(
+                        key: const Key('progress-chart-scroll'),
+                        scrollDirection: Axis.horizontal,
+                        child: chart,
+                      )
+                    : chart;
+              },
             ),
           ],
         ),
       ),
     );
   }
+
+  /// Narrowest slot per course in the progress comparison chart.
+  static const chartSlotMinWidth = 64.0;
+
+  Widget _progressBarChart(
+    List<TeacherCourse> validCourses,
+    double slot,
+  ) => BarChart(
+    BarChartData(
+      alignment: BarChartAlignment.spaceAround,
+      maxY: 100,
+      barTouchData: BarTouchData(enabled: false),
+      titlesData: FlTitlesData(
+        show: true,
+        bottomTitles: AxisTitles(
+          sideTitles: SideTitles(
+            showTitles: true,
+            getTitlesWidget: (double value, TitleMeta meta) {
+              final index = value.toInt();
+              if (index >= 0 && index < validCourses.length) {
+                String name =
+                    validCourses[index].courseShortname ??
+                    validCourses[index].courseName;
+                if (name.length > 10) {
+                  name = '${name.substring(0, 8)}...';
+                }
+                return Padding(
+                  padding: const EdgeInsets.only(top: 8.0),
+                  child: SizedBox(
+                    width: slot - 4,
+                    child: Text(
+                      name,
+                      key: const Key('progress-chart-label'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      softWrap: false,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10),
+                    ),
+                  ),
+                );
+              }
+              return const SizedBox.shrink();
+            },
+            reservedSize: 32,
+          ),
+        ),
+        leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+        rightTitles: const AxisTitles(
+          sideTitles: SideTitles(showTitles: false),
+        ),
+      ),
+      gridData: const FlGridData(show: false),
+      borderData: FlBorderData(show: false),
+      barGroups: validCourses.asMap().entries.map((entry) {
+        return BarChartGroupData(
+          x: entry.key,
+          barRods: [
+            BarChartRodData(
+              toY: entry.value.averageProgress!.clamp(0, 100).toDouble(),
+              color: Theme.of(context).colorScheme.primary,
+              width: 20,
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(4),
+                topRight: Radius.circular(4),
+              ),
+            ),
+          ],
+        );
+      }).toList(),
+    ),
+  );
 }
