@@ -10,7 +10,9 @@ import 'package:lms_mobile_app/core/app_settings.dart';
 import 'package:lms_mobile_app/core/theme/app_theme.dart';
 import 'package:lms_mobile_app/models/grade_forecast.dart';
 import 'package:lms_mobile_app/models/learning_health.dart';
+import 'package:lms_mobile_app/models/portal.dart';
 import 'package:lms_mobile_app/models/teacher_support.dart';
+import 'package:lms_mobile_app/screens/gon/notification_bell.dart';
 import 'package:lms_mobile_app/screens/gon/teacher_gon.dart';
 import 'package:lms_mobile_app/screens/student/grade_forecast_screen.dart';
 import 'package:lms_mobile_app/screens/student/student_main_screen.dart';
@@ -682,6 +684,21 @@ void main() {
     expect(find.text('Cảnh báo sớm kèm lý do'), findsOneWidget);
     expect(find.byKey(const Key('onboarding-skip')), findsOneWidget);
   });
+
+  for (final scale in [1.0, 1.3]) {
+    testWidgets('Lớp cố vấn: có câu hỏi của màn và dòng "Khác LMS", không tràn ở 384 dp (chữ $scale)', (tester) async {
+      await _phone(tester, textScale: scale);
+      final api = testApi(client: MockClient((_) async => http.Response('', 404)));
+      await tester.pumpWidget(MaterialApp(home: AdvisorTab(
+          api: api, unread: UnreadCounter(api, teacher: true), classes: const AdvisorClasses(['CTK46A'], true))));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('screen-question')), findsOneWidget);
+      expect(find.text('Lớp cố vấn của tôi học thế nào, em nào cần quan tâm?'), findsOneWidget);
+      expect(find.textContaining('Khác LMS: LMS và Portal tách rời'), findsOneWidget);
+      expect(find.text('Lớp cố vấn CTK46A'), findsOneWidget);
+    });
+  }
 
   testWidgets('dòng "Khác LMS" mặc định hiện, ẩn được trong Cá nhân', (tester) async {
     await _phone(tester);

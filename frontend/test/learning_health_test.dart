@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Hoàn thành 4 bài quá hạn (−30 điểm)'), findsOneWidget);
     expect(find.text('Vào học tiếp: Quiz 3.1 (−50 điểm)'), findsOneWidget);
     expect(
-      find.text('Không có dấu hiệu cần chú ý trong khóa này.'),
+      find.text('Không có lý do cần chú ý ở học phần này.'),
       findsOneWidget,
     );
   });

@@ -67,7 +67,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
       buffer.write('GPA tích lũy hiện tại ${vn(s.gpa4)}');
     } else if (lms == _chosen.length) {
       buffer.write(
-        'Nếu giữ phong độ hiện tại ở $lms môn đang học trên LMS, GPA tích lũy dự kiến ${vn(r.projectedGpa)}',
+        'Nếu giữ phong độ hiện tại ở $lms học phần đang học trên LMS, GPA tích lũy dự kiến ${vn(r.projectedGpa)}',
       );
     } else {
       buffer.write(

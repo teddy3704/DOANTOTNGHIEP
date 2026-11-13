@@ -127,7 +127,7 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
                 key: const Key('forecast-limit'),
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  'Chưa đủ dữ liệu để dự báo: khóa chưa có bài nào có điểm trên sổ điểm. '
+                  'Chưa đủ dữ liệu để dự báo: học phần chưa có bài nào có điểm trên sổ điểm. '
                   'Dự báo sẽ có khi giảng viên chấm bài đầu tiên.',
                   style: theme.textTheme.bodyMedium,
                 ),

@@ -187,10 +187,10 @@ String healthCause(CourseHealth h) {
     if (m.overdue > 0) '${m.overdue} bài quá hạn',
     if (h.reasons.any((r) => r.code == 'INACTIVE'))
       m.daysSinceLast == null
-          ? (real ? 'chưa từng nộp bài' : 'chưa từng vào khóa học')
+          ? (real ? 'chưa từng nộp bài' : 'chưa từng vào lớp trên LMS')
           : real
           ? '${m.daysSinceLast} ngày chưa nộp bài'
-          : '${m.daysSinceLast} ngày không vào khóa học',
+          : '${m.daysSinceLast} ngày không vào lớp trên LMS',
     if (h.reasons.any((r) => r.code == 'LOW_PROGRESS') && m.progress != null)
       'tiến độ ${formatPercentageVi(m.progress)}',
   ];
@@ -639,7 +639,7 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
       /* dùng danh sách khóa bên dưới */
     }
     final all = await widget.api.getStudentCourses();
-    return [for (final c in all) (id: c.courseId, name: c.courseName, term: 'Khóa học trên LMS')];
+    return [for (final c in all) (id: c.courseId, name: c.courseName, term: 'Học phần trên LMS')];
   }
 
   @override
@@ -814,7 +814,7 @@ class PersonalTab extends StatelessWidget {
     'Kế hoạch tuần',
     'Lịch học',
     'Tất cả việc cần làm',
-    'Danh sách khóa học',
+    'Danh sách học phần',
   ];
 
   Widget _page(String title) => switch (title) {

@@ -48,7 +48,7 @@ String _pct(double v) {
 }
 
 List<ReminderTemplate> reminderTemplates(ReminderFacts f) {
-  final course = f.courseName == null ? 'khóa học' : 'khóa "${f.courseName}"';
+  final course = f.courseName == null ? 'học phần' : 'học phần "${f.courseName}"';
   final out = <ReminderTemplate>[];
   if (f.overdueCount > 0) {
     final shown = f.overdueTitles.take(3).map((t) => '"$t"').join(', ');
@@ -72,7 +72,7 @@ List<ReminderTemplate> reminderTemplates(ReminderFacts f) {
       ReminderTemplate(
         TemplateKind.inactive,
         DataProfile.tt('Lâu không truy cập'),
-        DataProfile.tt('Đã $days ngày em chưa vào khóa học'),
+        DataProfile.tt('Đã $days ngày em chưa vào lớp trên LMS'),
         DataProfile.tt(
           'Chào ${f.name}, đã $days ngày em chưa truy cập $course. '
           'Em hãy vào xem lại bài mới và các hạn nộp sắp tới nhé.',
@@ -99,7 +99,7 @@ List<ReminderTemplate> reminderTemplates(ReminderFacts f) {
       'Chung',
       'Nhắc nhở học tập',
       'Chào ${f.name}, thầy/cô thấy dạo gần đây em chưa theo kịp $course. '
-          'Em hãy vào khóa học để cập nhật bài và nhắn cho thầy/cô nếu gặp khó khăn nhé.',
+          'Em hãy vào lớp trên LMS để cập nhật bài và nhắn cho thầy/cô nếu gặp khó khăn nhé.',
     ),
   );
   return out;

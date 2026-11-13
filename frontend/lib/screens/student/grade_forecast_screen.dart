@@ -107,7 +107,7 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Đã lưu mục tiêu điểm ${formatPercentageVi(target)} cho khóa học.',
+              'Đã lưu mục tiêu điểm ${formatPercentageVi(target)} cho học phần.',
             ),
           ),
         );
@@ -157,10 +157,10 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
     if (data.items.isEmpty) {
       return const [
         EmptyState(
-          'Khóa học chưa có hoạt động tính điểm',
+          'Học phần chưa có bài tính điểm',
           subtitle:
               'Khi giảng viên tạo bài tập hoặc bài kiểm tra có điểm, '
-              'mô phỏng sẽ xuất hiện ở đây.',
+              'điểm cần đạt sẽ hiện ở đây.',
         ),
       ];
     }
@@ -190,7 +190,7 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
           DetailLine(
             'Ngưỡng qua môn',
             '${formatPercentageVi(data.passPercent)}'
-                '${data.passFromDefault ? ' (mặc định, khóa chưa đặt ngưỡng)' : ''}',
+                '${data.passFromDefault ? ' (mặc định, học phần chưa đặt ngưỡng)' : ''}',
           ),
           DetailLine(
             'Khoảng có thể đạt',
@@ -346,7 +346,7 @@ class ForecastMethodCard extends StatelessWidget {
         data.items.every((i) => (i.weight - data.items.first.weight).abs() < 1e-6);
     out.add(
       equal
-          ? 'Khóa chưa đặt trọng số riêng: ${data.items.length} bài tính đều nhau, mỗi bài ${_p(data.items.first.weight * 100)}.'
+          ? 'Học phần chưa đặt trọng số riêng: ${data.items.length} bài tính đều nhau, mỗi bài ${_p(data.items.first.weight * 100)}.'
           : 'Mỗi nhóm điểm lấy trung bình các bài trong nhóm; tỷ trọng của từng bài ghi bên dưới.',
     );
     if (graded.isEmpty) {
@@ -390,11 +390,11 @@ class ForecastMethodCard extends StatelessWidget {
     }
     out.add(
       'Ngưỡng qua môn ${_p(data.passPercent)}'
-      '${data.passFromDefault ? ' (khóa chưa đặt ngưỡng nên dùng mặc định)' : ' (theo ngưỡng của khóa trên LMS)'}.',
+      '${data.passFromDefault ? ' (học phần chưa đặt ngưỡng nên dùng mặc định)' : ' (theo ngưỡng của lớp trên LMS)'}.',
     );
     if (data.approximation) {
       out.add(
-        'Cấu trúc điểm của khóa phức tạp hơn mô hình này nên kết quả là ước lượng.',
+        'Cấu trúc điểm của học phần phức tạp hơn mô hình này nên kết quả là ước lượng.',
       );
     }
     return out;

@@ -164,6 +164,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Khóa học chưa có hoạt động tính điểm'), findsOneWidget);
+    expect(find.text('Học phần chưa có bài tính điểm'), findsOneWidget);
   });
 }

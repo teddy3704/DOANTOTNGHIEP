@@ -388,7 +388,7 @@ class _SupportTabState extends State<SupportTab> {
           EmptyState(
             'Không có sinh viên cần hỗ trợ',
             subtitle:
-                'Danh sách gồm sinh viên mức Vàng (từ ${data.thresholds.watch} điểm) và Đỏ ở các khóa học kỳ hiện tại.',
+                'Danh sách gồm sinh viên mức Vàng (từ ${data.thresholds.watch} điểm) và Đỏ ở các học phần của học kỳ hiện tại.',
           )
         else if (rows.isEmpty)
           const EmptyState(
@@ -838,7 +838,7 @@ class _ForecastTabState extends State<ForecastTab> {
         final courses = snap.data!;
         if (courses.isEmpty) {
           return const CourseTabList(
-            children: [EmptyState('Chưa có khóa học được phân công')],
+            children: [EmptyState('Chưa có học phần được phân công')],
           );
         }
         final course = courses.firstWhere(
@@ -924,6 +924,7 @@ class AdvisorTab extends StatelessWidget {
     ),
     body: CourseTabList(
       children: [
+        Intros.advisor,
         for (final c in classes.classes)
           Card(
             child: ListTile(

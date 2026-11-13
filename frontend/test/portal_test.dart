@@ -442,7 +442,7 @@ void main() {
       final sentence = find.byKey(const Key('gpa-sentence'));
       expect(
         tester.widget<Text>(sentence).data,
-        'Nếu giữ phong độ hiện tại ở 1 môn đang học trên LMS, GPA tích lũy dự kiến 3,16; để đạt Giỏi cần trung bình 3,28 ở 10 tín chỉ còn lại.',
+        'Nếu giữ phong độ hiện tại ở 1 học phần đang học trên LMS, GPA tích lũy dự kiến 3,16; để đạt Giỏi cần trung bình 3,28 ở 10 tín chỉ còn lại.',
       );
       await tester.scrollUntilVisible(
         find.byKey(const Key('pick-TIN2002')),
@@ -737,7 +737,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.text('ĐTB < 2,0'), findsOneWidget);
+        expect(find.text('GPA < 2,0'), findsOneWidget);
         await tester.scrollUntilVisible(find.text('Học tập trên LMS'), 200);
         if (linked) {
           await tester.scrollUntilVisible(find.text('Software Testing'), 200);
@@ -753,6 +753,65 @@ void main() {
         }
       }
     });
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets('14/11: nhãn GPA không viết tắt, không tràn ở 384 dp (chữ $scale)', (tester) async {
+        tester.view.physicalSize = const Size(384, 832);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(
+          _app(
+            AdvisorClassScreen(
+              api: testApi(client: MockClient((_) async => _json(_masked(_overview)))),
+              classId: 'ITK99Z',
+              defaultMask: true,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('GPA trung bình lớp (thang 4)'), findsOneWidget);
+        expect(find.textContaining('ĐTB'), findsNothing);
+        await tester.scrollUntilVisible(find.text('Phân bố GPA (thang 4)'), 200);
+        expect(tester.takeException(), isNull);
+        await tester.pumpWidget(
+          _app(
+            AdvisorStudentScreen(
+              key: UniqueKey(),
+              api: testApi(
+                client: MockClient(
+                  (_) async => _json({
+                    'no': 2,
+                    'name': 'Lê Cường',
+                    'studentId': '2399Z002',
+                    'gpa4': 1.8,
+                    'cumulativeGpa4': 2.4,
+                    'flags': ['LOW_GPA'],
+                    'history': [
+                      {'yearStudy': '2099-2100', 'termId': 'HK01', 'gpa4': 1.8, 'cumulativeGpa4': 2.4, 'conduct': 45},
+                    ],
+                    'lms': {'linked': true, 'courses': []},
+                  }),
+                ),
+              ),
+              classId: 'ITK99Z',
+              no: 2,
+              term: null,
+              mask: false,
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('GPA học kỳ'), findsOneWidget);
+        expect(find.text('GPA tích lũy'), findsOneWidget);
+        expect(find.textContaining('· tích lũy 2,40'), findsOneWidget);
+        await tester.scrollUntilVisible(find.text('Sinh viên không có học phần nào do bạn dạy'), 200);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('home entry hidden without advisor class', (tester) async {
       await tester.pumpWidget(

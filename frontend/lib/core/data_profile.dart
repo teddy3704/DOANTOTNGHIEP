@@ -62,7 +62,7 @@ class DataProfile {
   static String get learningHealthIntro => isReal
       ? 'Đây là đúng điểm theo dõi giảng viên thấy về bạn, tính từ lần nộp bài hoặc làm bài kiểm tra gần nhất, '
             'bài quá hạn, tiến độ theo hoạt động có chấm điểm và số lượt nộp bài, làm bài kiểm tra trong 7 ngày; '
-            'chỉ xét các khóa của học kỳ hiện tại; "lâu chưa nộp bài" chỉ tính khi bạn có bài đã quá hạn. '
+            'chỉ xét các học phần của học kỳ hiện tại; "lâu chưa nộp bài" chỉ tính khi bạn có bài đã quá hạn. '
             'Xanh: dưới 30 · Vàng: 30–59 · Đỏ: từ 60.'
       : 'Đây là đúng điểm theo dõi giảng viên thấy về bạn, tính từ truy cập, '
             'bài quá hạn, tiến độ và hoạt động 7 ngày gần nhất. '
@@ -100,7 +100,7 @@ class DataProfile {
       'số lượt hoạt động trong 7 ngày',
       'số lượt nộp bài, làm bài kiểm tra trong 7 ngày',
     ),
-    ('ngày em chưa vào khóa học', 'ngày em chưa nộp bài hoặc làm bài kiểm tra'),
+    ('ngày em chưa vào lớp trên LMS', 'ngày em chưa nộp bài hoặc làm bài kiểm tra'),
     ('em chưa truy cập', 'em chưa nộp bài hoặc làm bài kiểm tra ở'),
     ('Lâu không truy cập', 'Lâu chưa nộp bài'),
     ('Chưa truy cập', 'Chưa nộp bài'),

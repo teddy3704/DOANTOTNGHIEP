@@ -34,7 +34,7 @@ class WhyLevelTable extends StatelessWidget {
     final m = metrics;
     final rows = <(String, String, int)>[
       (
-        real ? 'Số ngày chưa nộp bài' : 'Số ngày không vào khóa học',
+        real ? 'Số ngày chưa nộp bài' : 'Số ngày không vào lớp trên LMS',
         m.daysSinceLast == null
             ? (real ? 'Chưa từng nộp' : 'Chưa từng vào')
             : '${m.daysSinceLast} ngày',

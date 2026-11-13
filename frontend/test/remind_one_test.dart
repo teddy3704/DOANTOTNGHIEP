@@ -71,8 +71,8 @@ void main() {
       ]);
       expect(t[0].title, 'Em có 4 bài quá hạn');
       expect(t[0].message, contains('"Bài 1", "Bài 2", "Bài 3" và 1 bài khác'));
-      expect(t[0].message, contains('khóa "Software Testing"'));
-      expect(t[1].title, 'Đã 30 ngày em chưa vào khóa học');
+      expect(t[0].message, contains('học phần "Software Testing"'));
+      expect(t[1].title, 'Đã 30 ngày em chưa vào lớp trên LMS');
       expect(t[2].title, 'Điểm trung bình hiện là 42,3%');
       expect(t[2].message, contains('dưới mức qua môn 50%'));
     });
@@ -224,12 +224,12 @@ void main() {
       );
       await tester.tap(find.byKey(const Key('reminder-template-inactive')));
       await tester.pump();
-      expect(find.text('Đã 30 ngày em chưa vào khóa học'), findsOneWidget);
+      expect(find.text('Đã 30 ngày em chưa vào lớp trên LMS'), findsOneWidget);
       await tester.tap(find.text('Gửi'));
       await tester.pumpAndSettle();
       expect(posts.single['student_ids'], [3]);
-      expect(posts.single['title'], 'Đã 30 ngày em chưa vào khóa học');
-      expect(posts.single['message'], contains('khóa "Mobile"'));
+      expect(posts.single['title'], 'Đã 30 ngày em chưa vào lớp trên LMS');
+      expect(posts.single['message'], contains('học phần "Mobile"'));
       expect(find.text('Đã gửi nhắc nhở tới 1 sinh viên.'), findsOneWidget);
     },
   );

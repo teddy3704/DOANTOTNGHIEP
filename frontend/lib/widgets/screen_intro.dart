@@ -77,7 +77,7 @@ abstract final class Intros {
   static const target = ScreenIntro(
     question: 'Tôi cần bao nhiêu điểm ở các bài còn lại để qua môn?',
     lmsDiff: 'LMS chỉ hiện điểm từng bài, không tính điểm bạn cần đạt.',
-    detail: 'Ứng dụng lấy điểm đã có nhân trọng số Moodle của từng bài, rồi tính ngược điểm trung bình cần ở các bài '
+    detail: 'Ứng dụng lấy điểm đã có nhân trọng số trên LMS của từng bài, rồi tính ngược điểm trung bình cần ở các bài '
         'còn lại để qua môn hoặc đạt 70, 80, 90%. Mục "Cách tính" ghi từng bước.',
   );
   static const gpa = ScreenIntro(
@@ -88,13 +88,19 @@ abstract final class Intros {
   );
   static const support = ScreenIntro(
     question: 'Sinh viên nào cần giúp, và vì sao?',
-    lmsDiff: 'Moodle không nêu lý do và không soạn sẵn lời nhắc.',
-    detail: 'Moodle có mô hình dự đoán nếu quản trị viên bật và cấu hình, nhưng không ghi điểm cộng theo từng dấu hiệu. '
+    lmsDiff: 'LMS không nêu lý do và không soạn sẵn lời nhắc.',
+    detail: 'LMS có mô hình dự đoán nếu quản trị viên bật và cấu hình, nhưng không ghi điểm cộng theo từng dấu hiệu. '
         'Ở đây mỗi sinh viên có lý do cụ thể, đề xuất hỗ trợ và lời nhắc soạn sẵn.',
+  );
+  static const advisor = ScreenIntro(
+    question: 'Lớp cố vấn của tôi học thế nào, em nào cần quan tâm?',
+    lmsDiff: 'LMS và Portal tách rời; ở đây điểm Portal của lớp đi cùng mức cảnh báo trên LMS.',
+    detail: 'Mỗi sinh viên có GPA học kỳ, GPA tích lũy và điểm rèn luyện từ Portal, kèm mức cảnh báo ở các học phần '
+        'bạn dạy trên LMS. "Cần quan tâm": GPA dưới 2,0, xếp loại Yếu/Kém, rèn luyện thấp hoặc chưa có điểm.',
   );
   static const forecast = ScreenIntro(
     question: 'Sinh viên nào có khả năng không qua môn?',
-    lmsDiff: 'Moodle không dự báo khả năng qua môn.',
-    detail: 'Ứng dụng chia lớp theo điểm cần ở các bài còn lại để qua môn, dựa trên điểm đã chấm và trọng số Moodle.',
+    lmsDiff: 'LMS không dự báo khả năng qua môn.',
+    detail: 'Ứng dụng chia lớp theo điểm cần ở các bài còn lại để qua môn, dựa trên điểm đã chấm và trọng số trên LMS.',
   );
 }

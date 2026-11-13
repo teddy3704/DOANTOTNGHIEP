@@ -142,7 +142,7 @@ class CourseHealthCard extends StatelessWidget {
             ],
             const SizedBox(height: 8),
             if (health.reasons.isEmpty)
-              const Text('Không có dấu hiệu cần chú ý trong khóa này.')
+              const Text('Không có lý do cần chú ý ở học phần này.')
             else ...[
               Text(
                 'Vì sao có điểm này (giống điểm giảng viên đang thấy):',
