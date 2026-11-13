@@ -166,7 +166,7 @@ for ($i = 0; $i -lt 90 -and -not ($health -and $health.status -eq 'UP'); $i++) {
 if (-not ($health -and $health.status -eq 'UP')) { Fail 'Backend chưa UP sau 180 s' "Xem cửa sổ 'DLU Demo - Backend' (lỗi DB/mật khẩu sẽ in ở đó)." }
 Ok "status UP, database $($health.database), portal $($health.portal)"
 if ($Database -eq 'real') {
-    Ok 'backend tự làm nóng cache cho các tài khoản đăng nhập (xem 'làm nóng' ở bảng SẴN SÀNG)'
+    Ok "backend tự làm nóng cache cho các tài khoản đăng nhập (xem 'làm nóng' ở bảng SẴN SÀNG)"
 }
 if ($portalOn -and $health.portal -ne 'UP') { Write-Host "      CẢNH BÁO Portal = $($health.portal): màn Học vụ sẽ báo chưa kết nối; phần LMS vẫn chạy." -ForegroundColor Yellow }
 
