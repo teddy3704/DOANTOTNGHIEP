@@ -18,7 +18,8 @@ Không có dữ liệu cá nhân trong tài liệu này. Dữ liệu, bảng đi
    (Windows gửi Ctrl+C, đã xảy ra 12/11 21:59). Thu nhỏ chúng xuống thanh tác vụ.
 
 APK real đang dùng: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, SHA-256
-`5033cc1d55953a304031090332eacd7372a40514419b0eb0146ce29ceb5fa698` (commit 8e08cf1, bản debug real; cũng ghi trong `SHA256.txt`).
+`2c808aa34af339481e39f271dc289c3d31e3d8e652f9a48e5a9a3d80c9ac796c` (commit 50f372a, bản debug real; cũng ghi trong `SHA256.txt`).
+Bản trước 5033cc1d… (CHI TIẾT, commit 8e08cf1) ở `prev-5033cc1d\`.
 Bản an toàn d33fc668… (commit 9b33858, trước khi thêm bảng chi tiết) giữ ở `D:\DLU-LMS\Artifacts\real\prev-d33fc668\`;
 nếu bản mới lỗi: `adb -s R5CYA2GFBPA install -r D:\DLU-LMS\Artifacts\real\prev-d33fc668\dlu-lms-group-real-debug.apk`.
 Bản cũ hơn 80e646fc… ở `prev-80e646fc\`.
@@ -29,7 +30,7 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
 ## 1b. Điện thoại của Vương (máy demo chính, chiếu bằng scrcpy)
 
 - Máy: Samsung SM-S936B (Android 17), serial `R5CYA2GFBPA`, 1080x2340 / 450 dpi, cỡ chữ mặc định, chế độ sáng.
-- APK đang cài: bản real ở trên, SHA-256 `5033cc1d55953a304031090332eacd7372a40514419b0eb0146ce29ceb5fa698`. Máy ảo (dự phòng) đang TẮT để trả RAM; trên máy ảo vẫn là bản d33fc668….
+- APK đang cài: bản real ở trên, SHA-256 `2c808aa34af339481e39f271dc289c3d31e3d8e652f9a48e5a9a3d80c9ac796c`. Máy ảo (dự phòng) đang TẮT để trả RAM; trên máy ảo vẫn là bản d33fc668….
 - Chiếu màn hình: `D:\DLU-LMS\tools\Chieu-Dien-Thoai.cmd` (adb reverse 8081 rồi mở scrcpy 5.0.1, cửa sổ **Demo**,
   bấm được bằng chuột; scrcpy ở `D:\DLU-LMS\tools\scrcpy\`, không cài gì lên điện thoại).
 - Thứ tự lúc 13:30:
@@ -40,6 +41,11 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
   5. Người demo đăng nhập 2212472 (trong vòng 1 giờ trước giờ trình bày), để ở Trang chủ.
 - Nút Back hệ thống và ← ở màn gốc các tab không còn làm đăng xuất (về Trang chủ; ở Trang chủ thì không làm gì).
 - Hội đồng hỏi Tiến độ / Điểm chuyên cần từ đâu ra: chạm ô đó trên Trang chủ (bảng công thức và từng khóa).
+- Hội đồng hỏi vì sao khóa X cao nhất trên biểu đồ GV: chạm cột hoặc nhãn của khóa đó.
+- Bộ nhớ đệm máy chủ (real): đăng nhập/đăng xuất không xóa; "Lập lại" kế hoạch chỉ xóa phần của chính sinh viên đó,
+  nên màn Phân tích GV (đã làm nóng: Mẫu Thiết kế CTK47, Nhập môn CNTT CTK49A, OOPCTK49A, DATN-K46) vẫn mở ngay.
+  Ghi chú/nhắc nhở của GV vẫn xóa toàn bộ (không bấm Gửi khi demo). Thời gian lưu 6 giờ: làm nóng lại bằng Start-Demo
+  nếu máy chủ chạy từ sáng.
 
 ## 2. Kiểm tra 5 phút trước giờ
 
