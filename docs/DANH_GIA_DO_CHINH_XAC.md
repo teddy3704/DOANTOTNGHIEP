@@ -13,7 +13,7 @@ Báo cáo đầy đủ (bảng chéo, khóa bị loại, bảng xét ngưỡng) 
 - Code: `backend/src/test/java/com/dlu/lmsmobile/service/AccuracyBacktestIT.java` (đọc dữ liệu, dựng tín hiệu tại T),
   `AccuracyBacktest.java` (phần thuần), `AccuracyBacktestTest.java` (7 trường hợp kiểm thử của phần thuần, chạy trong `mvn test`).
 - Kết nối `setReadOnly(true)` + `SET TRANSACTION READ ONLY`, một giao dịch, rollback khi xong. Không tạo bảng, không ghi CSDL.
-- Số liệu dưới đây: lần chạy 13/11/2026 trên cụm sao chép 55499 (cùng bản xuất 11/2026, cùng script import).
+- Số liệu dưới đây: lần chạy 13/11/2026 21:4x trên cụm sao chép 55499 (cùng bản xuất 11/2026 kể cả tệp bài kiểm tra 12/11, cùng script import).
 
 ## Phương pháp
 
@@ -52,25 +52,29 @@ Báo cáo đầy đủ (bảng chéo, khóa bị loại, bảng xét ngưỡng) 
 
 ## Kết quả dự báo qua môn
 
+Từ 13/11 (owner duyệt), dự báo dùng **trọng số Moodle** (`aggregationcoef2`, view `derived.grade_item_weights`). Bảng dưới là
+số của cách mới. Số trong ngoặc là cách cũ (chia đều mọi bài), để so.
+
 | Tập, mốc | Chắc qua: không đạt | An toàn: không đạt | Cần cố gắng hoặc Nguy cơ cao: không đạt | Không còn khả thi: không đạt |
 |---|---:|---:|---:|---:|
-| CHÍNH, 1/3 | 0/34 | 18,4% | 2/2 | (không có) |
-| CHÍNH, 1/2 | 0/8 | 15,4% | 2/2 | (không có) |
-| MỞ RỘNG, 1/3 | 34,3% | 21,1% | 71,0% (66/93) | 82,4% (28/34) |
-| MỞ RỘNG, 1/2 | 1,4% | 23,5% | 83,7% (72/86) | 33,3% (3/9) |
+| CHÍNH, 1/3 | 0/6 (cũ 0/34) | 16,3% (18,4%) | không có (2/2) | không có |
+| CHÍNH, 1/2 | 0/8 (0/8) | 16,5% (15,4%) | không có (2/2) | không có |
+| MỞ RỘNG, 1/3 | 38,2% (34,3%) | 21,1% (21,1%) | 72,7% = 56/77 (71,0%) | 82,4% (82,4%) |
+| MỞ RỘNG, 1/2 | 1,1% (1,4%) | 23,9% (23,5%) | 83,7% = 41/49 (83,7%) | 25,0% = 2/8 (33,3%) |
 
-- Ở tập CHÍNH, nhóm Chắc qua đúng 100%; mọi em ở Cần cố gắng đều không đạt.
-- Hạn chế: dự báo chỉ thấy các mục điểm đã có trên sổ điểm tại T. Ở mốc 1/3 nhiều khóa mới có một vài mục, nên
-  "Chắc qua" ở tập MỞ RỘNG sai 34%; đến mốc 1/2 chỉ còn sai 1,4%. Nhóm "Chưa có điểm" (chưa có điểm nào tại T) không dự báo.
+- Ở tập CHÍNH, nhóm Chắc qua vẫn đúng 100%. Với trọng số Moodle, ít em được xếp Chắc qua sớm hơn: các bài nặng chưa chấm
+  không còn bị coi là nhẹ.
+- Hạn chế: dự báo chỉ thấy các mục điểm đã có trên sổ điểm tại T. Ở mốc 1/3 nhiều khóa mới có vài mục, nên "Chắc qua" ở tập
+  MỞ RỘNG còn sai 38%. Đến mốc 1/2 chỉ còn sai 1,1%. Nhóm "Chưa có điểm" (chưa có điểm nào tại T) không dự báo.
 
 ## Trọng số và GPA
 
 - **Trọng số:** `aggregationcoef2` (chuẩn hóa trên các mục sinh viên đã có điểm) khớp `aggregationweight` của Moodle
   29.972 / 30.027 dòng = **99,82%**, sai số ≤ 0,001 (kiểm lại, đúng con số cũ).
-- **Phát hiện:** dự báo trong ứng dụng hiện **không dùng** trọng số này. `ForecastRepository` không đọc `aggregationcoef2`,
-  nên mọi mục được chia đều. Đo trên điểm cuối khóa của tập CHÍNH (249 lượt): điểm hiện có của ứng dụng lệch ≤ 5 điểm %
-  so với điểm tổng Moodle ở **64,3%** số lượt (chia đều). Nếu dùng `aggregationcoef2` thì con số này là **92,8%**.
-  Đây là **đề xuất chờ owner duyệt**: đổi `ForecastRepository` để đọc trọng số. Ứng dụng chưa đổi.
+- **Đã áp dụng (owner duyệt 13/11):** dự báo đọc trọng số qua view `derived.grade_item_weights`
+  (`database/real/45_grade_weights.sql`; cụm nhóm áp bằng `tools/Apply-RealGradeWeights.ps1`). Trên điểm cuối khóa,
+  điểm hiện có của ứng dụng lệch ≤ 5 điểm % so với điểm tổng Moodle ở **92,8%** số lượt (tập CHÍNH, 249 lượt; chia đều
+  cũ: 64,3%) và **82,3%** (tập MỞ RỘNG, 4.752 lượt; cũ: 72,6%). Test: `GradeForecastWeightsTest`.
 - **GPA:** `LocalTranscriptService.parse` tính lại từ bảng điểm thật cho ra đúng số tín chỉ tích lũy, điểm trung bình
   tích lũy hệ 10 và hệ 4 như Portal: **khớp 2/2 bảng điểm**
   (`GpaPortalCheckIT`, chạy với `GPA_CHECK_FILE` và `REAL_TRANSCRIPT_DIR` trỏ vào thư mục ngoài repo).

@@ -366,8 +366,9 @@ class AccuracyBacktestIT {
             leadWeeks.add(weeks);
             Map<Long, Double> o = outcome.get(c);
             if (forecast) {
-                Map<Long, GradeForecastService.Forecast> f = forecastsAt(c.id(), t, false, o.keySet());
-                Map<Long, GradeForecastService.Forecast> fc = forecastsAt(c.id(), t, true, o.keySet());
+                // Ứng dụng (từ 13/11, owner duyệt): trọng số Moodle; bảng so sánh: chia đều như trước.
+                Map<Long, GradeForecastService.Forecast> f = forecastsAt(c.id(), t, true, o.keySet());
+                Map<Long, GradeForecastService.Forecast> fc = forecastsAt(c.id(), t, false, o.keySet());
                 for (var e : o.entrySet()) {
                     boolean failed = failed(e.getValue(), c.passMark());
                     x.add(GradeForecastService.passBand(f.get(e.getKey())), failed);
@@ -412,7 +413,7 @@ class AccuracyBacktestIT {
             }
             md.append('\n');
         } else {
-            md.append("Đề xuất (ứng dụng KHÔNG đổi): cùng công thức nhưng dùng trọng số Moodle (aggregationcoef2) thay vì chia đều:\n\n");
+            md.append("So sánh: cách cũ (trước 13/11) chia đều mọi bài thay vì dùng trọng số Moodle:\n\n");
             md.append(table(xCoef, Map.of(
                 "SURE_PASS", "Chắc qua", "SAFE", "An toàn", "EFFORT", "Cần cố gắng", "HIGH_RISK", "Nguy cơ cao",
                 "NOT_FEASIBLE", "Không còn khả thi", "NO_DATA", "Chưa có điểm")));
@@ -450,7 +451,7 @@ class AccuracyBacktestIT {
         }
         StringBuilder md = new StringBuilder("### Điểm hiện có (đủ điểm) so với điểm tổng khóa Moodle\n\n");
         md.append("| Cách tính trọng số | Số lượt | Sai lệch trung vị (điểm %) | Mức 95% | Lệch ≤ 5 điểm % |\n|---|---:|---:|---:|---:|\n");
-        for (var row : List.of(Map.entry("Chia đều (ứng dụng hiện tại)", equal), Map.entry("aggregationcoef2 (đề xuất)", coef))) {
+        for (var row : List.of(Map.entry("aggregationcoef2 (ứng dụng hiện tại)", coef), Map.entry("Chia đều (cách cũ)", equal))) {
             List<Double> v = row.getValue();
             long within = v.stream().filter(d -> d <= 5).count();
             md.append("| ").append(row.getKey()).append(" | ").append(v.size()).append(" | ").append(fmt(median(v)))
@@ -484,7 +485,7 @@ class AccuracyBacktestIT {
         long used = lng(r.get("used_rows")), matched = lng(r.get("matched"));
         return "## Kiểm lại trọng số\n\naggregationcoef2 (chuẩn hóa trên các mục sinh viên đã có điểm) so với aggregationweight "
             + "của Moodle, sai số ≤ 0,001: " + matched + " / " + used + " = " + pct(used == 0 ? null : (double) matched / used)
-            + ". Lưu ý: dự báo trong ứng dụng hiện KHÔNG dùng trọng số này (mọi mục chia đều).\n\n";
+            + ". Từ 13/11 dự báo trong ứng dụng dùng trọng số này (view derived.grade_item_weights).\n\n";
     }
 
     /** SQL dựng tín hiệu tại T = bây giờ phải cho đúng số của view derived.student_risk_indicator. */

@@ -27,7 +27,7 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - **Tập CHÍNH**: 8 khóa có thi cuối kỳ trên LMS, 280 lượt sinh viên, tỉ lệ không đạt chung 18,9%. Tại mốc 1/3:
   - em ở mức **Đỏ không đạt 65,2%**, gấp 3,4 lần tỉ lệ chung; mức Xanh chỉ 14,2%;
   - cảnh báo đến sớm, trung vị **10,7 tuần** trước khi khóa kết thúc;
-  - nhóm dự báo **Chắc qua đúng 100%** (0/34 không đạt).
+  - nhóm dự báo **Chắc qua đúng 100%** (0/6 ở mốc 1/3, 0/8 ở mốc 1/2; dự báo dùng trọng số Moodle từ 13/11).
 - **Tập MỞ RỘNG**: 91 khóa, 5.331 lượt sinh viên. Mức Đỏ không đạt 31% so với tỉ lệ chung 23%.
   Nhóm "Không còn khả thi" tại mốc 1/3 có 82% không đạt.
 - **Hạn chế** (nói thẳng):
@@ -36,7 +36,8 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
   - bản xuất chỉ giữ trạng thái cuối của bài nộp và điểm.
 - **Kiểm chứng:**
   - SQL dựng lại tín hiệu khớp view của ứng dụng: lệch 0 trên 2.288 lượt;
-  - trọng số Moodle khớp **99,82%** (29.972/30.027), đã kiểm lại;
+  - trọng số Moodle khớp **99,82%** (29.972/30.027), đã kiểm lại. Dự báo nay dùng trọng số này: điểm hiện có lệch không quá 5 điểm % so với Moodle
+    ở 92,8% số lượt (trước 64,3%);
   - GPA tính lại khớp Portal 2/2 bảng điểm.
 
 ## 4. Kiểm thử (`docs/BAO_CAO_KIEM_THU.md`)

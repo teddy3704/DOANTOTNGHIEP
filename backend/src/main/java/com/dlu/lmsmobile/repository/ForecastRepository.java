@@ -25,9 +25,14 @@ public class ForecastRepository {
      * activity has no visible module, which the forecast treats as hidden.
      */
     public List<Map<String, Object>> findCourseGradeItems(Long courseId) {
+        // TINH-GON (owner duyệt): trọng số Moodle khi view derived.grade_item_weights có (dữ liệu thật,
+        // database/real/45_grade_weights.sql); không có thì coef NULL = chia đều như trước (demo, dev).
+        boolean weights = hasWeights();
         return jdbc.queryForList("""
             SELECT i.grade_item_id, i.activity_type, i.source_id, i.activity_name, i.category_id,
                    i.category_name, i.parent_category_id, i.grademax, i.gradepass,
+            """ + (weights ? "(SELECT w.weight FROM derived.grade_item_weights w WHERE w.grade_item_id = i.grade_item_id) AS coef,"
+                           : "NULL::numeric AS coef,") + """
                    li.due_time, li.moodle_path, li.coursemoduleid, (li.coursemoduleid IS NOT NULL) AS module_visible
             FROM (SELECT DISTINCT ON (g.grade_item_id) g.grade_item_id, g.activity_type, g.source_id,
                          g.activity_name, g.category_id, g.category_name, g.parent_category_id, g.grademax, g.gradepass
@@ -38,6 +43,23 @@ public class ForecastRepository {
                   ORDER BY l.coursemoduleid LIMIT 1) li ON TRUE
             ORDER BY i.grade_item_id
             """, courseId, courseId);
+    }
+
+    private volatile Boolean weights;
+
+    /** Có view trọng số không (kiểm một lần; không cần quyền trên view để hỏi to_regclass). */
+    boolean hasWeights() {
+        Boolean w = weights;
+        if (w == null) {
+            try {
+                w = Boolean.TRUE.equals(jdbc.queryForObject(
+                    "SELECT to_regclass('derived.grade_item_weights') IS NOT NULL", Boolean.class));
+            } catch (RuntimeException e) {
+                w = false;
+            }
+            weights = w;
+        }
+        return w;
     }
 
     /** V2-N3: (is it me, progress %) for every enrolled student; no identifiers leave the query. */
