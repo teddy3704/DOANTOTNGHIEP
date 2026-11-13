@@ -42,9 +42,9 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 
 ## 4. Kiểm thử (`docs/BAO_CAO_KIEM_THU.md`)
 
-- Lượt chạy, lấy từ log thật:
-  - backend 367 (366 đạt, 1 bỏ qua);
-  - ứng dụng 392 (392 đạt);
+- Lượt chạy, lấy từ log thật (14/11):
+  - backend 384 (383 đạt, 1 bỏ qua);
+  - ứng dụng 416 (416 đạt), cả bản gọn và bản đầy đủ;
   - `flutter analyze` không có vấn đề.
 - Trường hợp kiểm thử tiêu biểu: cảnh báo sớm 11, điểm cần đạt và GPA 9, dự báo qua môn 7. Mỗi trường hợp có đầu vào, mong đợi, thực tế và tên test.
 - Độ bao phủ dòng:
@@ -60,7 +60,10 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - Học kỳ của mỗi lớp LMS lấy từ danh mục khóa học: xác định được 173/173 khóa (có HK3).
 - Ghép bảng điểm Portal với lớp LMS: 21/22 lớp của hai thành viên, 0 trường hợp mơ hồ.
 - Đối chiếu trên bảng điểm thật: 19/19 học kỳ khớp số học phần và số tín chỉ.
-- Còn thiếu: bản xuất có 8.884 khóa của khoa khác (507.391 dòng ghi danh). Chưa nạp, chờ owner.
+- Khoa khác (14/11, trên bản sao, cơ sở dữ liệu mới `lms_mobile_group_real_v2`): nạp tối thiểu 2.989 khóa có sinh viên hiện có
+  ghi danh, 45.577 dòng ghi danh (chỉ thông tin khóa và ghi danh, không điểm). Học kỳ: theo tên khóa 26, theo ngày bắt đầu
+  2.963 (quy tắc khớp 169/173 khóa CNTT). Hai bảng điểm vẫn khớp 19/19 học kỳ; học phần Portal có lớp trên LMS: 11 → 28/57
+  và 10 → 28/56. Ứng dụng vẫn dùng cơ sở dữ liệu cũ.
 
 ## 4c. Số lần bấm (trước → sau)
 
@@ -96,4 +99,5 @@ Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứn
 ## 6. APK
 
 `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, bản gọn, SHA-256
-`e665e1bbfdd6a16238a3f7a241575c2d869f39dbeb5b3b0cb83197ce3bc99c26`. Bản trước (2c808aa3…) ở `prev-2c808aa3\`.
+`c061445221d8091ca1a8a37e60f2860ddd1cec97bf4162dafbf96b2ba2a8787b` (14/11). Bản trước (eaf36ce3…) ở `prev-eaf36ce3\`.
+Ảnh ở mục 5 chụp bằng bản eaf36ce3; bản mới khác ở chữ (thuật ngữ) và nhãn đăng nhập khi bật DEMO_MODE.

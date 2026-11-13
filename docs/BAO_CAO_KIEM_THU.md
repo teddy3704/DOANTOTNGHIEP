@@ -9,17 +9,23 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 - **Lượt chạy (test execution):** một lần chạy một trường hợp. Chạy lại cả bộ là thêm lượt chạy, không thêm trường hợp.
 - **Kết quả:** đạt, không đạt, bỏ qua, lỗi.
 
-## Số lượt chạy (lấy từ log thật, 13/11/2026, nhánh `tinh-gon-sau-bao-ve`)
+## Số lượt chạy (lấy từ log thật, 14/11/2026 02:30–02:45, nhánh `tinh-gon-sau-bao-ve`)
 
 | Bộ | Lệnh | Nguồn số | Lượt chạy | Đạt | Không đạt | Lỗi | Bỏ qua |
 |---|---|---|---:|---:|---:|---:|---:|
-| Backend | `mvn test` (tools\Use-LocalToolchain.ps1 rồi `$groupMaven $groupMavenCache test`) | `backend\target\surefire-reports\TEST-*.xml` của lần chạy | 367 | 366 | 0 | 0 | 1 |
-| Ứng dụng | `flutter test --machine` | sự kiện `testDone` không ẩn | 392 | 392 | 0 | 0 | 0 |
+| Backend | `.\tools\Test-Backend.ps1` (`mvn clean test`) | dòng tổng của Maven Surefire trong log | 384 | 383 | 0 | 0 | 1 |
+| Ứng dụng, bản gọn (mặc định) | `flutter test --machine` | sự kiện `testDone` không ẩn | 416 | 416 | 0 | 0 | 0 |
+| Ứng dụng, bản đầy đủ | `flutter test --dart-define=APP_MODE=day_du` | dòng tổng của trình chạy | 416 | 416 | 0 | 0 | 0 |
 | Ứng dụng | `flutter analyze` | | — | không có vấn đề | | | |
 
+Thay đổi so với 13/11: backend 367 → 384 (+17: tài khoản thử 16, học kỳ khoa khác 1); ứng dụng 392 → 416
+(+24: đăng nhập 4, khoa khác 1, thuật ngữ 15, Lớp cố vấn 4). Trước 14/11, lần chạy bản đầy đủ có 1 test hỏng sẵn
+(test công tắc luôn đòi `gon`); đã sửa để kiểm theo cờ build.
+
 - Một lượt bỏ qua của backend là kiểm thử cần cơ sở dữ liệu riêng (bật bằng biến môi trường), không phải lỗi.
-- **Không cộng thêm** số trường hợp bảo mật: chúng đã nằm trong 353. Đếm theo tên lớp (Security, Anonymizer, PathIdentity,
-  Login, SignIn): 13 lớp, 64 lượt chạy trong lần chạy trên.
+- **Không cộng thêm** số trường hợp bảo mật: chúng đã nằm trong tổng. Đếm lại 14/11 theo tên lớp (Security, Anonymizer,
+  PathIdentity, Login, SignIn) trên báo cáo Surefire của lần chạy trên: 12 lớp, 61 lượt chạy (gồm `DemoModeLoginApiTest` 7).
+  Số "13 lớp, 64 lượt" ngày 13/11 không tái tạo được bằng đúng mẫu này; dùng số mới.
 - Các con số cũ được đếm hoặc đo lại:
   - "327 ca" → nay 367 lượt chạy backend.
   - "348" → nay 392 lượt chạy ứng dụng.
@@ -29,18 +35,18 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 - `flutter test` và `flutter test --dart-define=APP_MODE=day_du` chạy cùng các kiểm tra. Lý do: test cũ ghim bản đầy đủ,
   `gon_mode_test.dart` ghim bản gọn (`test/flutter_test_config.dart`). Hai bản đều được biên dịch và kiểm.
 
-Kiểm thử chạy trên **cụm sao chép dữ liệu thật** (cổng 55499, dùng một lần, quyền `lms_group_app`), bật bằng biến môi trường:
+Kiểm thử chạy trên **cụm sao chép dữ liệu thật** (cổng 55499, dùng một lần, quyền `lms_group_app`), bật bằng biến môi trường.
+Lần chạy 14/11 02:34 (`-Dtest=*RealIT,RealDatabaseQueriesIT,GpaPortalCheckIT,AccuracyBacktestIT`): 16 lượt, 13 đạt, 0 không đạt, 3 bỏ qua.
 
-| Lớp | Lượt chạy | Kết quả |
+| Lớp | Lượt chạy 14/11 | Kết quả |
 |---|---:|---|
 | `TeacherSupportRealIT` | 4 | 4 đạt |
-| `AccuracyBacktestIT` | 1 | đạt (SQL dựng lại khớp view: lệch 0 trên 2.288 lượt) |
-| `GpaPortalCheckIT` | 1 | đạt (khớp 2/2 bảng điểm) |
-| `RealDatabaseQueriesIT` | 6 | 6 đạt (test bài kiểm tra đã sửa theo dữ liệu ngày 12/11: bài có hạn đóng quá hạn giống bài tập) |
+| `RealDatabaseQueriesIT` | 6 | 6 đạt (bài kiểm tra có hạn đóng quá hạn giống bài tập, dữ liệu 12/11) |
 | `StudentTermRealIT` | 1 | đạt: 19/19 học kỳ của hai bảng điểm thật khớp số học phần và số tín chỉ |
-| `GpaPortalCheckIT` (kịch bản GPA dự kiến) | 1 | đạt: khớp số tính tay (1/1) |
-
-
+| `StudentTermV2RealIT` (mới) | 1 | đạt trên `lms_mobile_group_real_v2` của bản sao: vẫn 19/19; lớp khoa khác không mở Điểm cần đạt |
+| `UserAccountsRealIT` (mới) | 1 | đạt: -Init/-Check/-Revoke và đăng nhập bằng SQL thật; 2.930 tài khoản hợp lệ, thu hồi về 0 |
+| `GpaPortalCheckIT` | 2 | bỏ qua lần này (cần thêm biến môi trường riêng); lần 13/11: đạt 2/2 |
+| `AccuracyBacktestIT` | 1 | bỏ qua lần này (cần biến môi trường riêng); lần 13/11: đạt, lệch 0 trên 2.288 lượt |
 
 ## 1. Cảnh báo sớm kèm lý do
 
@@ -103,6 +109,39 @@ Nhóm "Số lần bấm (GỌN 5)" trong `test/gon_mode_test.dart` đi đúng s�
 - giảng viên: 0 / 2.
 
 Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thiệu, và dòng "Khác LMS" ẩn được.
+
+## 6. Tài khoản thử cho hội đồng (DEMO_MODE, 14/11)
+
+| Mã | Mô tả | Đầu vào | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|---|
+| TK-01 | Sinh viên đăng nhập bằng MSSV, giảng viên bằng tên đăng nhập LMS; vai trò lấy từ máy chủ | `app.user_accounts` (giả lập) | STUDENT 205 / TEACHER 102 | Đạt | `DemoModeLoginApiTest.studentByMssvAndTeacherByUsernameGetTheirRoleFromTheTable` |
+| TK-02 | Người không có trong dữ liệu, bị xóa, bị khóa; hash không phải BCrypt; vai trò lạ | | cùng một câu trả lời 401 | Đạt | `DemoModeLoginApiTest.unknownDeletedOrSuspendedUser…` |
+| TK-03 | Khóa tạm sau 5 lần sai, mở lại sau 15 phút | 5 lần sai | 429, rồi 200 | Đạt | `DemoModeLoginApiTest.fiveFailuresStillLockTheAccount` |
+| TK-04 | JSON Web Token 1 giờ | | hết hạn sau 3.600 giây | Đạt | `DemoModeLoginApiTest.tokenLastsOneHour` |
+| TK-05 | 403 khi xem dữ liệu người khác; giảng viên khác đường dẫn | | 403 / 403 / 403 | Đạt | `DemoModeLoginApiTest.anotherStudentsDataIs403…` |
+| TK-06 | Log không có mã đăng nhập, mật khẩu, hash | | | Đạt | `DemoModeLoginApiTest.logsNeverContainTheLoginOrThePassword` |
+| TK-07 | DEMO_MODE tắt: màn đăng nhập không có nhãn, chỉ tài khoản backend.json | | `demoMode=false` | Đạt | `LoginApiTest.demoModeIsOffByDefaultAndTheTableIsNotUsed` |
+| TK-08 | -Init từ chối khi DEMO_MODE tắt, thiếu hoặc yếu mật khẩu, CSDL demo/dev, chưa có bảng | | không ghi gì | Đạt | `tools/DemoAccountsAdminTest` (3) |
+| TK-09 | -Init: một hash BCrypt mỗi dòng, chỉ in số tổng; -Logins; -Check; -Revoke | | | Đạt | `DemoAccountsAdminTest` (5) |
+| TK-10 | Trên SQL thật (bản sao): người dùng hợp lệ, đăng nhập, đổi MSSV thì không vào được, thu hồi | | 2.930 dòng → 0 | Đạt | `tools/UserAccountsRealIT` |
+| TK-11 | Ứng dụng: nhãn "Chế độ thử nghiệm cho hội đồng" khi bật; ẩn khi tắt hoặc máy chủ cũ; 384 dp chữ 1,0 và 1,3 | | | Đạt | `test/login_test.dart` nhóm "Chế độ thử nghiệm cho hội đồng" (4) |
+
+## 7. Lớp của khoa khác (lms_mobile_group_real_v2, 14/11)
+
+| Mã | Mô tả | Đầu vào | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|---|
+| HK-08 | Lớp khoa khác ghép như mọi lớp nhưng không có `lmsCourseId` | 2 dòng Portal, 1 lớp CNTT, 2 lớp khoa khác | BOTH có `lmsNoGrades`; LMS_NO_GRADES | Đạt | `StudentTermServiceTest.otherFacultyClassesAreListedButNeverOpenTheTargetScreen` |
+| HK-09 | Đối chiếu trên v2 của bản sao | 2 bảng điểm thật | 19/19 học kỳ vẫn khớp | Đạt | `portal/StudentTermV2RealIT` |
+| HK-10 | Ứng dụng: "Có lớp trên LMS, chưa có điểm trong dữ liệu", không mở Điểm cần đạt, 384 dp chữ 1,0 và 1,3 | | | Đạt | `test/gon_mode_test.dart` "lớp của khoa khác…" |
+
+## 8. Rà thuật ngữ (14/11)
+
+| Mã | Mô tả | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|
+| TN-01 | Chuỗi hiển thị của 12 tệp màn chính bản gọn không có "khóa", "ĐTB", "TB", "TL", "TC", "GV", "môn" (ngoài "qua môn"), "Moodle" | 0 chỗ | Đạt (12 trường hợp) | `test/thuat_ngu_test.dart` |
+| TN-02 | Lời nhắc soạn sẵn, nhãn dữ liệu thật, cờ "GPA < 2,0" | đúng câu mới | Đạt (3) | `test/thuat_ngu_test.dart` nhóm "chuỗi đã sửa ngày 14/11" |
+| TN-03 | Lớp cố vấn: nhãn GPA không viết tắt, không tràn ở 384 dp | | Đạt (2) | `test/portal_test.dart` "14/11: nhãn GPA…" |
+| TN-04 | Tab Lớp cố vấn có câu hỏi của màn và dòng "Khác LMS" | | Đạt (2) | `test/gon_mode_test.dart` "Lớp cố vấn: có câu hỏi…" |
 
 ## Độ bao phủ mã (chỉ phần ba điểm nổi bật, tỉ lệ dòng)
 

@@ -1427,3 +1427,11 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
   có hoạt động chấm điểm không hiện "0%"; gợi ý ôn không gọi tài liệu chưa theo dõi là "chưa hoàn thành"; tìm kiếm 6,4 s → 0,6 s.
 - Đã biết: avatar hiện chữ số đầu của MSSV (không có tên); Lịch có chú giải "Buổi học" nhưng real không có buổi điểm danh.
 - Việc cho owner (theo thứ tự): xem tin nhắn báo cáo REAL-DATA-1.
+
+## 2026-11-14 đêm (Claude Code, tự làm) — xem docs/BAO_CAO_DEM_14-11.md và docs/RESUME_STATE.md
+
+- Commit cục bộ: f3e90d0 (tài khoản thử DEMO_MODE, app.user_accounts), 86e8d6c (khoa khác vào lms_mobile_group_real_v2, chỉ bản sao 55499),
+  fc8b1ed (rà thuật ngữ bản gọn), 4b52f51 (test công tắc), commit tài liệu. Không push.
+- Test: mvn 384/383 đạt/1 bỏ qua; flutter 416/416 (gọn và đầy đủ); analyze sạch; IT bản sao 16 lượt, 13 đạt, 3 bỏ qua.
+- APK SHA-256 c061445221d8091ca1a8a37e60f2860ddd1cec97bf4162dafbf96b2ba2a8787b; cũ ở prev-eaf36ce3\.
+- Cụm 55432: không thay đổi gì; đang chạy. NOT_RUN trên cụm chính: Apply-UserAccounts, Demo-Accounts -Init, Import-RealDataV2.

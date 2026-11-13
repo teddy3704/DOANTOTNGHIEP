@@ -38,8 +38,17 @@ Nhánh cục bộ `tinh-gon-sau-bao-ve`, không push. Không dữ liệu cá nh�
   thì mở Điểm cần đạt. Chưa có bảng điểm Portal thì ghi rõ "Chỉ gồm học phần có lớp trên LMS…".
 - **Kết quả trên bảng điểm thật của hai thành viên:** 19/19 học kỳ khớp số học phần và số tín chỉ. 21/22 lớp LMS ghép được;
   lớp còn lại dùng bảng ghép tay.
-- **Còn thiếu (chờ owner):** bản xuất có 8.884 khóa của khoa khác, với 507.391 dòng ghi danh. Mỗi thành viên có 34 khóa như vậy.
-  Nạp thêm **chỉ thông tin khóa và ghi danh** vào một cơ sở dữ liệu mới sẽ làm danh sách từ LMS đầy đủ hơn. Chưa nạp.
+- **Khoa khác (14/11, chỉ trên bản sao):** bản xuất có 8.884 khóa của khoa khác, với 507.391 dòng ghi danh. Đã nạp **ở mức tối thiểu**
+  vào cơ sở dữ liệu mới `lms_mobile_group_real_v2` trên **cụm sao chép 55499** (cụm chính cần mật khẩu postgres, chưa làm):
+  - chỉ những khóa có ít nhất một sinh viên hiện có ghi danh: **2.989 khóa**, **45.577 dòng ghi danh** của 2.971 sinh viên;
+  - chỉ thông tin khóa và ghi danh, không điểm, bài nộp, bài kiểm tra, người dùng mới hay giảng viên;
+  - bản xuất **không có danh mục** của khoa khác, nên học kỳ lấy từ chữ "HKn YYYY-YYYY" trong tên khóa (26 khóa) hoặc
+    suy từ ngày bắt đầu (2.963 khóa). Quy tắc theo ngày khớp 169/173 khóa CNTT có học kỳ từ danh mục;
+  - trên v2, hai bảng điểm vẫn khớp 19/19 học kỳ. Số học phần Portal có lớp trên LMS tăng **11 → 28/57** và **10 → 28/56**.
+    Mỗi thành viên còn 16–17 lớp khoa khác không ghép được; không lớp nào trong số đó trùng mã hay tên với bảng điểm,
+    kể cả ở học kỳ khác;
+  - màn Học kỳ ghi "Có lớp trên LMS, chưa có điểm trong dữ liệu" và không mở Điểm cần đạt cho các lớp này.
+  Ứng dụng **chưa chuyển** sang v2: owner quyết định.
 
 ## Gọn và dễ hiểu (đợt chỉnh cuối)
 
@@ -70,6 +79,15 @@ Nhánh cục bộ `tinh-gon-sau-bao-ve`, không push. Không dữ liệu cá nh�
 
 **Chưa làm.** Cần Vương và Luật tự đăng nhập, mỗi người không quá 5 phút, với đúng 6 việc ở bảng trên và không hướng dẫn trước.
 Kết quả (chỗ khựng lại, chữ bị hỏi, thời gian từng việc) sẽ ghi vào đây.
+
+## Đợt 14/11 (tự làm ban đêm, chỉ code, test và bản sao)
+
+- **Tài khoản thử cho hội đồng** (`DEMO_MODE`): bảng `app.user_accounts` (vùng `app`), sinh viên đăng nhập bằng MSSV,
+  giảng viên bằng tên đăng nhập LMS, chỉ người dùng còn hoạt động trong dữ liệu. Bật/thu hồi: `docs/HUONG_DAN_DEMO_AN_TOAN.md`.
+  Giữ nguyên khóa tạm sau 5 lần sai, JSON Web Token 1 giờ, 403 khi xem dữ liệu người khác. **Chưa chạy -Init** trên cụm chính.
+- **Rà "gọn, dễ hiểu":** bỏ "khóa"/"môn" và viết tắt "ĐTB", "TB", "TL" khỏi các màn chính; dòng "Khác LMS" nói "LMS";
+  thêm câu hỏi và dòng "Khác LMS" cho tab Lớp cố vấn. Có test quét chuỗi để không tái diễn.
+- Kiểm thử: backend 384 lượt (383 đạt, 1 bỏ qua), ứng dụng 416/416 ở cả bản gọn và bản đầy đủ (`BAO_CAO_KIEM_THU.md`).
 
 ## Quyền riêng tư (mục C2)
 
