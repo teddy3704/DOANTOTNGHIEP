@@ -71,10 +71,27 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - Giảng viên: ai cần giúp và vì sao: 3 → 0.
 - Giảng viên: soạn nhắc riêng: 3 → 2.
 
-## 5. Ảnh chụp mới
+## 5. Ảnh chụp mới (đã thử trên MÁY ẢO, chưa thử trên điện thoại thật)
 
-`D:\DLU-LMS\RealData\screens\gon\`. **Chưa chụp**: cụm PostgreSQL chính cần khởi động lại, và cần người thử tự đăng nhập.
-Xem `docs/RESUME_STATE.md`.
+Thư mục `D:\DLU-LMS\RealData\screens\gon\`. Máy ảo 1080×2400, khoảng 411×914 dp, APK `eaf36ce3…`.
+
+- **Sinh viên:** 01 Tổng quan, 02–03 chi tiết cảnh báo ("Vì sao", "Làm gì"), 05 Học kỳ hiện tại, 06–07 Điểm cần đạt và
+  Cách tính, 08 GPA dự kiến khi chọn B, 09 Cá nhân, 10–12 giới thiệu, 13 Thông báo.
+  Ảnh sinh viên có MSSV của chính sinh viên ở màn đăng nhập/tiêu đề: kiểm trước khi đưa lên slide.
+- **Giảng viên** (đã bật Chế độ trình chiếu, hiện "SV nn"; chỉ lưu khi màn không còn số 7 chữ số):
+  14 Cần hỗ trợ, 15 chi tiết sinh viên, 18 Nhắc riêng soạn sẵn (đã bấm Hủy), 19 Dự báo qua môn.
+
+Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứng yên, sai số khoảng 0,5 s; máy chủ đã làm nóng bộ nhớ đệm):
+
+| Màn | Thời gian |
+|---|---|
+| Tổng quan (bấm tab) | 1,1 s |
+| Chi tiết cảnh báo | 1,2 s (lần đầu và lần sau) |
+| Chạm học phần sang Điểm cần đạt | 1,2 s |
+| Tab GPA dự kiến | 1,7 s |
+| Tab Cá nhân / Giới thiệu / Thông báo | 1,4 s / 0,8 s / 0,8 s |
+| Giảng viên: chi tiết sinh viên | 0,6 s lần đầu, 0,8 s lần sau |
+| Giảng viên: mở Nhắc riêng | 2,9 s |
 
 ## 6. APK
 
