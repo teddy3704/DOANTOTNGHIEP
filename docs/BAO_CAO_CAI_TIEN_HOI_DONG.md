@@ -75,10 +75,36 @@ Nhánh cục bộ `tinh-gon-sau-bao-ve`, không push. Không dữ liệu cá nh�
 | Giảng viên: biết ai cần giúp và vì sao | 3 (thẻ cần theo dõi › chọn khóa › mở sinh viên) | **0** | 0–1 |
 | Giảng viên: soạn nhắc riêng cho một em (không gửi) | 3 (khóa › Phân tích › Nhắc) | **2** | 2 |
 
-### Thử với người thật
+### Thử 6 việc trên máy ảo (15/11, agent tự làm qua giao diện thật)
 
-**Chưa làm.** Cần Vương và Luật tự đăng nhập, mỗi người không quá 5 phút, với đúng 6 việc ở bảng trên và không hướng dẫn trước.
-Kết quả (chỗ khựng lại, chữ bị hỏi, thời gian từng việc) sẽ ghi vào đây.
+Công cụ `tools\Run-SixTasks.ps1`: đăng nhập bằng giao diện (mật khẩu thử đọc lúc chạy), đếm từng lần bấm và cuộn, đọc câu trả
+lời trên màn, chụp ảnh, đối chiếu với nguồn độc lập. APK `42d651ed…`, `lms_mobile_group_real`, `DEMO_MODE` bật, máy ảo
+`emulator-5554`. Bằng chứng ngoài Git: `D:\DLU-LMS\RealData\sau-viec\sau-viec-2-15-11\`, `…-3-15-11-co-diem\`,
+`…-4-15-11-co-diem-duong\` (`ket-qua.md`, `result.json`, ảnh). **Kết quả: 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG**; số bấm đo được
+bằng đúng số thiết kế ở mọi việc.
+
+| Việc | Bấm: thiết kế / đo | Thời gian (cận trên) | Câu trả lời đọc trên màn (ví dụ) | Đối chiếu độc lập |
+|---|---|---|---|---|
+| 1. Học phần nào đang nguy cơ và vì sao | 0 / **0** (5/5 SV) | 5,4–6,3 s từ lúc bấm Đăng nhập | SV-A: "Cảnh báo cao nhất · mức Đỏ — Phát triển ứng dụng Desktop: 3 bài quá hạn · 87 ngày chưa nộp bài — Nộp 1 trong 3 bài quá hạn để lên mức Xanh"; SV-B: "Tất cả học phần đang ở mức Xanh" | học phần Đỏ/Vàng điểm cao nhất trong dữ liệu learning-health thô (SV-A 80/100; hai SV khác 90 và 75/100); SV không có Đỏ/Vàng thì màn nói Xanh |
+| 2. Cần bao nhiêu điểm ở các bài còn lại | 2 / **2** (5/5) | 9,4–12,4 s | SV có điểm: "Bạn cần trung bình 45,8% (4,6 / 10) ở 12 bài còn lại để đạt 50,0%"; SV-A: "50,0% ở 16 bài" (chưa bài nào chấm) | tính lại (ngưỡng − Σ trọng số × điểm đã chấm) ÷ Σ trọng số chưa chấm từ mục điểm thô: (50 − 7,69) ÷ 0,923 = 45,85%; một em khác có 1 bài chấm 0 điểm: (50 − 0) ÷ 0,986 = 50,7% |
+| 3. GPA nếu được B rồi xóa giả định | 3 / **3** (2/2 SV có bảng điểm) | 16,8–16,9 s đến lúc giả định được áp | SV-A: B cho Phát triển ứng dụng Desktop (4 tín chỉ, học cải thiện): 2,30 → 2,36 / 4 (+0,06), Xóa → 2,30; SV-B: B cho Thực tập nghề nghiệp (8 tín chỉ): 2,31 → 2,35 / 4 (+0,04), Xóa → 2,31 | GPA dự kiến tính lại theo cách Portal: 2,363 và 2,350; xóa thì GPA dự kiến = GPA hiện tại |
+| 4. Đủ học phần của học kỳ hiện tại | 1 / **1** (5/5) | 6,8–7,4 s | SV-A: "HK1 2026-2027 (hiện tại) — 3 học phần · 22 tín chỉ · 3 đang học" (2 có lớp LMS + Portal, 1 chỉ Portal); SV-B: 2 học phần · 18 tín chỉ | số học phần và tín chỉ cộng lại từ từng dòng học kỳ thô |
+| 5. GV: ai cần giúp và vì sao | 0 / **0** (2/2 GV) | 5,4–5,6 s từ lúc bấm Đăng nhập | GV-A: "52 sinh viên cần hỗ trợ ở 1 học phần · Mức Đỏ 39 · mức Vàng 13", dòng đầu "Đỏ SV 01 · 11 bài quá hạn · Chưa từng nộp bài hoặc làm bài kiểm tra"; GV khác: 111 SV ở 2 học phần, Đỏ 111 | số dòng và số Đỏ/Vàng = dữ liệu support thô; không có MSSV trên màn (Chế độ trình chiếu) |
+| 6. GV: soạn nhắc riêng cho một em (không gửi) | 2 / **2** (2/2) | 7,1–7,2 s | "Nhắc riêng SV 01", tiêu đề "Em có 11 bài quá hạn", nội dung soạn sẵn nêu tên học phần, 3 bài đầu và "8 bài khác"; bấm **Hủy** | số dòng `app.notifications` / `app.teacher_notes` trước và sau bằng nhau (0/0) |
+
+Tài khoản: SV-A, SV-B (thành viên nhóm, có bảng điểm Portal), 3 SV ngoài nhóm demo (1 lấy cố định từ tệp tài khoản thử, 2 tìm
+qua API vì có học phần học kỳ này đã chấm một phần: quét 29 và 35 tài khoản), GV-A và 1 GV ngoài nhóm demo. Việc 3 **không áp
+dụng** cho 3 SV ngoài nhóm vì dữ liệu chỉ có bảng điểm Portal của thành viên nhóm. Thời gian là cận trên (mỗi lần đọc màn mất
+khoảng 2,3 giây); việc 1 và 5 tính cả đăng nhập; việc 3 tính đến lúc nút "Xóa giả định" hiện. Cuộn ở việc 3: 5–6 lần, gồm cả
+cuộn lên để đọc ba số GPA (kết quả nằm phía trên danh sách chọn điểm); các việc khác 0 lần.
+
+**Giới hạn:** agent bấm theo đường đã thiết kế, nên kết quả chứng minh câu trả lời có trên màn, đúng với dữ liệu và đúng số
+bấm; không chứng minh người mới dùng sẽ tìm ra đường đó, không cho biết chỗ họ khựng lại hay chữ nào khó hiểu. Chưa thử trên
+điện thoại thật (owner quyết định 15/11: máy ảo là đủ).
+
+Lượt đầu `sau-viec-1-15-11` (13 ĐẠT, 2 KHÔNG ĐẠT) hỏng do runner, không do ứng dụng: với SV không có bảng điểm Portal, dòng
+"1 học phần · 0 tín chỉ" chung một nút với câu ghi chú nên mẫu tìm có neo `^` không khớp (ảnh cho thấy câu trả lời có trên màn);
+thời gian việc 1 và 5 tính cả lúc ADB gõ mã. Đã sửa runner, giữ lượt hỏng trong lịch sử (`BAO_CAO_KIEM_THU.md` mục 12).
 
 ## Đợt 14/11 (tự làm ban đêm, chỉ code, test và bản sao)
 

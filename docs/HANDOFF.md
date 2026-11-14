@@ -1450,3 +1450,11 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
 - Runner e2e-3 đối chiếu độc lập; DbCheck chặt (10/10 test). E2E nt1–3: 7/7 ×3 trên APK 42d651ed (commit 286c78c).
 - Gate: mvn 393 (1 bỏ qua), flutter 430/430 ×2, analyze sạch. Bỏ định danh thật khỏi Git (lịch sử cũ giữ nguyên).
 - BLOCKED (credential quản trị PostgreSQL): v2 và app.user_accounts trên 55432; gỡ bằng tools\Set-PgAdminCredential.ps1. Không push.
+
+## 2026-11-15 (Claude Code) — 6 việc của người dùng trên máy ảo
+
+- Owner 15/11: không cần Vương/Luật thử trên điện thoại; cần kết quả cụ thể trên máy ảo.
+- `tools\Run-SixTasks.ps1`: 6 việc qua giao diện thật, đếm bấm/cuộn, đọc câu trả lời, ảnh, đối chiếu độc lập; `-IncludeOthers`
+  (1 SV + 1 GV ngoài AUTH_REAL), `-GradedTargetScan N` (tìm qua API SV có học phần đã chấm một phần).
+- Kết quả: lượt 1 có 2 KHÔNG ĐẠT do runner (đã sửa, giữ lịch sử); lượt 2–4: 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG.
+  Bằng chứng `D:\DLU-LMS\RealData\sau-viec\`. Không đổi ứng dụng/APK. BLOCKED quản trị PostgreSQL giữ nguyên. Không push.

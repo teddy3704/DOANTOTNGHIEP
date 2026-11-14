@@ -77,6 +77,11 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - Đủ học phần của học kỳ: 1 (chỉ Portal) → 1 (cả hai nguồn).
 - Giảng viên: ai cần giúp và vì sao: 3 → 0.
 - Giảng viên: soạn nhắc riêng: 3 → 2.
+- Đo lại trên máy ảo 15/11 (agent bấm qua giao diện thật, 5 SV + 2 GV): số bấm bằng đúng thiết kế ở mọi việc; câu trả lời trên
+  màn khớp dữ liệu tính lại độc lập: 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG (GPA cho SV không có bảng điểm Portal). Thời gian cận
+  trên: biết học phần nguy cơ 5,4–6,3 s kể cả đăng nhập; điểm cần đạt 9,4–12,4 s; học kỳ 6,8–7,4 s; GV biết ai cần giúp 5,4–5,6 s
+  kể cả đăng nhập; soạn nhắc riêng 7,1–7,2 s. Ví dụ: "cần trung bình 45,8% ở 12 bài còn lại" (tính lại 45,85%); GPA 2,30 → 2,36
+  khi được B (tính lại 2,363).
 
 ## 5. Ảnh chụp và thời gian mở màn (14/11, MÁY ẢO, đăng nhập qua giao diện; chưa thử trên điện thoại thật)
 

@@ -81,6 +81,7 @@ tra, chấm điểm vẫn trên LMS; ứng dụng chỉ mở đúng bài trên L
 | Độ chính xác cảnh báo (tập CHÍNH, mốc 1/3) | mức Đỏ không đạt 65,2% so với tỉ lệ chung 18,9% | `DANH_GIA_DO_CHINH_XAC.md`, 8 khóa, 280 lượt SV, lần chạy 13/11 trên bản sao |
 | Dự báo qua môn (tập CHÍNH) | Chắc qua 0 em không đạt (0/6 ở mốc 1/3, 0/8 ở mốc 1/2) | `DANH_GIA_DO_CHINH_XAC.md`, chạy lại 14/11; mẫu nhỏ, không phải bảo đảm cho mọi sinh viên |
 | Số lần bấm trước → sau | điểm cần đạt 4 → 2; GPA nếu được B rồi xóa 6 → 3; GV: ai cần giúp 3 → 0 | widget test `gon_mode_test.dart` nhóm "Số lần bấm"; "trước" là bản đầy đủ |
+| 6 việc của người dùng, đo trên máy ảo (15/11) | 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG (GPA cho SV không có bảng điểm Portal); bấm đo được = thiết kế: 0 / 2 / 3 / 1 (SV), 0 / 2 (GV); 5 SV, 2 GV | `tools\Run-SixTasks.ps1`, `D:\DLU-LMS\RealData\sau-viec\`; agent tự bấm, không phải thử với người mới (`BAO_CAO_CAI_TIEN_HOI_DONG.md`) |
 | Thời gian mở màn (máy ảo) | xem 6.2 | `Run-E2E.ps1`, cận trên, độ phân giải khoảng 2,3 giây |
 | Người dùng hợp lệ | 2.930 (2.906 SV có MSSV 7 chữ số duy nhất và đang ghi danh; 24 GV đang dạy) trên 2.996 người dùng | truy vấn tổng hợp trên `lms_mobile_group_real`, 14/11 |
 | Đã cấu hình tài khoản thử | 2.930/2.930 (tệp local, `DEMO_MODE`); hash khớp 2.930/2.930 | `.\tools\Demo-Accounts.ps1 -Check` |
@@ -94,9 +95,10 @@ tra, chấm điểm vẫn trên LMS; ứng dụng chỉ mở đúng bài trên L
   `.\tools\Set-PgAdminCredential.ps1` (gõ mật khẩu postgres một lần vào ô ẩn); sau đó `.\tools\Complete-AdminSteps.ps1 -NonInteractive`.
 - 66 người dùng không có tài khoản thử: 52 SV không có MSSV 7 chữ số hợp lệ, 14 người không có vai trò SV hay GV
   (14 SV đồng thời là GV được cấp tài khoản GV). Không ai bị xóa hay khóa.
-- Chưa thử trên điện thoại thật; chưa có kết quả Vương và Luật tự thử 6 việc.
-- Phép kiểm điểm cần đạt trên máy ảo rơi vào học phần chưa có bài nào được chấm (cần = ngưỡng qua): trường hợp có điểm được
-  kiểm bằng unit test và đánh giá độ chính xác, chưa bằng E2E.
+- Chưa thử trên điện thoại thật (owner quyết định 15/11: thử trên máy ảo là đủ). 6 việc đã chạy trên máy ảo do agent bấm
+  (21 ĐẠT); chưa có người mới tự thử, nên chưa biết chỗ người dùng khựng lại.
+- Điểm cần đạt có bài đã chấm: đã kiểm trên máy ảo 15/11 (một học phần 1/13 bài đã chấm 100%: cần 45,8% ở 12 bài, tính lại
+  45,85%); lượt nghiệm thu 7 tình huống 14/11 vẫn chỉ gặp trường hợp chưa chấm.
 
 ## 6. Demo sản phẩm (5 phút, máy ảo Android)
 
@@ -147,7 +149,6 @@ Không phải thời gian API. "Lần đầu" là lượt nt1 (lượt đầu sa
 - **Tiến (nhóm trưởng):** chạy `Set-PgAdminCredential.ps1` (một lần) để agent hoàn tất v2 và `app.user_accounts`
   (`Complete-AdminSteps.ps1`); quyết định bật v2 khi `Test-RealV2` đạt 19/19; ghép slide từ `SLIDE_SO_LIEU.md`; chạy lại E2E
   trước buổi báo cáo.
-- **Vương (phía sinh viên):** tự đăng nhập trên điện thoại thật, thử 6 việc (không quá 5 phút, không hướng dẫn trước), ghi chỗ
-  khựng lại; đo thời gian mở màn trên điện thoại; rà lại câu chữ màn sinh viên.
-- **Luật (phía giảng viên):** thử luồng Cần hỗ trợ → chi tiết → Nhắc riêng → Hủy → Dự báo qua môn trên điện thoại thật; rà định
-  nghĩa nhóm dự báo (nhất là "Chưa có điểm"); đo thời gian mở màn giảng viên trên điện thoại.
+- **Vương (phía sinh viên):** rà lại câu chữ màn sinh viên theo ảnh `RealData\sau-viec\` (6 việc đã chạy trên máy ảo 15/11;
+  thử trên điện thoại không còn bắt buộc theo quyết định của owner).
+- **Luật (phía giảng viên):** rà định nghĩa nhóm dự báo (nhất là "Chưa có điểm") và lời nhắc soạn sẵn theo ảnh việc 5–6.

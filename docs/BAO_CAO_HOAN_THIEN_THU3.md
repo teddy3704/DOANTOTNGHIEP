@@ -9,7 +9,9 @@
 7. **Database:** ứng dụng dùng `lms_mobile_group_real`. **v2 chưa bật** (chỉ có trên bản sao: 19/19 học kỳ khớp).
 8. **BLOCKED: thiếu credential quản trị PostgreSQL** cho thao tác tạo `lms_mobile_group_real_v2` và bảng `app.user_accounts` trên cụm 55432. Bước tối thiểu: owner chạy `.\tools\Set-PgAdminCredential.ps1` (gõ mật khẩu postgres một lần vào ô ẩn); rồi `.\tools\Complete-AdminSteps.ps1 -NonInteractive`.
 9. **Hạn chế khác:** thời gian mở màn là cận trên (độ phân giải ~2,3 s, không phải thời gian API); E2E điểm cần đạt chỉ gặp trường hợp chưa có bài chấm; lịch sử Git cũ còn định danh thật (không viết lại).
-10. **Cần điện thoại/người:** đo trên điện thoại thật; Vương thử phía sinh viên, Luật phía giảng viên (chưa làm, không có kết quả).
+10. **6 việc của người dùng (15/11, máy ảo, agent bấm qua giao diện thật):** 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG trên 5 SV + 2 GV;
+    số bấm = thiết kế (0/2/3/1, GV 0/2); điểm cần đạt có bài đã chấm đã kiểm (45,8%, tính lại 45,85%). Chi tiết:
+    `BAO_CAO_CAI_TIEN_HOI_DONG.md`. Điện thoại thật: owner quyết định 15/11 là không bắt buộc; chưa có người mới tự thử.
 11. **Lệnh đã kiểm chứng:**
     `cd D:\DLU-LMS-Group; $env:DEMO_MODE='on'; .\tools\Start-Demo.ps1 -Database real`
     `$env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'; .\tools\Run-E2E.ps1 -RunLabel kiem-tra -Screens`

@@ -110,6 +110,8 @@ Nhóm "Số lần bấm (GỌN 5)" trong `test/gon_mode_test.dart` đi đúng s�
 - sinh viên: 0 / 2 / 3 / 1;
 - giảng viên: 0 / 2.
 
+Đo lại trên máy ảo với dữ liệu thật ngày 15/11: mục 12.
+
 Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thiệu, và dòng "Khác LMS" ẩn được.
 
 ## 6. Tài khoản thử cho hội đồng (DEMO_MODE, 14/11)
@@ -220,6 +222,23 @@ Thời gian mở màn: `docs/BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2 (cận trên, �
 | TK-19 | Trên dữ liệu thật: 2.930 người dùng hợp lệ đều đăng nhập được qua API; mã lạ và sai mật khẩu bị 401 | 2.930/2.930; 401 | Đạt | `Verify-DemoAccounts.ps1` 14/11 13:23 |
 | DB-T1…T10 | DbCheck: thành công; mã thoát ≠ 0; rỗng; sai định dạng; khớp một phần; quá thời gian; nhầm database; đúng database; mật khẩu chỉ ở tiến trình con; cấu hình trỏ demo hoặc máy khác | đúng mã lỗi | Đạt 10/10 | `tools\e2e\Test-DbCheck.ps1` |
 | PR-01 | Không có MSSV, username hay id người dùng thật trong 599 tệp thuộc Git | 0 tệp | Đạt | quét bằng danh sách từ DB local, chỉ in số (14/11) |
+
+## 12. Sáu việc của người dùng trên máy ảo (15/11)
+
+Công cụ: `tools\Run-SixTasks.ps1` (dùng chung `e2e\AdbUi.ps1`, `e2e\DbCheck.ps1`). Đi đúng đường thiết kế ở mục 5, đếm lần bấm
+và cuộn thật, đọc câu trả lời trên màn, chụp ảnh (loại ảnh trùng/trắng), đối chiếu với nguồn độc lập. APK `42d651ed…`,
+`lms_mobile_group_real`, `DEMO_MODE` bật, `emulator-5554`. Tài khoản lấy từ cấu hình local, không in ra. Bảng kết quả từng việc:
+`BAO_CAO_CAI_TIEN_HOI_DONG.md`, mục "Thử 6 việc trên máy ảo".
+
+| Lượt | Tài khoản | Kết quả | Ghi chú |
+|---|---|---|---|
+| sau-viec-1-15-11 | SV-A, SV-B, 1 SV + 1 GV ngoài nhóm, GV-A | 13 ĐẠT, 2 KHÔNG ĐẠT, 1 KHÔNG ÁP DỤNG | lỗi runner: SV không có bảng điểm Portal thì dòng tổng học kỳ chung nút với ghi chú, mẫu neo `^` không khớp; thời gian việc 1, 5 tính cả lúc ADB gõ → đo từ lúc bấm Đăng nhập |
+| **sau-viec-2-15-11** | như trên | **15 ĐẠT**, 0 KHÔNG ĐẠT, 1 KHÔNG ÁP DỤNG | việc 3 không áp dụng cho SV không có bảng điểm Portal |
+| **sau-viec-3-15-11-co-diem** | 1 SV có học phần đã chấm một phần (quét API 29 tài khoản) | **3 ĐẠT**, 1 KHÔNG ÁP DỤNG | bài đã chấm được 0 điểm: cần 50,7% ở 15 bài = (50 − 0) ÷ 0,986 |
+| **sau-viec-4-15-11-co-diem-duong** | 1 SV có bài đã chấm điểm > 0 (quét 35 tài khoản) | **3 ĐẠT**, 1 KHÔNG ÁP DỤNG | cần 45,8% ở 12 bài = (50 − 7,69) ÷ 0,923 = 45,85% |
+
+Tổng ba lượt sau sửa: 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG; số bấm đo được bằng thiết kế ở mọi việc. Đây là agent bấm theo đường
+đã biết, không phải thử với người dùng mới.
 
 ## Độ bao phủ mã (chỉ phần ba điểm nổi bật, tỉ lệ dòng)
 
