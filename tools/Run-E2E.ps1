@@ -51,6 +51,22 @@ function Time-Open([string]$what, [scriptblock]$tap, [string]$ready, [int]$timeo
 }
 function Assert([bool]$cond, [string]$what) { if (-not $cond) { throw "ASSERT: $what" } }
 function Nav([int]$i) { (Get-UiNodes | Where-Object { $_.Y -gt 2150 -and $_.Clickable } | Sort-Object X)[$i] }
+# 14/11 (final run 3): one tab tap out of ~27 was not taken (the screen stayed put). Tabs are tapped again up to 3 times
+# when the target does not appear within 8 s; every extra tap is counted in result.json ("retries"), never hidden.
+$script:retries = [Collections.Generic.List[string]]::new()
+function Open-Tab([string]$what, [int]$index, [string]$ready, [int]$timeout = 60) {
+    $sw = [Diagnostics.Stopwatch]::StartNew()
+    for ($try = 1; $try -le 3; $try++) {
+        Tap-Node (Nav $index)
+        $n = Wait-Ui $ready $(if ($try -lt 3) { 8 } else { $timeout })
+        if ($n) {
+            $timings.Add([pscustomobject]@{ Run = $RunLabel; Screen = $what; Ms = [int]$sw.Elapsed.TotalMilliseconds; Taps = $try })
+            if ($try -gt 1) { $script:retries.Add("$what ($try lần chạm)") }
+            return $n
+        }
+    }
+    throw "TIMEOUT: $what (3 lần chạm)"
+}
 function Db([string]$sql) {
     $c = [IO.File]::ReadAllText((Join-Path $root '.local\backend.json')) | ConvertFrom-Json
     $db = (([string]$c.DB_URL) -split '/')[-1] -replace '\?.*', ''
@@ -112,14 +128,14 @@ Scenario '2-sv-thay-hoc-phan-nguy-co' {
 }
 
 Scenario '3-diem-can-dat' {
-    Time-Open 'tab Điểm cần đạt' { Tap-Node (Nav 1) } 'Bạn cần trung bình|đã chắc chắn|không còn khả thi|chưa có bài tính điểm' | Out-Null
+    Open-Tab 'tab Điểm cần đạt' 1 'Bạn cần trung bình|đã chắc chắn|không còn khả thi|chưa có bài tính điểm' | Out-Null
     Assert ([bool](Find-Ui 'Tôi cần bao nhiêu điểm')) 'screen question'
     Assert ([bool](Find-Ui 'Khác LMS')) 'Khác LMS line'
     Start-Sleep 1; Shot '03-sv-diem-can-dat'
 }
 
 Scenario '4-gpa-gia-dinh-roi-xoa' {
-    Time-Open 'tab GPA dự kiến' { Tap-Node (Nav 2) } 'GPA hiện tại' | Out-Null
+    Open-Tab 'tab GPA dự kiến' 2 'GPA hiện tại' | Out-Null
     $before = (Find-Ui 'GPA hiện tại' | Select-Object -First 1).Label
     Assert ($before -match '\+0,00') 'no assumption at start'
     $b = $null
@@ -149,13 +165,15 @@ Scenario '5-hoc-ky' {
     Assert ([bool](Find-Ui '^\d+ học phần · \d+ tín chỉ')) 'term summary line'
     Assert ([bool](Find-Ui 'Có lớp trên LMS|Chỉ có trên Portal|Chỉ có trên LMS')) 'source labels on course rows'
     Shot '04-sv-hoc-ky'
-    Time-Open 'tab Cá nhân' { Tap-Node (Nav 3) } '^Đăng xuất$' | Out-Null
+    Open-Tab 'tab Cá nhân' 3 '^Đăng xuất$' | Out-Null
     Shot '06-sv-ca-nhan'
     Tap-Ui '^Đăng xuất$' 10 | Out-Null
     Sign-Out-Confirm
 }
 
 Scenario '6-gv-sinh-vien-can-ho-tro' {
+    # Independent of scenarios 1-5: start from a fresh sign-in screen when the student part did not end there.
+    if (-not (Find-Ui '^Đăng nhập$' -Clickable)) { Restart-App }
     Sign-In $Teacher 'sinh viên cần hỗ trợ|Không có sinh viên cần hỗ trợ'
     $nav = @(Get-UiNodes | Where-Object { $_.Y -gt 2150 -and $_.Clickable })
     Assert ($nav.Count -ge 2) 'teacher app tabs'
@@ -187,7 +205,7 @@ Scenario '7-nhac-rieng-roi-huy' {
     $after = Db "SELECT (SELECT count(*) FROM app.notifications) || '/' || (SELECT count(*) FROM app.teacher_notes)"
     Assert ($before -eq $after) "no new notification or note (before $before, after $after)"
     Back; Start-Sleep 1
-    Time-Open 'tab Dự báo qua môn' { Tap-Node (Nav 1) } 'Chắc qua|An toàn|Cần cố gắng|Nguy cơ cao|Không còn khả thi|Chưa có điểm' | Out-Null
+    Open-Tab 'tab Dự báo qua môn' 1 'Chắc qua|An toàn|Cần cố gắng|Nguy cơ cao|Không còn khả thi|Chưa có điểm' | Out-Null
     Assert (@(Get-UiNodes | Where-Object { $_.Label -match '\b\d{7}\b' }).Count -eq 0) 'forecast stays masked'
     Start-Sleep 1; Shot '10-gv-du-bao'
     Tap-Ui '^Tài khoản$' 10 -Clickable | Out-Null
@@ -198,11 +216,13 @@ Scenario '7-nhac-rieng-roi-huy' {
 $all = '1-dang-nhap-dung-vai-tro', '2-sv-thay-hoc-phan-nguy-co', '3-diem-can-dat', '4-gpa-gia-dinh-roi-xoa', '5-hoc-ky',
     '6-gv-sinh-vien-can-ho-tro', '7-nhac-rieng-roi-huy'
 foreach ($id in $all) { if (-not $results.Contains($id)) { $results[$id] = 'NOT_RUN' } }
-$summary = [pscustomobject]@{ run = $RunLabel; serial = $Serial; results = $results; timingsMs = @($timings | ForEach-Object { [ordered]@{ screen = $_.Screen; ms = $_.Ms } }) }
+$summary = [pscustomobject]@{ run = $RunLabel; serial = $Serial; results = $results; retries = @($script:retries)
+    timingsMs = @($timings | ForEach-Object { [ordered]@{ screen = $_.Screen; ms = $_.Ms } }) }
 $summary | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'result.json') -Encoding utf8
 Write-Host ''
 $results.GetEnumerator() | ForEach-Object { Write-Host ("  {0,-30} {1}" -f $_.Key, $_.Value) }
 $timings | ForEach-Object { Write-Host ("  {0,-30} {1,6} ms" -f $_.Screen, $_.Ms) }
+if ($script:retries.Count) { Write-Host "  Chạm lại: $($script:retries -join '; ')" -ForegroundColor Yellow }
 $failed = @($results.Values | Where-Object { $_ -ne 'PASS' }).Count
 Write-Host ("E2E {0}: {1} PASS, {2} not PASS. Result: {3}" -f $RunLabel, (7 - $failed), $failed, (Join-Path $out 'result.json'))
 exit $(if ($failed) { 1 } else { 0 })
