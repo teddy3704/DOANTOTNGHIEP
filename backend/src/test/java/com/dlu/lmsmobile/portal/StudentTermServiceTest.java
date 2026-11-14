@@ -67,7 +67,7 @@ class StudentTermServiceTest {
         var lms = List.of(
             new LmsCourse(1, "Kiến trúc máy tính-CTK49A", "20CT2102", "HK1 2025-2026", false),
             new LmsCourse(900, "Triết học Mác - Lênin - K49", "20TR0001", "HK1 2025-2026", false, true),
-            new LmsCourse(901, "Giáo dục quốc phòng - K49", null, "HK1 2025-2026", false, true));
+            new LmsCourse(901, "Giáo dục quốc phòng - K49", null, "HK1 2025-2026", false, true, true));
         var rows = courses(term(StudentTermService.merge(p, true, lms, Map.of(), Map.of()), "HK1 2025-2026"));
         assertEquals(3, rows.size());
         Map<String, Object> matched = rows.get(0);
@@ -80,6 +80,11 @@ class StudentTermServiceTest {
         Map<String, Object> only = rows.get(2);
         assertEquals("LMS_ONLY", only.get("source"));
         assertEquals("LMS_NO_GRADES", only.get("status"));
+        assertEquals(true, only.get("termFromStartDate"), "học kỳ suy từ ngày bắt đầu: ứng dụng ghi nhãn");
+        assertNull(matched.get("termFromStartDate"), "dòng ghép với Portal lấy học kỳ của Portal");
+        assertEquals(false, courses(term(StudentTermService.merge(List.of(), false,
+            List.of(new LmsCourse(5, "Lập trình Web", null, "HK1 2025-2026", false)), Map.of(), Map.of()), "HK1 2025-2026"))
+            .get(0).get("termFromStartDate"), "lớp CNTT có học kỳ từ danh mục");
         assertEquals(true, only.get("lmsNoGrades"));
         assertNull(only.get("lmsCourseId"));
     }

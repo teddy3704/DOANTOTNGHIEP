@@ -187,6 +187,17 @@ class _TermSectionState extends State<TermSection> {
                       ),
                       style: theme.textTheme.labelSmall,
                     ),
+                    if (c.termFromStartDate)
+                      Text(
+                        'Học kỳ suy từ ngày bắt đầu',
+                        key: Key(
+                          'term-guessed-${c.code ?? c.lmsCourseId ?? c.name}',
+                        ),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                          fontStyle: FontStyle.italic,
+                        ),
+                      ),
                     if (warn && c.reason != null)
                       Text(
                         'Mức ${c.level!.label}: ${c.reason}',

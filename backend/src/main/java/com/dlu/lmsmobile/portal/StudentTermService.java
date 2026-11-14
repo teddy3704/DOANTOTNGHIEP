@@ -40,9 +40,14 @@ public class StudentTermService {
      * of another faculty (lms_mobile_group_real_v2 only) - the class exists on the LMS but the export has no grades for it,
      * so the app says "Có lớp trên LMS, chưa có điểm trong dữ liệu" and does not open Điểm cần đạt.
      */
-    public record LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress, boolean noGradeData) {
+    public record LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress, boolean noGradeData,
+                            boolean termFromStartDate) {
         public LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress) {
-            this(courseId, name, code, termKey, inProgress, false);
+            this(courseId, name, code, termKey, inProgress, false, false);
+        }
+
+        public LmsCourse(long courseId, String name, String code, String termKey, boolean inProgress, boolean noGradeData) {
+            this(courseId, name, code, termKey, inProgress, noGradeData, false);
         }
     }
 
@@ -84,10 +89,11 @@ public class StudentTermService {
         if (!otherFacultyView()) return List.of();
         List<LmsCourse> out = new ArrayList<>();
         for (Map<String, Object> r : jdbc.queryForList("""
-                SELECT courseid, course_name, course_code, term_key FROM derived.other_faculty_enrolments
+                SELECT courseid, course_name, course_code, term_key, term_source FROM derived.other_faculty_enrolments
                 WHERE userid = ? ORDER BY courseid""", userId)) {
             out.add(new LmsCourse(((Number) r.get("courseid")).longValue(), Objects.toString(r.get("course_name"), "Khóa học"),
-                (String) r.get("course_code"), (String) r.get("term_key"), false, true));
+                (String) r.get("course_code"), (String) r.get("term_key"), false, true,
+                "NGAY_BAT_DAU".equals(r.get("term_source"))));
         }
         return out;
     }
@@ -251,6 +257,8 @@ public class StudentTermService {
         m.put("letter", null);
         m.put("source", "LMS_ONLY");
         m.put("notInPortal", termHasPortal);
+        // The term of this row comes from the LMS side; say so when it was guessed from the start date (v2 only).
+        m.put("termFromStartDate", c.termFromStartDate());
         putLms(m, c, warnings);
         return m;
     }

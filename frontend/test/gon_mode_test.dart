@@ -525,7 +525,7 @@ void main() {
       rows.add({'code': '20TR0001', 'name': 'Triết học Mác - Lênin', 'credits': 3, 'status': 'IN_PROGRESS',
         'source': 'BOTH', 'lmsNoGrades': true, 'lmsCourseId': null});
       rows.add({'code': null, 'name': 'Giáo dục quốc phòng', 'credits': null, 'status': 'LMS_NO_GRADES',
-        'source': 'LMS_ONLY', 'notInPortal': true, 'lmsNoGrades': true, 'lmsCourseId': 901});
+        'source': 'LMS_ONLY', 'notInPortal': true, 'lmsNoGrades': true, 'termFromStartDate': true, 'lmsCourseId': 901});
       for (final scale in [1.0, 1.3]) {
         await tester.pumpWidget(const SizedBox());
         await openGpa(tester, _studentApi(terms: t), scale: scale);
@@ -534,6 +534,8 @@ void main() {
         await tester.pumpAndSettle();
         expect(find.text('Có lớp trên LMS, chưa có điểm trong dữ liệu'), findsNWidgets(2));
         expect(find.textContaining('Lớp của khoa khác'), findsOneWidget);
+        expect(find.byKey(const Key('term-guessed-Giáo dục quốc phòng')), findsOneWidget);
+        expect(find.text('Học kỳ suy từ ngày bắt đầu'), findsOneWidget, reason: 'chỉ dòng có học kỳ suy từ ngày');
         expect(find.descendant(of: find.byKey(const Key('term-course-20TR0001')), matching: find.byIcon(Icons.chevron_right)),
             findsNothing);
         await tester.tap(find.byKey(const Key('term-course-20TR0001')));

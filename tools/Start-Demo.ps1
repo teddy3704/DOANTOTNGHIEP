@@ -1,7 +1,8 @@
 ﻿[CmdletBinding()]
 param(
     # REAL-DATA-2: default 'real' = the imported real Moodle export (lms_mobile_group_real); -Target demo = rescue.
-    [Alias('Target')][ValidateSet('demo', 'dev', 'real')][string]$Database = 'real',
+    # 15/11: real_v2 = lms_mobile_group_real_v2 (real + other-faculty classes). Not the default until the owner decides.
+    [Alias('Target')][ValidateSet('demo', 'dev', 'real', 'real_v2')][string]$Database = 'real',
     [string]$Avd = 'DLU_LMS_Pixel',
     # Installed only when the app is missing on the device; default = latest archived debug APK.
     [string]$Apk = '',
@@ -88,6 +89,7 @@ function Adb { Invoke-Adb -s $script:serial @args }
 
 $finalApk = 'D:\DLU-LMS\Artifacts\final\dlu-lms-group-final-debug.apk'
 $deviceName = 'chưa có'
+$isRealDb = $Database -in @('real', 'real_v2')
 
 # ---------------------------------------------------------------- 0. checks
 Step '0/8' "Kiểm tra cấu hình (DB $Database, Portal, ổ C)"
@@ -98,7 +100,7 @@ if (-not (Test-Path -LiteralPath $config)) { Fail 'Thiếu .local\backend.json' 
 & (Join-Path $tools 'Set-LocalBackendDatabase.ps1') -Target $Database | Out-Null
 $cfg = [IO.File]::ReadAllText($config) | ConvertFrom-Json
 # REAL-DATA-2: on real the Portal API (simulated data) is off by design; transcript comes from the student's file.
-$portalOn = $cfg.PORTAL -and $cfg.PORTAL.enabled -eq $true -and $Database -ne 'real'
+$portalOn = $cfg.PORTAL -and $cfg.PORTAL.enabled -eq $true -and -not $isRealDb
 $portalBase = if ($portalOn) { [string]$cfg.PORTAL.baseUrl } else { '' }
 $cfg = $null
 
@@ -131,7 +133,7 @@ if ($portalOn -and $portalBase) {
         if (-not $_.Exception.Response) { Warn 'Không có internet hoặc Portal không trả lời trong 5 s: phần Học vụ/Lớp cố vấn có thể không chạy' }
     }
 }
-Ok "backend.json -> lms_mobile_group_$Database; Portal: $(if ($portalOn) { 'bật' } elseif ($Database -eq 'real') { 'TẮT trên real (Học vụ đọc bảng điểm sinh viên nhập)' } else { 'TẮT (màn Học vụ sẽ báo chưa kết nối)' })"
+Ok "backend.json -> lms_mobile_group_$Database; Portal: $(if ($portalOn) { 'bật' } elseif ($isRealDb) { 'TẮT trên real (Học vụ đọc bảng điểm sinh viên nhập)' } else { 'TẮT (màn Học vụ sẽ báo chưa kết nối)' })"
 if ($PhysicalDevice -and $NoEmulator) { Fail '-PhysicalDevice và -NoEmulator không dùng chung' 'Chọn một trong hai.' }
 if (-not (Test-Path $adb) -and -not $NoEmulator) { Fail "Không thấy adb ở $adb" 'Kiểm tra Android SDK tại D:\DLU-LMS\Android\Sdk.' }
 
@@ -168,7 +170,7 @@ $health = $null
 for ($i = 0; $i -lt 90 -and -not ($health -and $health.status -eq 'UP'); $i++) { Start-Sleep 2; $health = Get-Health }
 if (-not ($health -and $health.status -eq 'UP')) { Fail 'Backend chưa UP sau 180 s' "Xem cửa sổ 'DLU Demo - Backend' (lỗi DB/mật khẩu sẽ in ở đó)." }
 Ok "status UP, database $($health.database), portal $($health.portal)"
-if ($Database -eq 'real') {
+if ($isRealDb) {
     Ok "backend tự làm nóng cache cho các tài khoản đăng nhập (xem 'làm nóng' ở bảng SẴN SÀNG)"
 }
 if ($portalOn -and $health.portal -ne 'UP') { Write-Host "      CẢNH BÁO Portal = $($health.portal): màn Học vụ sẽ báo chưa kết nối; phần LMS vẫn chạy." -ForegroundColor Yellow }
@@ -238,7 +240,7 @@ Ok ((Adb reverse --list) -join '; ')
 Step '8/8' 'Mở ứng dụng'
 # REAL-DATA-1: the real target needs the build that reads dataProfile from the login response.
 $realApk = 'D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk'
-if (-not $Apk -and $Database -eq 'real') {
+if (-not $Apk -and $isRealDb) {
     if (-not (Test-Path -LiteralPath $realApk)) { Fail "Thiếu $realApk" 'Build APK mới (tools\Test-Flutter.ps1 -BuildApk) rồi chép vào đó.' }
     $Apk = $realApk
 }
@@ -273,7 +275,7 @@ if ($installedSha) {
     $apkShort = $installedSha.Substring(0, 12).ToUpper()
     if (Test-Path -LiteralPath $finalApk) {
         $finalSha = (Get-FileHash -LiteralPath $finalApk -Algorithm SHA256).Hash
-        if ($Database -eq 'real') { if ($installedSha.ToUpper() -eq $apkHash) { $apkShort += ' (= bản real)' } }
+        if ($isRealDb) { if ($installedSha.ToUpper() -eq $apkHash) { $apkShort += ' (= bản real)' } }
         elseif ($finalSha -ne $installedSha.ToUpper()) { $issues.Add("APK trên máy ($apkShort) khác bản cuối ($($finalSha.Substring(0, 12))): cài lại bằng -Apk") }
         else { $apkShort += ' (= bản cuối)' }
     }

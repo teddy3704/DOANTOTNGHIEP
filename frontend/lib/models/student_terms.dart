@@ -30,6 +30,9 @@ class TermCourse {
 
   /// Lớp của khoa khác (chỉ có thông tin lớp và ghi danh, chưa có điểm trong dữ liệu): không mở Điểm cần đạt.
   final bool lmsNoGrades;
+
+  /// Học kỳ của lớp này suy từ ngày bắt đầu (lớp khoa khác, bản xuất không có danh mục).
+  final bool termFromStartDate;
   final int? lmsCourseId;
   final HealthLevel? level;
   final String? reason;
@@ -45,6 +48,7 @@ class TermCourse {
     this.letter,
     this.notInPortal = false,
     this.lmsNoGrades = false,
+    this.termFromStartDate = false,
     this.lmsCourseId,
     this.level,
     this.reason,
@@ -72,6 +76,7 @@ class TermCourse {
     },
     notInPortal: j['notInPortal'] == true,
     lmsNoGrades: j['lmsNoGrades'] == true,
+    termFromStartDate: j['termFromStartDate'] == true,
     lmsCourseId: j['lmsNoGrades'] == true ? null : _i(j['lmsCourseId']),
     level: HealthLevel.parse(j['level']),
     reason: j['reason']?.toString(),

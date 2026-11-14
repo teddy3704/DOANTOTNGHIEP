@@ -7,7 +7,10 @@ param(
     # TINH-GON C2: app.privacy.force-anonymize=true (luôn "SV nn" trên màn giảng viên).
     [switch]$ForceAnonymize,
     # TINH-GON 4: không làm nóng bộ nhớ đệm khi khởi động (để đo thời gian "lần đầu" bằng tools\Measure-Gon.ps1).
-    [switch]$NoCacheWarm
+    [switch]$NoCacheWarm,
+    # 15/11: chọn CSDL chỉ cho lần chạy này (không sửa backend.json). Bỏ trống = theo DB_URL trong backend.json
+    # (Start-Demo đặt sẵn, mặc định real). real_v2 = lms_mobile_group_real_v2 (có lớp của khoa khác; tools\Import-RealDataV2.ps1).
+    [ValidateSet('', 'dev', 'demo', 'real', 'real_v2')][string]$Database = ''
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'Use-LocalToolchain.ps1')
@@ -19,8 +22,9 @@ $keys = @('DB_URL','DB_USERNAME','DB_PASSWORD','JWT_SECRET','DEMO_STUDENT_ID','D
 foreach ($key in $keys) {
     if ([string]::IsNullOrWhiteSpace([string]$config.$key)) { throw "Missing required local configuration key: $key" }
 }
-if ($config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_(?:dev|demo|real)(?:\?|$)') {
-    throw 'Only the local lms_mobile_group_dev, _demo or _real targets are allowed by this launcher. Remote cutover requires separate approval.'
+if ($Database) { $config.DB_URL = "jdbc:postgresql://127.0.0.1:55432/lms_mobile_group_$Database" }
+if ($config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_(?:dev|demo|real|real_v2)(?:\?|$)') {
+    throw 'Only the local lms_mobile_group_dev, _demo, _real or _real_v2 targets are allowed by this launcher. Remote cutover requires separate approval.'
 }
 if ([Text.Encoding]::UTF8.GetByteCount([string]$config.JWT_SECRET) -lt 32) { throw 'JWT_SECRET must be at least 32 bytes.' }
 $prior = @{}
@@ -33,7 +37,9 @@ $app = @{}
 # REAL-DATA-1: the real Moodle export. Labels switch to "nộp bài hoặc làm bài kiểm tra" / graded-activity
 # progress (app.data-profile=real); it is not demonstration data (data-source.mode=live). Sign-in uses the
 # separate AUTH_REAL block (Set-DemoPasswords.ps1 -Database real); demo user ids never apply to real rows.
-$isReal = [string]$config.DB_URL -match '/lms_mobile_group_real(?:\?|$)'
+# real_v2 is the same real export plus other-faculty classes (course info + enrolments only): same profile and accounts.
+$isReal = [string]$config.DB_URL -match '/lms_mobile_group_real(?:_v2)?(?:\?|$)'
+$isRealV2 = [string]$config.DB_URL -match '/lms_mobile_group_real_v2(?:\?|$)'
 $authBlock = if ($isReal) { $config.AUTH_REAL } else { $config.AUTH }
 $demoStudentId = [string]$config.DEMO_STUDENT_ID
 $demoTeacherId = [string]$config.DEMO_TEACHER_ID
@@ -100,7 +106,8 @@ try {
     $env:SERVER_ADDRESS = '127.0.0.1'
     $env:SERVER_PORT = '8081'
     if ($portalJson) { $env:SPRING_APPLICATION_JSON = $portalJson }
-    if ($isReal) { Write-Output 'Data profile: REAL (lms_mobile_group_real, labels for hand-ins / graded activities).' }
+    if ($isRealV2) { Write-Output 'Data profile: REAL on lms_mobile_group_real_v2 (+ other-faculty classes, no grades for them).' }
+    elseif ($isReal) { Write-Output 'Data profile: REAL (lms_mobile_group_real, labels for hand-ins / graded activities).' }
     if ($authBlock -and $authBlock.users) {
         Write-Output "Login: $(@($authBlock.users).Count) local account(s) configured (hashes withheld)."
     } else {
