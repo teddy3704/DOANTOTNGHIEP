@@ -21,6 +21,11 @@ void main() {
     'lib/screens/teacher/class_forecast_section.dart',
     'lib/screens/teacher/advisor_class_screen.dart',
     'lib/core/reminder_templates.dart',
+    // 14/11: chuỗi "1 khóa Xanh" ở Tổng quan nằm trong model, không trong màn.
+    'lib/models/learning_health.dart',
+    'lib/models/teacher_support.dart',
+    'lib/models/class_forecast.dart',
+    'lib/models/student_terms.dart',
   ];
   // "học phần", không "khóa"/"khóa học"; "GPA", không "ĐTB"/"TB"/"TL"; "tín chỉ", không "TC";
   // "môn" chỉ trong "qua môn"; dòng "Khác LMS" nói "LMS", không "Moodle".

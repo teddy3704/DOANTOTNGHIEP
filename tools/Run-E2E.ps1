@@ -8,7 +8,12 @@ param(
     [string]$RunLabel = (Get-Date -Format 'yyyyMMdd-HHmmss'),
     # Report screenshots into D:\DLU-LMS\RealData\screens\gon\<RunLabel>\ (one folder per run, never overwritten).
     [switch]$Screens,
-    [string]$Api = 'http://127.0.0.1:8081/api/v1'
+    [string]$Api = 'http://127.0.0.1:8081/api/v1',
+    # Sign-in check of accounts OUTSIDE the AUTH_REAL demo block: picks one student and one teacher from the DEMO_MODE
+    # accounts file (.local\demo-accounts-<db>.json); logins are never printed.
+    [switch]$OtherAccounts,
+    # Only scenarios 1 (student sign-in) and 6 (teacher sign-in + support list); the others are reported NOT_RUN.
+    [switch]$SignInOnly
 )
 $ErrorActionPreference = 'Stop'
 # E2E on the Android emulator through the real UI (ADB + uiautomator), against the local backend and database.
@@ -55,10 +60,23 @@ function Num([string]$s) { [double]::Parse(($s -replace '\.', '' -replace ',', '
 
 # ---------------------------------------------------------------- run metadata and pre-checks
 $cfg = [IO.File]::ReadAllText((Join-Path $root '.local\backend.json')) | ConvertFrom-Json
+if ($OtherAccounts) {
+    $demoLogins = @($cfg.AUTH_REAL.users | ForEach-Object { ([string]$_.login).ToLower() })
+    $dbn = (([string]$cfg.DB_URL) -split '/')[-1] -replace '\?.*', ''
+    $acc = @(([IO.File]::ReadAllText((Join-Path $root ".local\demo-accounts-$dbn.json")) | ConvertFrom-Json).accounts |
+        Where-Object { $demoLogins -notcontains ([string]$_.login).ToLower() })
+    # Deterministic but not the first rows: the middle student and the last teacher of the file.
+    $svs = @($acc | Where-Object role -eq 'STUDENT'); $gvs = @($acc | Where-Object role -eq 'TEACHER')
+    if (-not $Student -and $svs) { $Student = [string]$svs[[int]($svs.Count / 2)].login }
+    if (-not $Teacher -and $gvs) { $Teacher = [string]$gvs[-1].login }
+    $acc = $null
+}
 if (-not $Student) { $Student = [string](@($cfg.AUTH_REAL.users | Where-Object role -eq 'STUDENT') | Select-Object -First 1).login }
 if (-not $Teacher) { $Teacher = [string](@($cfg.AUTH_REAL.users | Where-Object role -eq 'TEACHER') | Select-Object -First 1).login }
 $cfg = $null
-$meta = [ordered]@{ run = $RunLabel; startedAt = (Get-Date).ToString('s'); serial = $Serial; runner = $runnerVersion }
+$meta = [ordered]@{ run = $RunLabel; startedAt = (Get-Date).ToString('s'); serial = $Serial; runner = $runnerVersion
+    accounts = $(if ($OtherAccounts) { 'accounts file, outside AUTH_REAL (logins withheld)' } else { 'AUTH_REAL (local config)' })
+    mode = $(if ($SignInOnly) { 'sign-in only (scenarios 1 and 6)' } else { 'full' }) }
 $pre = $null
 try {
     if ($Student -notmatch '^\d{7}$') { throw 'student login must be a 7-digit MSSV (from local config)' }
@@ -133,6 +151,7 @@ function Open-Tab([string]$what, [int]$index, [string]$ready, [int]$timeout = 60
 function Scenario([string]$id, [scriptblock]$body) {
     Write-Host "[$id]" -ForegroundColor Cyan
     if ($pre) { $results[$id] = 'BLOCKED'; $notes[$id] = "pre-check: $pre"; Write-Host "  BLOCKED: $pre" -ForegroundColor Yellow; return }
+    if ($SignInOnly -and $id -notmatch '^(1|6)-') { $results[$id] = 'NOT_RUN'; $notes[$id] = 'sign-in only run'; Write-Host '  NOT_RUN (sign-in only)'; return }
     try { & $body; $results[$id] = 'PASS'; Write-Host '  PASS' -ForegroundColor Green }
     catch {
         $results[$id] = 'FAIL'; $notes[$id] = $_.Exception.Message
@@ -183,6 +202,11 @@ Scenario '1-dang-nhap-dung-vai-tro' {
     $dbId = Db-UserId "idnumber = '$Student'"
     Assert ([string]$state.sv.userId -eq $dbId) 'API user id = database id for this MSSV'
     Start-Sleep 1; Shot '01-sv-tong-quan'
+    if ($SignInOnly) {
+        Open-Tab 'tab Cá nhân' 3 '^Đăng xuất$' | Out-Null
+        Tap-Ui '^Đăng xuất$' 10 | Out-Null
+        Sign-Out-Confirm
+    }
 }
 
 Scenario '2-sv-thay-hoc-phan-nguy-co' {
@@ -320,11 +344,17 @@ Scenario '6-gv-sinh-vien-can-ho-tro' {
     if (-not $s.Checked) { Tap-Node $s; Start-Sleep 1.2; $s = Find-Ui 'Chế độ trình chiếu' -Clickable | Select-Object -First 1 }
     Assert $s.Checked 'presentation mode on'
     Back; Start-Sleep 0.5
+    $sup = Get-Api "/dev/teachers/$($state.gv.userId)/support" $state.gv
+    if (@($sup.students).Count -eq 0) {
+        Assert ([bool](Wait-Ui 'Không có sinh viên cần hỗ trợ' 30)) 'empty support list shown when the raw data has nobody'
+        Shot '07-gv-can-ho-tro'
+        if ($SignInOnly) { Tap-Ui '^Tài khoản$' 10 -Clickable | Out-Null; Tap-Ui '^Đăng xuất$' 10 -Clickable | Out-Null; Sign-Out-Confirm }
+        return
+    }
     $sw = [Diagnostics.Stopwatch]::StartNew(); $row = $null
     while (-not $row -and $sw.Elapsed.TotalSeconds -lt 60) { $row = Find-Ui '(Đỏ|Vàng) SV \d\d' -Clickable | Select-Object -First 1; if (-not $row) { Start-Sleep -Milliseconds 400 } }
     Assert ([bool]$row) 'masked rows "SV nn"'
     Assert (No-Codes) 'no 7-digit student code on screen'
-    $sup = Get-Api "/dev/teachers/$($state.gv.userId)/support" $state.gv
     $red = @($sup.students | Where-Object level -eq 'RED').Count; $yellow = @($sup.students | Where-Object level -eq 'YELLOW').Count
     $head = Find-Ui '^\d+ sinh viên cần hỗ trợ ở \d+ học phần' | Select-Object -First 1
     Assert ($head -and $head.Label -match '^(\d+) sinh viên cần hỗ trợ') 'headline'
@@ -332,6 +362,7 @@ Scenario '6-gv-sinh-vien-can-ho-tro' {
     Assert ([bool](Find-Ui "Mức Đỏ $red · mức Vàng $yellow")) "level counts = raw (Đỏ $red, Vàng $yellow)"
     Start-Sleep 1; Shot '07-gv-can-ho-tro'
     $state.row = $row
+    if ($SignInOnly) { Tap-Ui '^Tài khoản$' 10 -Clickable | Out-Null; Tap-Ui '^Đăng xuất$' 10 -Clickable | Out-Null; Sign-Out-Confirm }
 }
 
 Scenario '7-nhac-rieng-roi-huy' {
@@ -388,7 +419,8 @@ $results.GetEnumerator() | ForEach-Object { Write-Host ("  {0,-30} {1}" -f $_.Ke
 $timings | ForEach-Object { Write-Host ("  {0,-30} {1,6} ms" -f $_.Screen, $_.Ms) }
 if ($script:retries.Count) { Write-Host "  Chạm/gõ lại: $($script:retries -join '; ')" -ForegroundColor Yellow }
 $passed = @($results.Values | Where-Object { $_ -eq 'PASS' }).Count
-Write-Host ("E2E {0}: {1}/7 PASS. APK {2}, app commit {3}, runner {4}{5}. Result: {6}" -f $RunLabel, $passed,
+$expectedPass = if ($SignInOnly) { 2 } else { 7 }
+Write-Host ("E2E {0}: {1}/$expectedPass PASS. APK {2}, app commit {3}, runner {4}{5}. Result: {6}" -f $RunLabel, $passed,
     "$($meta.apkSha256OnDevice)".Substring(0, [math]::Min(12, "$($meta.apkSha256OnDevice)".Length)), $meta.appCommit, $meta.runnerCommit,
     $(if ($meta.runnerDirty) { '+changes' } else { '' }), (Join-Path $out 'result.json'))
-exit $(if ($passed -eq 7) { 0 } else { 1 })
+exit $(if ($passed -eq $expectedPass) { 0 } else { 1 })

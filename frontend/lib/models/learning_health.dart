@@ -166,7 +166,7 @@ class CourseHealth {
 
   factory CourseHealth.fromJson(Map<String, dynamic> j) => CourseHealth(
     courseId: _i(j['courseId']),
-    courseName: j['courseName']?.toString() ?? 'Khóa học',
+    courseName: j['courseName']?.toString() ?? 'Học phần',
     score: _i(j['score']),
     level: HealthLevel.parse(j['level']),
     reasons: _maps(j['reasons']).map(HealthReason.fromJson).toList(),
@@ -203,12 +203,12 @@ class LearningHealthOverview {
     );
   }
 
-  /// "1 khóa Đỏ · 1 khóa Vàng · 1 khóa Xanh", skipping zero counts.
+  /// "1 học phần Đỏ · 1 học phần Vàng · 1 học phần Xanh", skipping zero counts.
   String get summary {
     final parts = [
       for (final l in HealthLevel.values)
-        if ((counts[l] ?? 0) > 0) '${counts[l]} khóa ${l.label}',
+        if ((counts[l] ?? 0) > 0) '${counts[l]} học phần ${l.label}',
     ];
-    return parts.isEmpty ? 'Chưa có khóa học' : parts.join(' · ');
+    return parts.isEmpty ? 'Chưa có học phần' : parts.join(' · ');
   }
 }
