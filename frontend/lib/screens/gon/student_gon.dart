@@ -432,10 +432,24 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
       tasks.where((t) => t.isPending).toList(),
       now,
     ).take(3).toList();
+    // 14/11 (emulator review): the up-to-3 tasks share ONE card, so the overview shows at most 3 cards before scrolling
+    // (warning, priority tasks, GPA).
     return [
       if (pending.isEmpty)
-        const EmptyState('Bạn đã hoàn thành tất cả việc cần làm'),
-      ...pending.map((t) => CompactTaskTile(task: t, now: now)),
+        const EmptyState('Bạn đã hoàn thành tất cả việc cần làm')
+      else
+        Card(
+          key: const Key('priority-card'),
+          margin: const EdgeInsets.symmetric(vertical: 3),
+          child: Column(
+            children: [
+              for (var i = 0; i < pending.length; i++) ...[
+                if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
+                CompactTaskTile(task: pending[i], now: now),
+              ],
+            ],
+          ),
+        ),
     ];
   }
 }
@@ -971,9 +985,8 @@ class CompactTaskTile extends StatelessWidget {
         ? (Icons.schedule, muted, 'Sắp đến hạn')
         : (Icons.radio_button_unchecked, muted, 'Chưa đến hạn');
     final link = moodleActivityUri(task.moodlePath, task.courseModuleId) != null;
-    return Card(
+    return KeyedSubtree(
       key: Key('compact-task-${task.sourceId ?? task.title}'),
-      margin: const EdgeInsets.symmetric(vertical: 3),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
         child: Row(

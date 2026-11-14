@@ -59,6 +59,45 @@ void main() {
     expect(PassBand.parse('???'), PassBand.noData);
   });
 
+  testWidgets('nothing graded yet: "Chưa có điểm" and the limit sentence, never "An toàn" (14/11)', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(384, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final none = <String, dynamic>{
+      'passPercent': 50.0,
+      'counts': {'NOT_FEASIBLE': 0, 'HIGH_RISK': 0, 'EFFORT': 0, 'SAFE': 0, 'SURE_PASS': 0, 'NO_DATA': 2},
+      'students': [
+        for (final id in [301, 302])
+          {'userid': id, 'fullname': 'SV $id', 'band': 'NO_DATA', 'current': null, 'need': 50.0,
+            'bestCase': 100.0, 'gradedCount': 0, 'remainingCount': 13},
+      ],
+    };
+    final api = testApi(
+      client: MockClient(
+        (r) async => http.Response(jsonEncode(none), 200,
+            headers: {'content-type': 'application/json; charset=utf-8'}),
+      ),
+    );
+    addTearDown(api.dispose);
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: SingleChildScrollView(
+          child: ClassForecastSection(api: api, courseId: 13, onOpenStudent: (_, _) {}, onRemindOne: (_) {}),
+        ),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(find.text('Chưa có điểm (2)'), findsOneWidget);
+    expect(find.textContaining('An toàn'), findsNothing);
+    expect(find.byKey(const Key('forecast-limit')), findsOneWidget);
+    expect(find.text('Chưa có bài nào được chấm · còn 13 bài'), findsNWidgets(2));
+    expect(find.textContaining('Hiện tại Chưa có dữ liệu'), findsNothing);
+  });
+
   testWidgets('Counts filter the list and a row opens the student', (
     tester,
   ) async {

@@ -89,7 +89,7 @@ class GradeForecastServiceTest {
         assertEquals(Status.NOT_FEASIBLE, n.status());
         assertEquals(180.0, n.need(), D);
         assertEquals(50.0, f.bestCase(), D);
-        assertEquals("SAFE", GradeForecastService.passBand(GradeForecastService.forecast(items, Map.of())));
+        assertEquals("NO_DATA", GradeForecastService.passBand(GradeForecastService.forecast(items, Map.of())), "nothing graded yet: no forecast");
         // Passing needs exactly 100 on the remaining half: still possible, but high risk.
         assertEquals("HIGH_RISK", GradeForecastService.passBand(f));
         Forecast lost = GradeForecastService.forecast(items, Map.of(1L, 0.0, 2L, 0.0, 3L, 0.0, 4L, 10.0));
@@ -175,6 +175,9 @@ class GradeForecastServiceTest {
             assertEquals(c.getValue(), GradeForecastService.passBand(f), "score " + c.getKey());
         }
         assertEquals("NO_DATA", GradeForecastService.passBand(GradeForecastService.forecast(List.of(), Map.of())));
+        // Items exist but none graded for this student yet: still no forecast.
+        assertEquals("NO_DATA", GradeForecastService.passBand(GradeForecastService.forecast(List.of(sub(1, 10), sub(2, 10)), Map.of())));
+        assertEquals("SAFE", GradeForecastService.passBand(GradeForecastService.forecast(List.of(sub(1, 10), sub(2, 10)), Map.of(1L, 60.0))));
     }
 
     @Test

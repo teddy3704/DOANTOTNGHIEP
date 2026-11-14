@@ -8,7 +8,7 @@ enum PassBand {
   effort('EFFORT', 'Cần cố gắng'),
   safe('SAFE', 'An toàn'),
   surePass('SURE_PASS', 'Đã chắc qua'),
-  noData('NO_DATA', 'Chưa có bài tính điểm');
+  noData('NO_DATA', 'Chưa có điểm');
 
   final String code, label;
   const PassBand(this.code, this.label);
@@ -20,7 +20,7 @@ enum PassBand {
   String explain(double? need) => switch (this) {
     PassBand.surePass => 'Đã đủ điểm qua môn kể cả khi các bài còn lại được 0',
     PassBand.notFeasible => 'Kể cả 100% các bài còn lại vẫn chưa đủ qua môn',
-    PassBand.noData => 'Khóa học chưa có bài tính điểm',
+    PassBand.noData => 'Chưa có bài nào được chấm nên chưa dự báo',
     _ =>
       need == null
           ? label
@@ -95,7 +95,7 @@ class ClassForecast {
         'Cần trung bình trên $effortMax% đến $highRiskMax% ở các bài còn lại.',
       PassBand.notFeasible =>
         'Cần trên $highRiskMax% ở các bài còn lại, hoặc đã chấm hết mà chưa đạt $pass%.',
-      PassBand.noData => 'Khóa chưa có bài nào có điểm trên sổ điểm nên chưa dự báo được.',
+      PassBand.noData => 'Sinh viên chưa có bài nào được chấm trên sổ điểm nên chưa dự báo được.',
     };
   }
 

@@ -293,7 +293,9 @@ void main() {
   testWidgets('demo mode is a small extra button in local builds only', (
     tester,
   ) async {
+    server.profile = 'demo';
     await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('login-demo-mode')));
     await tester.pumpAndSettle();
     expect(find.byType(RoleSelectionScreen), findsOneWidget);
@@ -344,6 +346,15 @@ void main() {
     tester,
   ) async {
     server.profile = 'real';
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-demo-mode')), findsNothing);
+  });
+
+  testWidgets('no answer from /health: the demo mode stays hidden (14/11)', (
+    tester,
+  ) async {
+    server.profile = null; // /health -> 404
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-demo-mode')), findsNothing);

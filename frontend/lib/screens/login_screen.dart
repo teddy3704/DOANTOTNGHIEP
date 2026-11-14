@@ -59,8 +59,10 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
 
-  /// Hidden once the server says it serves the real export (REAL-DATA-2).
-  bool _demoAllowed = true;
+  /// Shown only once the server confirms it serves demonstration data. 14/11: it used to be shown by default and
+  /// hidden when /health said "real", so a slow or failed first /health call left it visible on real data
+  /// (seen on the emulator; the server still refused demo-login with 403).
+  bool _demoAllowed = false;
 
   /// Server runs the committee test accounts (DEMO_MODE on).
   bool _committeeMode = false;
@@ -73,7 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
     });
     if (_api.localDevelopment) {
       _api.serverDataProfile().then((p) {
-        if (mounted && p == 'real') setState(() => _demoAllowed = false);
+        if (mounted && p != null && p != 'real') setState(() => _demoAllowed = true);
       });
     }
     widget.memory

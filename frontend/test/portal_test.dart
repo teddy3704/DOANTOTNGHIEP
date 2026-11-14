@@ -424,6 +424,37 @@ void main() {
       expect(find.textContaining('LMS: Software Testing'), findsOneWidget);
     });
 
+    testWidgets('14/11: target rows show "cần x / 4" only when feasible, never above 4', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 2.5;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _app(
+          AcademicRecordScreen(
+            api: testApi(client: studentBackend()),
+            initialTab: 2,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final needs = tester
+          .widgetList<Text>(find.textContaining(RegExp(r'^cần \d')))
+          .map((t) => t.data!)
+          .toList();
+      expect(needs, isNotEmpty);
+      for (final n in needs) {
+        expect(n, endsWith(' / 4'));
+        final v = double.parse(n.substring(4, n.length - 4).replaceAll(',', '.'));
+        expect(v, lessThanOrEqualTo(4.0), reason: n);
+      }
+      for (final row in tester.widgetList<ListTile>(find.byType(ListTile))) {
+        final sub = row.subtitle;
+        if (sub is Text && sub.data == 'Không còn khả thi') expect(row.trailing, isNull);
+      }
+    });
+
     testWidgets('GPA simulation updates when a letter is picked', (
       tester,
     ) async {

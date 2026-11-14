@@ -64,7 +64,7 @@ class SupportStudent {
     courseId: _i(j['courseId']),
     score: _i(j['score']),
     name: j['fullname']?.toString() ?? 'Sinh viên',
-    courseName: j['courseName']?.toString() ?? 'Khóa học',
+    courseName: j['courseName']?.toString() ?? 'Học phần',
     level: HealthLevel.parse(j['level']),
     courseShortname: j['courseShortname']?.toString(),
     courseCount: j['courseCount'] is num ? (j['courseCount'] as num).toInt() : 1,
@@ -84,8 +84,9 @@ class SupportStudent {
   /// Nhãn hiển thị: MSSV, "SV nn" (trình chiếu) hoặc "Thiếu MSSV" — đã do máy chủ quyết định.
   String get label => name;
 
-  /// Tên khóa ngắn cho một dòng danh sách.
-  String get courseLabel => courseShortname?.isNotEmpty == true ? courseShortname! : courseName;
+  /// Tên học phần cho một dòng danh sách. 14/11: dùng tên đầy đủ như ở màn chi tiết (tên ngắn trên LMS như "DPctk47"
+  /// khó hiểu); tên ngắn chỉ dùng khi thiếu tên.
+  String get courseLabel => courseName.trim().isNotEmpty ? courseName : (courseShortname ?? '');
 
   /// Lý do nặng nhất, để hiện một dòng trong danh sách.
   String get topReason {
@@ -108,7 +109,7 @@ class SupportCourse {
   });
   factory SupportCourse.fromJson(Map<String, dynamic> j) => SupportCourse(
     courseId: _i(j['courseId']),
-    courseName: j['courseName']?.toString() ?? 'Khóa học',
+    courseName: j['courseName']?.toString() ?? 'Học phần',
     shortname: j['courseShortname']?.toString(),
     studentCount: _i(j['studentCount']),
     flagged: _i(j['flagged']),

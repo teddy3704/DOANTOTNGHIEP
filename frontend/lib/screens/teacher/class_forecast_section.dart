@@ -210,9 +210,11 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
                         style: theme.textTheme.bodySmall,
                       ),
                       Text(
-                        'Hiện tại ${formatPercentageVi(s.current)} · đã chấm '
-                        '${s.gradedCount}, còn ${s.remainingCount} bài · tối đa '
-                        '${formatPercentageVi(s.bestCase)}',
+                        s.gradedCount == 0
+                            ? 'Chưa có bài nào được chấm · còn ${s.remainingCount} bài'
+                            : 'Hiện tại ${formatPercentageVi(s.current)} · đã chấm '
+                                  '${s.gradedCount}, còn ${s.remainingCount} bài · tối đa '
+                                  '${formatPercentageVi(s.bestCase)}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

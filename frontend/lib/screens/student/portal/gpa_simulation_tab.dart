@@ -264,10 +264,11 @@ class _TargetRow extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text('${t.band.name} (≥ ${vn(t.band.min, 1)})'),
       subtitle: Text(label, style: TextStyle(color: color)),
-      trailing: t.needed == null || t.status == TargetStatus.achieved
+      // 14/11: a target that is no longer feasible shows no number (it was "cần 13,32", above the 4-point scale).
+      trailing: t.needed == null || t.status != TargetStatus.feasible
           ? null
           : Text(
-              'cần ${vn(t.needed)}',
+              'cần ${vn(t.needed)} / 4',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
     );

@@ -17,6 +17,7 @@ import 'package:lms_mobile_app/screens/gon/teacher_gon.dart';
 import 'package:lms_mobile_app/screens/student/grade_forecast_screen.dart';
 import 'package:lms_mobile_app/screens/student/student_main_screen.dart';
 import 'package:lms_mobile_app/screens/teacher/teacher_main_screen.dart';
+import 'package:lms_mobile_app/widgets/async_tab.dart';
 
 import 'support/mock_api.dart';
 
@@ -267,6 +268,14 @@ void main() {
         await _see(tester, find.byKey(const Key('gpa-card')));
         expect(find.text('Việc ưu tiên · đã xong 1'), findsOneWidget);
         expect(tester.takeException(), isNull);
+        // 14/11: tối đa 3 thẻ ở Tổng quan (cảnh báo, việc ưu tiên gộp một thẻ, GPA).
+        final list = find.byType(CourseTabList);
+        final cards = find.descendant(of: list, matching: find.byType(Card));
+        final topLevel = tester.widgetList<Card>(cards).where((c) =>
+            find.ancestor(of: find.byWidget(c), matching: find.byType(Card)).evaluate().isEmpty);
+        expect(topLevel.length, lessThanOrEqualTo(3), reason: 'Tổng quan có ${topLevel.length} thẻ');
+        expect(find.descendant(of: find.byKey(const Key('priority-card')), matching: find.byIcon(Icons.error_outline)),
+            findsWidgets);
       });
     }
 
@@ -414,6 +423,9 @@ void main() {
         expect(find.byKey(const Key('gon-teacher-nav')), findsOneWidget);
         expect(find.text('3 sinh viên cần hỗ trợ ở 1 học phần'), findsOneWidget);
         expect(find.text('2212472'), findsOneWidget);
+        // 14/11: dòng ghi tên học phần đầy đủ, không phải tên ngắn trên LMS.
+        expect(find.textContaining('Lập trình hướng đối tượng ·'), findsWidgets);
+        expect(find.textContaining('OOP-K49A ·'), findsNothing);
         final list = find.descendant(of: find.byType(ListView), matching: find.byType(Scrollable)).first;
         await tester.scrollUntilVisible(find.text('Thiếu MSSV'), 200, scrollable: list);
         await tester.drag(list, const Offset(0, 3000));

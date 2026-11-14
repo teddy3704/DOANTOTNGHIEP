@@ -81,8 +81,8 @@ class TeacherForecastTest {
         Map<String, Object> out = GradeForecastService.classJson(List.of(student(205, "Giang")),
             Map.of(205L, GradeForecastService.forecast(List.of(GradeForecastServiceTest.sub(1, 10)), Map.of())));
         Map<String, Object> s = ((List<Map<String, Object>>) out.get("students")).get(0);
-        assertEquals("SAFE", s.get("band"));
-        assertEquals(50.0, s.get("need"));
+        assertEquals("NO_DATA", s.get("band"), "chưa có bài nào được chấm: chưa dự báo, không phải An toàn");
+        assertEquals(50.0, s.get("need"), "điểm cần ở mọi bài vẫn là ngưỡng qua");
         assertNull(s.get("current"));
         assertEquals(0L, s.get("gradedCount"));
     }

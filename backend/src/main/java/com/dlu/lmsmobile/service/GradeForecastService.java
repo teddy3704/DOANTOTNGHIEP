@@ -232,9 +232,13 @@ public class GradeForecastService {
         return new Need(need, need <= 100 + EPS ? Status.FEASIBLE : Status.NOT_FEASIBLE, false);
     }
 
-    /** Teacher-facing class bands for the pass target. Thresholds are in docs/FEATURES_V2.md. */
+    /**
+     * Teacher-facing class bands for the pass target. Thresholds are in docs/FEATURES_V2.md.
+     * 14/11 (emulator run): a student with no graded item yet is NO_DATA ("Chưa có điểm", no forecast), as defined in
+     * docs/DANH_GIA_DO_CHINH_XAC.md - not "An toàn" just because 50% of everything is still possible.
+     */
     public static String passBand(Forecast f) {
-        if (f.items().isEmpty()) return "NO_DATA";
+        if (f.items().isEmpty() || f.gradedCount() == 0) return "NO_DATA";
         Need n = need(f, f.passPercent());
         if (n.status() == Status.NO_REMAINING) return n.reached() ? "SURE_PASS" : "NOT_FEASIBLE";
         if (n.status() == Status.ACHIEVED) return "SURE_PASS";
