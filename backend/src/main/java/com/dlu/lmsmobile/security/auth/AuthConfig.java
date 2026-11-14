@@ -24,10 +24,16 @@ public class AuthConfig {
         return new LoginAttemptLimiter(clock, props.getMaxFailures(), props.getLockWindow());
     }
 
-    /** Only exists with DEMO_MODE on; nothing reads app.user_accounts otherwise. */
+    /**
+     * Only exists with DEMO_MODE on; nothing reads app.user_accounts or the accounts file otherwise. With
+     * app.auth.demo-accounts-file set (tools\Start-LocalBackend.ps1 when .local\demo-accounts-<db>.json exists) the file
+     * store is used; otherwise the app.user_accounts table.
+     */
     @Bean
     @ConditionalOnProperty(name = "app.auth.demo-mode", havingValue = "true")
-    public UserAccountStore userAccountStore(JdbcTemplate jdbc) {
+    public UserAccountStore userAccountStore(JdbcTemplate jdbc, AuthProperties props) {
+        String file = props.getDemoAccountsFile();
+        if (file != null && !file.isBlank()) return new FileUserAccountStore(java.nio.file.Path.of(file), jdbc);
         return new JdbcUserAccountStore(jdbc);
     }
 

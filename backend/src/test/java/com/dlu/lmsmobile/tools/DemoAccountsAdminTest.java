@@ -131,6 +131,52 @@ class DemoAccountsAdminTest {
     }
 
     @Test
+    void fileStoreCoversEveryEligibleUserKeepsGoodHashesAndCountsMissing(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+            throws Exception {
+        java.nio.file.Path file = dir.resolve("demo-accounts-lms_mobile_group_real.json");
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.initFile("off", PW, List.of(), false, file));
+        assertFalse(java.nio.file.Files.exists(file), "DEMO_MODE off: nothing written");
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.initFile("on", PW, List.of(), false, file));
+        var first = DemoAccountsAdmin.readFile(file);
+        assertEquals(3, first.size(), "every eligible user");
+        BCryptPasswordEncoder enc = new BCryptPasswordEncoder();
+        assertTrue(first.stream().allMatch(a -> a.hash().startsWith("$2") && enc.matches(PW, a.hash())));
+        assertTrue(out().contains("tạo mới 3"));
+        assertFalse(java.nio.file.Files.readString(file).contains(PW), "no plain password in the file");
+        // Second run: same hashes kept (no mass re-hash); a user who is no longer eligible is dropped.
+        when(jdbc.queryForList(DemoAccountsAdmin.ELIGIBLE_SQL)).thenReturn(List.of(
+            Map.of("id", 205L, "login", "2312005", "role", "STUDENT"),
+            Map.of("id", 102L, "login", "teacher02", "role", "TEACHER")));
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.initFile("on", PW, List.of(), false, file));
+        var second = DemoAccountsAdmin.readFile(file);
+        assertEquals(2, second.size());
+        assertTrue(second.stream().allMatch(a -> first.stream().anyMatch(f -> f.hash().equals(a.hash()))), "hashes kept");
+        assertTrue(out().contains("giữ nguyên 2, tạo mới 0, bỏ 1"));
+        // Check: eligible grows by one -> one missing; password verified against every hash.
+        when(jdbc.queryForList(DemoAccountsAdmin.ELIGIBLE_SQL)).thenReturn(List.of(
+            Map.of("id", 205L, "login", "2312005", "role", "STUDENT"),
+            Map.of("id", 201L, "login", "2212001", "role", "STUDENT"),
+            Map.of("id", 102L, "login", "teacher02", "role", "TEACHER")));
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.checkFile(file, PW));
+        assertTrue(out().contains("Người dùng hợp lệ trong dữ liệu: 3 (sinh viên 2, giảng viên 1)."));
+        assertTrue(out().contains("Đã cấu hình tài khoản (tệp): 2 (sinh viên 1, giảng viên 1); còn thiếu 1; thừa/không còn hợp lệ 0."));
+        assertTrue(out().contains("Hash khớp mật khẩu thử: 2/2."));
+        assertFalse(out().contains("2312005") || out().contains("teacher02") || out().contains(PW));
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.revokeFile(file));
+        assertFalse(java.nio.file.Files.exists(file));
+        verify(jdbc, never()).batchUpdate(anyString(), anyList());
+    }
+
+    @Test
+    void fileStoreRefusesDemoAndDevDatabases(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
+        when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn("lms_mobile_group_dev");
+        java.nio.file.Path file = dir.resolve("demo-accounts-x.json");
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.initFile("on", PW, List.of(), false, file));
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.checkFile(file, null));
+        assertFalse(java.nio.file.Files.exists(file));
+    }
+
+    @Test
     void checkPrintsTotalsOnly() {
         when(jdbc.queryForList(DemoAccountsAdmin.CHECK_SQL)).thenReturn(List.of(
             Map.of("role", "STUDENT", "total", 2L, "active", 2L), Map.of("role", "TEACHER", "total", 1L, "active", 0L)));

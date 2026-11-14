@@ -130,6 +130,171 @@ public class DemoAccountsAdmin {
         return EXIT_OK;
     }
 
+    // ------------------------------------------------------------------ file store (no PostgreSQL admin credential)
+
+    /** Same input checks as init(); returns EXIT_OK or the refusal code (message already printed). */
+    private int refuseInput(String demoMode, String password, boolean localTestPolicy) {
+        if (!"on".equals(demoMode)) {
+            out.println("TỪ CHỐI: DEMO_MODE đang tắt. Không thay đổi gì.");
+            return EXIT_REFUSED;
+        }
+        if (password == null || password.isEmpty()) {
+            out.println("TỪ CHỐI: chưa đặt biến môi trường DLU_TEST_PASSWORD. Không thay đổi gì.");
+            return EXIT_REFUSED;
+        }
+        if (localTestPolicy ? !acceptableLocalTestPassword(password) : !acceptablePassword(password)) {
+            out.println("TỪ CHỐI: DLU_TEST_PASSWORD không đạt chính sách mật khẩu thử. Không thay đổi gì.");
+            return EXIT_REFUSED;
+        }
+        return EXIT_OK;
+    }
+
+    private int guardDatabase() {
+        String db = jdbc.queryForObject("SELECT current_database()", String.class);
+        if (!DATABASES.contains(db)) {
+            out.println("TỪ CHỐI: chỉ chạy trên lms_mobile_group_real hoặc lms_mobile_group_real_v2.");
+            return EXIT_REFUSED;
+        }
+        return EXIT_OK;
+    }
+
+    record FileAccount(long userId, String login, String role, String hash) {
+        String key() { return userId + "|" + login + "|" + role; }
+    }
+
+    static String keyOf(Map<String, Object> r) {
+        return ((Number) r.get("id")).longValue() + "|" + r.get("login") + "|" + r.get("role");
+    }
+
+    static List<FileAccount> readFile(java.nio.file.Path file) throws java.io.IOException {
+        if (!java.nio.file.Files.exists(file)) return List.of();
+        com.fasterxml.jackson.databind.JsonNode root = new com.fasterxml.jackson.databind.ObjectMapper()
+            .readTree(java.nio.file.Files.readString(file));
+        List<FileAccount> out = new ArrayList<>();
+        for (com.fasterxml.jackson.databind.JsonNode n : root.path("accounts")) {
+            out.add(new FileAccount(n.path("userId").asLong(), n.path("login").asText(), n.path("role").asText(),
+                n.path("hash").asText()));
+        }
+        return out;
+    }
+
+    static void writeFile(java.nio.file.Path file, String database, List<FileAccount> accounts) throws java.io.IOException {
+        com.fasterxml.jackson.databind.ObjectMapper om = new com.fasterxml.jackson.databind.ObjectMapper();
+        com.fasterxml.jackson.databind.node.ObjectNode root = om.createObjectNode();
+        root.put("database", database);
+        root.put("createdAt", java.time.OffsetDateTime.now().withNano(0).toString());
+        com.fasterxml.jackson.databind.node.ArrayNode arr = root.putArray("accounts");
+        for (FileAccount a : accounts) {
+            arr.addObject().put("userId", a.userId()).put("login", a.login()).put("role", a.role()).put("hash", a.hash());
+        }
+        java.nio.file.Path tmp = file.resolveSibling(file.getFileName() + ".tmp");
+        java.nio.file.Files.writeString(tmp, om.writeValueAsString(root));
+        java.nio.file.Files.move(tmp, file, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+            java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+    }
+
+    /**
+     * Writes (or completes) the local accounts file: every eligible user of the database (ELIGIBLE_SQL) gets an entry.
+     * Existing entries are kept when the user is still eligible AND the stored hash already matches the password
+     * (no needless re-hash); users no longer eligible are dropped; missing ones are added. Counts only are printed.
+     */
+    public int initFile(String demoMode, String password, List<String> onlyLogins, boolean localTestPolicy,
+                        java.nio.file.Path file) {
+        int refused = refuseInput(demoMode, password, localTestPolicy);
+        if (refused != EXIT_OK) return refused;
+        if (guardDatabase() != EXIT_OK) return EXIT_REFUSED;
+        String db = jdbc.queryForObject("SELECT current_database()", String.class);
+        List<Map<String, Object>> rows = jdbc.queryForList(ELIGIBLE_SQL);
+        if (onlyLogins != null && !onlyLogins.isEmpty()) {
+            Set<String> wanted = new java.util.HashSet<>();
+            for (String l : onlyLogins) if (!l.isBlank()) wanted.add(LocalCredentialProvider.normalize(l));
+            rows = rows.stream().filter(r -> wanted.contains(LocalCredentialProvider.normalize((String) r.get("login")))).toList();
+        }
+        if (rows.isEmpty()) {
+            out.println("TỪ CHỐI: không có người dùng hợp lệ. Không thay đổi gì.");
+            return EXIT_REFUSED;
+        }
+        List<FileAccount> existing;
+        try {
+            existing = readFile(file);
+        } catch (java.io.IOException | RuntimeException e) {
+            out.println("TỪ CHỐI: tệp tài khoản hiện có không đọc được. Không thay đổi gì.");
+            return EXIT_REFUSED;
+        }
+        Map<String, FileAccount> old = new java.util.HashMap<>();
+        for (FileAccount a : existing) old.put(a.key(), a);
+        BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(bcryptCost);
+        java.util.concurrent.atomic.AtomicInteger kept = new java.util.concurrent.atomic.AtomicInteger();
+        List<FileAccount> result = rows.parallelStream().map(r -> {
+            FileAccount prev = old.get(keyOf(r));
+            if (prev != null && prev.hash().startsWith("$2") && encoder.matches(password, prev.hash())) {
+                kept.incrementAndGet();
+                return prev;
+            }
+            return new FileAccount(((Number) r.get("id")).longValue(), (String) r.get("login"), (String) r.get("role"),
+                encoder.encode(password));
+        }).toList();
+        Set<String> now = new java.util.HashSet<>();
+        for (Map<String, Object> r : rows) now.add(keyOf(r));
+        long dropped = existing.stream().filter(a -> !now.contains(a.key())).count();
+        try {
+            writeFile(file, db, result);
+        } catch (java.io.IOException e) {
+            out.println("LỖI: không ghi được tệp tài khoản.");
+            return EXIT_ERROR;
+        }
+        long students = result.stream().filter(a -> "STUDENT".equals(a.role())).count();
+        out.printf("TỆP TÀI KHOẢN THỬ: %d tài khoản (sinh viên %d, giảng viên %d); giữ nguyên %d, tạo mới %d, bỏ %d không còn hợp lệ.%n",
+            result.size(), students, result.size() - students, kept.get(), result.size() - kept.get(), dropped);
+        return EXIT_OK;
+    }
+
+    /**
+     * Counts only: eligible users now, configured (in the file and still eligible), missing, stale; with a password,
+     * how many stored hashes match it (BCrypt check of every entry).
+     */
+    public int checkFile(java.nio.file.Path file, String password) {
+        if (guardDatabase() != EXIT_OK) return EXIT_REFUSED;
+        List<Map<String, Object>> rows = jdbc.queryForList(ELIGIBLE_SQL);
+        List<FileAccount> accounts;
+        try {
+            accounts = readFile(file);
+        } catch (java.io.IOException | RuntimeException e) {
+            out.println("LỖI: tệp tài khoản không đọc được.");
+            return EXIT_ERROR;
+        }
+        Set<String> eligible = new java.util.HashSet<>();
+        long eligibleStudents = 0;
+        for (Map<String, Object> r : rows) {
+            eligible.add(keyOf(r));
+            if ("STUDENT".equals(r.get("role"))) eligibleStudents++;
+        }
+        long configured = accounts.stream().filter(a -> eligible.contains(a.key())).count();
+        long configuredStudents = accounts.stream().filter(a -> eligible.contains(a.key()) && "STUDENT".equals(a.role())).count();
+        long stale = accounts.size() - configured;
+        out.printf("Người dùng hợp lệ trong dữ liệu: %d (sinh viên %d, giảng viên %d).%n", rows.size(), eligibleStudents,
+            rows.size() - eligibleStudents);
+        out.printf("Đã cấu hình tài khoản (tệp): %d (sinh viên %d, giảng viên %d); còn thiếu %d; thừa/không còn hợp lệ %d.%n",
+            configured, configuredStudents, configured - configuredStudents, rows.size() - configured, stale);
+        if (password != null && !password.isEmpty()) {
+            BCryptPasswordEncoder encoder = new BCryptPasswordEncoder(bcryptCost);
+            long ok = accounts.parallelStream().filter(a -> a.hash().startsWith("$2") && encoder.matches(password, a.hash())).count();
+            out.printf("Hash khớp mật khẩu thử: %d/%d.%n", ok, accounts.size());
+        }
+        return EXIT_OK;
+    }
+
+    public int revokeFile(java.nio.file.Path file) {
+        try {
+            boolean existed = java.nio.file.Files.deleteIfExists(file);
+            out.println(existed ? "ĐÃ THU HỒI: xóa tệp tài khoản thử. Khởi động lại backend." : "Không có tệp tài khoản thử.");
+            return EXIT_OK;
+        } catch (java.io.IOException e) {
+            out.println("LỖI: không xóa được tệp tài khoản thử.");
+            return EXIT_ERROR;
+        }
+    }
+
     public int check() {
         int guard = guard();
         if (guard != EXIT_OK) return guard;

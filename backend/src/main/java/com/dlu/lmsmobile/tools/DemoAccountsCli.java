@@ -16,10 +16,18 @@ import java.util.List;
 public final class DemoAccountsCli {
     private DemoAccountsCli() {}
 
+    /** The accounts file must be a demo-accounts-*.json file (tools\Demo-Accounts.ps1 passes .local\demo-accounts-<db>.json). */
+    static java.nio.file.Path accountsFile(String[] args) {
+        if (args.length < 2 || !args[1].matches("(?i).*[\\\\/]demo-accounts-[a-z0-9_]+\\.json$")) {
+            throw new IllegalArgumentException("accounts file must be .../demo-accounts-<db>.json");
+        }
+        return java.nio.file.Path.of(args[1]);
+    }
+
     public static void main(String[] args) {
         PrintStream out = new PrintStream(System.out, true, StandardCharsets.UTF_8);
         if (args.length < 1) {
-            out.println("Dùng: init [mã,mã,...] | check | revoke");
+            out.println("Dùng: init [mã,...] | check | revoke | init-file <tệp> [mã,...] | check-file <tệp> | revoke-file <tệp>");
             System.exit(DemoAccountsAdmin.EXIT_ERROR);
         }
         String url = System.getenv("DB_URL");
@@ -37,10 +45,15 @@ public final class DemoAccountsCli {
                     args.length > 1 ? Arrays.stream(args[1].split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList() : List.of(),
                     // DB_URL is already checked to be loopback (127.0.0.1/localhost) above.
                     "local-test".equals(System.getenv("DEMO_PASSWORD_POLICY")));
+                case "init-file" -> admin.initFile(System.getenv("DEMO_MODE"), System.getenv("DLU_TEST_PASSWORD"),
+                    args.length > 2 ? Arrays.stream(args[2].split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList() : List.of(),
+                    "local-test".equals(System.getenv("DEMO_PASSWORD_POLICY")), accountsFile(args));
+                case "check-file" -> admin.checkFile(accountsFile(args), System.getenv("DLU_TEST_PASSWORD"));
+                case "revoke-file" -> admin.revokeFile(accountsFile(args));
                 case "check" -> admin.check();
                 case "revoke" -> admin.revoke();
                 default -> {
-                    out.println("Dùng: init [mã,mã,...] | check | revoke");
+                    out.println("Dùng: init [mã,...] | check | revoke | init-file <tệp> [mã,...] | check-file <tệp> | revoke-file <tệp>");
                     yield DemoAccountsAdmin.EXIT_ERROR;
                 }
             };
