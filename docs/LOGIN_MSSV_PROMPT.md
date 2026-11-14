@@ -14,7 +14,7 @@ Bỏ màn "Chọn vai trò" (đăng nhập thử nghiệm) khỏi luồng chính
 - MSSV của sinh viên nằm ở `lms.user.idnumber` (dạng 7 chữ số như của trường). Ví dụ user 205 Hoang Giang có MSSV **2312005**; các SV khác: 2212001…2412008.
 - Giảng viên không có idnumber, nên đăng nhập bằng `username` (ví dụ `teacher02` là GV 102).
 - Cột `lms.user.password` trong bản dump là chuỗi giả `mock_password`. **Không dùng cột này.**
-- MSSV thật của thành viên nhóm (ví dụ 2212472) **không có** trong dữ liệu mẫu. Không ánh xạ MSSV thật vào tài khoản mẫu, vì làm vậy là gán sai danh tính.
+- MSSV thật của thành viên nhóm (ví dụ SV-A) **không có** trong dữ liệu mẫu. Không ánh xạ MSSV thật vào tài khoản mẫu, vì làm vậy là gán sai danh tính.
 
 ## Thiết kế (không cần DDL)
 

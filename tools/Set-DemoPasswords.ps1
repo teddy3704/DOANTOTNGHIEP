@@ -2,8 +2,11 @@
 param(
     # REAL-DATA-1: 'real' writes the separate AUTH_REAL block used when the backend reads lms_mobile_group_real.
     [ValidateSet('demo', 'real')][string]$Database = 'demo',
-    # Real only: which group accounts get a password (ngaptt only after the supervisor agreed).
-    [string[]]$Logins = @('2212472', '2212496', '2212412'),
+    # Real only: which group accounts get a password (<GV> only after the supervisor agreed).
+    # Real only: which accounts get a password. Default: the logins already in AUTH_REAL (local config). Each login is
+    # looked up in the database (student MSSV enrolled as student / teacher username teaching a course); nothing real
+    # is written in this file.
+    [string[]]$Logins = @(),
     # Automation only (e.g. an agent's test session): one password per line, same order as the accounts.
     # The file must live outside the repository; the caller deletes it afterwards. Owners use the hidden prompts.
     [string]$PasswordFile = ''
@@ -34,16 +37,29 @@ $accounts = @(
 $authKey = 'AUTH'
 if ($Database -eq 'real') {
     # The group's own Moodle accounts in the real export (userid from dlu_user.csv). Nobody else.
-    $known = @{
-        '2212472' = [ordered]@{ login = '2212472'; userId = 21721; role = 'STUDENT' }
-        '2212496' = [ordered]@{ login = '2212496'; userId = 21740; role = 'STUDENT' }
-        '2212412' = [ordered]@{ login = '2212412'; userId = 21665; role = 'STUDENT' }
-        'ngaptt'  = [ordered]@{ login = 'ngaptt'; userId = 120; role = 'TEACHER' }
-    }
+    . (Join-Path $PSScriptRoot 'e2e\DbCheck.ps1')
+    $target = Get-DbTarget
+    $null = Assert-DbTarget $target
     $list = @($Logins | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
-    foreach ($l in $list) { if (-not $known.ContainsKey($l)) { throw "Login '$l' không thuộc tài khoản nhóm (2212472, 2212496, 2212412, ngaptt)." } }
-    if (@($list | Where-Object { $known[$_].role -eq 'STUDENT' }).Count -eq 0) { throw 'Cần ít nhất một tài khoản sinh viên.' }
-    $accounts = @($list | ForEach-Object { $known[$_] })
+    if (-not $list) {
+        $cfg0 = [IO.File]::ReadAllText($path) | ConvertFrom-Json
+        $list = @($cfg0.AUTH_REAL.users | ForEach-Object { [string]$_.login })
+        $cfg0 = $null
+    }
+    if (-not $list) { throw 'Không có login nào: truyền -Logins (MSSV hoặc tên đăng nhập LMS).' }
+    $accounts = foreach ($l in $list) {
+        if ($l -match '^\d{7}$') {
+            $id = Invoke-DbScalar -Target $target -Expect '\d+' -Sql ("SELECT id FROM lms.""user"" WHERE deleted = 0 AND suspended = 0 " +
+                "AND idnumber = '$l' AND id IN (SELECT userid FROM derived.real_student_enrolments)")
+            [ordered]@{ login = $l; userId = [long]$id; role = 'STUDENT' }
+        } elseif ($l -match '^[A-Za-z0-9._-]{1,64}$') {
+            $id = Invoke-DbScalar -Target $target -Expect '\d+' -Sql ("SELECT id FROM lms.""user"" WHERE deleted = 0 AND suspended = 0 " +
+                "AND lower(username) = lower('$l') AND id IN (SELECT teacherid FROM derived.teacher_course_overview)")
+            [ordered]@{ login = $l; userId = [long]$id; role = 'TEACHER' }
+        } else { throw 'Login có ký tự không hợp lệ.' }
+    }
+    $accounts = @($accounts)
+    if (@($accounts | Where-Object { $_.role -eq 'STUDENT' }).Count -eq 0) { throw 'Cần ít nhất một tài khoản sinh viên.' }
     $authKey = 'AUTH_REAL'
 }
 

@@ -23,8 +23,6 @@ import static org.junit.jupiter.api.Assertions.*;
  */
 @EnabledIfEnvironmentVariable(named = "REAL_TEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:(?!55432)\\d+/lms_mobile_group_real")
 class StudentTermRealIT {
-    /** userid của tài khoản nhóm, như tools/Set-DemoPasswords.ps1. */
-    static final Map<String, Long> MEMBERS = Map.of("2212472", 21721L, "2212496", 21740L);
 
     @Test
     @SuppressWarnings("unchecked")
@@ -40,7 +38,8 @@ class StudentTermRealIT {
             StudentTermService service = new StudentTermService(local, jdbc,
                 new LearningHealthService(new LearningHealthRepository(jdbc), DataProfile.real()));
             int terms = 0, ok = 0, both = 0, lmsOnly = 0, unknown = 0;
-            for (var e : MEMBERS.entrySet()) {
+            Map<String, Long> members = RealMembers.fromTranscriptDir(dir, jdbc);
+            for (var e : members.entrySet()) {
                 var parsed = LocalTranscriptService.parse(Files.readAllLines(Path.of(dir, e.getKey() + "_bangdiem.csv"), StandardCharsets.UTF_8));
                 Map<String, Object> out = service.terms(e.getValue());
                 assertEquals(true, out.get("complete"));

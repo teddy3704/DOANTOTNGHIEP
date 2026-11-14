@@ -1419,9 +1419,9 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
   điểm danh trên LMS)", "Việc cần làm · Học kỳ hiện tại", "Chưa có dữ liệu Portal cho MSSV này"). Demo không đổi nhãn.
   mvn test 299/0/0/1; RealDatabaseQueriesIT 6/6 (cụm thử); flutter analyze sạch, flutter test 338 đạt.
   APK real: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk` (SHA-256 trong SHA256.txt cạnh file).
-- Portal (`tools\Test-PortalStudents.ps1`, chỉ 3 MSSV nhóm): Portal hoạt động nhưng KHÔNG có dữ liệu cho 2212472, 2212496, 2212412.
-- Emulator trên real (cụm thử, mật khẩu thử ngẫu nhiên đã xóa): 2212472 đi hết Trang chủ, Việc cần làm, Khóa học, Điểm, Mô phỏng điểm,
-  Tình trạng học tập, Kế hoạch tuần, Lịch, Tìm kiếm, Ôn thẻ, Phân tích, Học vụ/Mô phỏng GPA (trạng thái trống); 2212496 Trang chủ +
+- Portal (`tools\Test-PortalStudents.ps1`, chỉ 3 MSSV nhóm): Portal hoạt động nhưng KHÔNG có dữ liệu cho SV-A, SV-B, SV-C.
+- Emulator trên real (cụm thử, mật khẩu thử ngẫu nhiên đã xóa): SV-A đi hết Trang chủ, Việc cần làm, Khóa học, Điểm, Mô phỏng điểm,
+  Tình trạng học tập, Kế hoạch tuần, Lịch, Tìm kiếm, Ôn thẻ, Phân tích, Học vụ/Mô phỏng GPA (trạng thái trống); SV-B Trang chủ +
   Việc cần làm. Không lỗi app. Ảnh `D:\DLU-LMS\RealData\screens\real-*.png`. Phần giảng viên: chưa làm (chưa có đồng ý của GVHD).
 - Sửa trong lúc đi màn: phạm vi việc/cảnh báo = học kỳ hiện tại; hoạt động giới hạn theo nhóm chỉ tính khi có bằng chứng; khóa không
   có hoạt động chấm điểm không hiện "0%"; gợi ý ôn không gọi tài liệu chưa theo dõi là "chưa hoàn thành"; tìm kiếm 6,4 s → 0,6 s.

@@ -391,8 +391,8 @@ void main() {
           'students': empty
               ? []
               : [
-                  row(1, '2212472', 80, 'RED', 3),
-                  row(2, '2212496', 40, 'YELLOW', 1),
+                  row(1, '2299901', 80, 'RED', 3),
+                  row(2, '2298802', 40, 'YELLOW', 1),
                   row(3, 'Thiếu MSSV', 30, 'YELLOW', 0),
                 ],
         });
@@ -406,9 +406,9 @@ void main() {
     test('lọc theo mức và tìm MSSV khớp phần đầu', () {
       SupportStudent s(int id, String label, String level) => SupportStudent(
           userId: id, courseId: 1, score: 50, name: label, courseName: 'A', level: HealthLevel.parse(level));
-      final all = [s(1, '2212472', 'RED'), s(2, '2212496', 'YELLOW'), s(3, '2112001', 'YELLOW')];
-      expect(filterSupport(all, query: '2212').map((e) => e.userId), [1, 2]);
-      expect(filterSupport(all, query: '472'), isEmpty, reason: 'chỉ khớp phần đầu');
+      final all = [s(1, '2299901', 'RED'), s(2, '2298802', 'YELLOW'), s(3, '2112001', 'YELLOW')];
+      expect(filterSupport(all, query: '229').map((e) => e.userId), [1, 2]);
+      expect(filterSupport(all, query: '901'), isEmpty, reason: 'chỉ khớp phần đầu');
       expect(filterSupport(all, level: LevelFilter.red).map((e) => e.userId), [1]);
       expect(filterSupport(all, level: LevelFilter.yellow, query: '22').map((e) => e.userId), [2]);
       expect(filterSupport(all, courseId: 9), isEmpty);
@@ -422,7 +422,7 @@ void main() {
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('gon-teacher-nav')), findsOneWidget);
         expect(find.text('3 sinh viên cần hỗ trợ ở 1 học phần'), findsOneWidget);
-        expect(find.text('2212472'), findsOneWidget);
+        expect(find.text('2299901'), findsOneWidget);
         // 14/11: dòng ghi tên học phần đầy đủ, không phải tên ngắn trên LMS.
         expect(find.textContaining('Lập trình hướng đối tượng ·'), findsWidgets);
         expect(find.textContaining('OOP-K49A ·'), findsNothing);
@@ -430,15 +430,15 @@ void main() {
         await tester.scrollUntilVisible(find.text('Thiếu MSSV'), 200, scrollable: list);
         await tester.drag(list, const Offset(0, 3000));
         await tester.pumpAndSettle();
-        await tester.enterText(find.byKey(const Key('support-search')), '221249');
+        await tester.enterText(find.byKey(const Key('support-search')), '22988');
         await tester.pumpAndSettle();
-        expect(find.text('2212472'), findsNothing);
-        expect(find.text('2212496'), findsOneWidget);
+        expect(find.text('2299901'), findsNothing);
+        expect(find.text('2298802'), findsOneWidget);
         await tester.enterText(find.byKey(const Key('support-search')), '');
         await tester.tap(find.byKey(const Key('support-level-red')));
         await tester.pumpAndSettle();
-        expect(find.text('2212496'), findsNothing);
-        expect(find.text('2212472'), findsOneWidget);
+        expect(find.text('2298802'), findsNothing);
+        expect(find.text('2299901'), findsOneWidget);
       });
     }
 
@@ -446,7 +446,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('2212472'));
+      await tester.tap(find.text('2299901'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('support-remind-top')), findsOneWidget);
       expect(find.byKey(const Key('why-level')), findsOneWidget);
@@ -648,7 +648,7 @@ void main() {
           'courses': [{'courseId': 1, 'courseName': 'Lập trình hướng đối tượng', 'studentCount': 40, 'flagged': 1}],
           'students': [
             {
-              'userid': 1, 'fullname': '2212472', 'courseId': 1, 'courseName': 'Lập trình hướng đối tượng',
+              'userid': 1, 'fullname': '2299901', 'courseId': 1, 'courseName': 'Lập trình hướng đối tượng',
               'courseShortname': 'OOP-K49A', 'score': 80, 'level': 'RED',
               'reasons': [{'points': 30, 'label': '3 bài quá hạn (≥3 bài)', 'code': 'OVERDUE'}],
               'metrics': {'overdueTasks': 3}, 'improvements': [], 'suggestions': [], 'tasks': [], 'courseCount': 1,
@@ -665,11 +665,11 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
       await tester.pumpAndSettle();
-      expect(find.text('2212472'), findsOneWidget);
+      expect(find.text('2299901'), findsOneWidget);
       expect(find.text('3 bài quá hạn (≥3 bài)'), findsOneWidget);
       expect(find.text('80'), findsNothing, reason: 'điểm theo dõi chỉ nằm trong màn Vì sao');
       expect(taps, 0);
-      await tap(tester, find.text('2212472'));
+      await tap(tester, find.text('2299901'));
       await tap(tester, find.byKey(const Key('support-remind-top')));
       expect(find.text('Gửi'), findsOneWidget);
       expect(taps, 2);

@@ -1,14 +1,18 @@
 ﻿[CmdletBinding()]
 param(
     # Only the group's own student codes (REAL-DATA-1). Do not pass anyone else's.
-    [string[]]$StudentIds = @('2212472', '2212496', '2212412')
+    # Default: the student logins of the AUTH_REAL block in .local\backend.json (local config, outside Git).
+    [string[]]$StudentIds = @()
 )
 $ErrorActionPreference = 'Stop'
 # REAL-DATA-1: does the Portal API have data for these student codes? Uses the PORTAL block of the
 # git-ignored .local\backend.json in-process (key never printed). Tries every study program and class
 # already configured there. Prints only: found / not found, record counts, the program/class code that matched.
-$allowed = @('2212472', '2212496', '2212412')
-foreach ($s in $StudentIds) { if ($s -notin $allowed) { throw "Only the group's student codes are allowed ($($allowed -join ', '))." } }
+$cfg0 = [IO.File]::ReadAllText((Join-Path (Split-Path $PSScriptRoot) '.localackend.json')) | ConvertFrom-Json
+$allowed = @($cfg0.AUTH_REAL.users | Where-Object role -eq 'STUDENT' | ForEach-Object { [string]$_.login })
+$cfg0 = $null
+if (-not $StudentIds) { $StudentIds = $allowed }
+foreach ($s in $StudentIds) { if ($s -notin $allowed) { throw "Only the group's student codes (AUTH_REAL in .local\\backend.json) are allowed." } }
 $path = Join-Path (Split-Path $PSScriptRoot) '.local\backend.json'
 $cfg = [IO.File]::ReadAllText($path) | ConvertFrom-Json
 if (-not $cfg.PORTAL -or -not $cfg.PORTAL.baseUrl) { throw 'PORTAL block missing in backend.json.' }

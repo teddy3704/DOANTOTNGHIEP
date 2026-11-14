@@ -38,7 +38,7 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
   2. `.\tools\Start-Demo.ps1 -PhysicalDevice` → `Kết luận SẴN SÀNG`.
   3. Chạy `D:\DLU-LMS\tools\Chieu-Dien-Thoai.cmd` → cửa sổ Demo hiện màn hình điện thoại.
   4. Vương bật **Không làm phiền** trên điện thoại (tự bật trong Cài đặt nhanh; agent không đổi cài đặt máy).
-  5. Người demo đăng nhập 2212472 (trong vòng 1 giờ trước giờ trình bày), để ở Trang chủ.
+  5. Người demo đăng nhập SV-A (trong vòng 1 giờ trước giờ trình bày), để ở Trang chủ.
 - Nút Back hệ thống và ← ở màn gốc các tab không còn làm đăng xuất (về Trang chủ; ở Trang chủ thì không làm gì).
 - Hội đồng hỏi Tiến độ / Điểm chuyên cần từ đâu ra: chạm ô đó trên Trang chủ (bảng công thức và từng khóa).
 - Hội đồng hỏi vì sao khóa X cao nhất trên biểu đồ GV: chạm cột hoặc nhãn của khóa đó.
@@ -59,7 +59,7 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
 | Ẩn danh | mở một khóa › Sinh viên cần theo dõi | không có MSSV nào, nút xuất CSV có khóa |
 | Chuyển cổng 8081 | `adb -s R5CYA2GFBPA reverse --list` (Chieu-Dien-Thoai.cmd in ra) | có dòng `tcp:8081 tcp:8081` |
 | Cửa sổ Demo | nhìn màn chiếu | cửa sổ "Demo" hiện màn hình điện thoại, bấm chuột được |
-| Điện thoại đã đăng nhập | nhìn cửa sổ Demo | Trang chủ "Xin chào, 2212472" |
+| Điện thoại đã đăng nhập | nhìn cửa sổ Demo | Trang chủ "Xin chào, SV-A" |
 
 ## 3. Cứu hộ
 
@@ -72,7 +72,7 @@ Kết quả đúng ở cuối Start-Demo: `DB lms_mobile_group_real`, `Backend /
 | Emulator treo | đóng cửa sổ Emulator, `.\tools\Start-Demo.ps1`. |
 | Máy hỏng / dữ liệu thật lỗi | `.\tools\Stop-Demo.ps1` rồi `.\tools\Start-Demo.ps1 -Target demo` (dữ liệu minh họa, APK final cũ chạy được; nói rõ với hội đồng đây là bản dự phòng). |
 | Điện thoại mất kết nối / cửa sổ Demo đóng | cắm lại cáp, mở khóa máy, chạy lại `Chieu-Dien-Thoai.cmd`. |
-| Điện thoại vẫn không được | chuyển sang máy ảo: `.\tools\Start-Demo.ps1` (bật máy ảo; nếu báo chưa khởi động xong thì khởi động nguội theo hướng dẫn), đăng nhập 2212472. |
+| Điện thoại vẫn không được | chuyển sang máy ảo: `.\tools\Start-Demo.ps1` (bật máy ảo; nếu báo chưa khởi động xong thì khởi động nguội theo hướng dẫn), đăng nhập SV-A. |
 | Hết mọi cách | trình bày bằng ảnh trên slide: phía sinh viên slide 11, phía giảng viên slide 14 (ảnh trong `D:\DLU-LMS\RealData\screens\slides\`). Không có video dự phòng. |
 
 Tắt sau buổi: `.\tools\Stop-Demo.ps1`.

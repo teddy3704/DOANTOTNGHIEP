@@ -1,7 +1,7 @@
 ﻿[CmdletBinding()]
 param([int]$Port = 55432)
 $ErrorActionPreference = 'Stop'
-# 15/11 — kiểm lms_mobile_group_real_v2 bằng hai bảng điểm thật (2212472, 2212496) sau khi owner chạy
+# 15/11 — kiểm lms_mobile_group_real_v2 bằng hai bảng điểm thật (thành viên nhóm có tệp <MSSV>_bangdiem.csv trong RealData\portal) sau khi owner chạy
 # tools\Import-RealDataV2.ps1: chạy StudentTermV2RealIT CHỈ ĐỌC dưới role ứng dụng lms_group_app.
 # Thông tin đăng nhập lấy từ .local\backend.json, chỉ nằm trong tiến trình này; không in. Chỉ in số tổng.
 $root = Split-Path $PSScriptRoot

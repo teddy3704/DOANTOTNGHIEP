@@ -64,7 +64,7 @@ $env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'     # 8–128 ký tự, 
 .\tools\Stop-Demo.ps1; .\tools\Start-Demo.ps1 -PhysicalDevice   # chạy trong CÙNG cửa sổ có DEMO_MODE=on
 ```
 
-Chỉ mở cho vài tài khoản: `.\tools\Demo-Accounts.ps1 -Init -Logins 2212472,ngaptt`.
+Chỉ mở cho vài tài khoản: `.\tools\Demo-Accounts.ps1 -Init -Logins SV-A,GV-A`.
 
 ### Thu hồi (ngay sau buổi)
 

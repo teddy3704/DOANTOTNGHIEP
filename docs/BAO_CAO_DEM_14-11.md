@@ -13,7 +13,7 @@ Nhánh `tinh-gon-sau-bao-ve`, chỉ commit cục bộ, không push. Không dữ 
    đã nạp vào lms.quiz của cụm chính. Quá hạn = hạn đóng đã qua + chưa có lượt làm xong + chưa có điểm (như bài tập);
    không đặt hạn đóng thì không bao giờ quá hạn (40_views.sql; RealDatabaseQueriesIT, commit 8ddf605).
 5. Khoa khác: bản xuất 8.884 khóa, 507.391 dòng ghi danh. v2 (bản sao): 2.989 khóa, 45.577 dòng ghi danh, 2.971 sinh viên.
-   2212472 và 2212496 trên v2: 19/19 học kỳ vẫn khớp; học phần Portal có lớp LMS 11->28/57 và 10->28/56.
+   SV-A và SV-B trên v2: 19/19 học kỳ vẫn khớp; học phần Portal có lớp LMS 11->28/57 và 10->28/56.
 6. Chưa làm: v2 và bảng app.user_accounts trên cụm CHÍNH (cần mật khẩu postgres); -Init (chưa duyệt); điện thoại; thử người.
    Apply-RealViews KHÔNG cần: cụm chính đã có view (173/173 khóa có học kỳ, 2.452/2.552 mục có trọng số).
 7. Sáng nay (thứ tự):
@@ -85,7 +85,7 @@ Nhánh `tinh-gon-sau-bao-ve`, chỉ commit cục bộ, không push. Không dữ 
    `derived.grade_item_weights` 2.452/2.552 mục có trọng số > 0.
 2. **Điện thoại:** cắm USB, rồi
    `.\tools\Start-Demo.ps1 -PhysicalDevice -Apk D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`;
-   tự đăng nhập 2212472 và ngaptt; agent chụp vào `D:\DLU-LMS\RealData\screens\gon\` và đo thời gian mở màn (máy ảo đã làm 13/11).
+   tự đăng nhập SV-A và GV-A; agent chụp vào `D:\DLU-LMS\RealData\screens\gon\` và đo thời gian mở màn (máy ảo đã làm 13/11).
 3. **Vương và Luật** thử 6 việc, mỗi người tối đa 5 phút, tự đăng nhập, không hướng dẫn trước.
 4. **Tài khoản thử** (chỉ khi cô hướng dẫn đồng ý):
    ```powershell

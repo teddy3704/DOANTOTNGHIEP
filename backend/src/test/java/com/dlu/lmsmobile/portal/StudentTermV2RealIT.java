@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.*;
 // (tools\Test-RealV2.ps1 copies them from .local\backend.json into the process, never printed). Elsewhere: postgres + SET ROLE.
 @EnabledIfEnvironmentVariable(named = "REAL_V2_TEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:\\d+/lms_mobile_group_real_v2")
 class StudentTermV2RealIT {
-    static final Map<String, Long> MEMBERS = new TreeMap<>(Map.of("2212472", 21721L, "2212496", 21740L));
 
     @Test
     @SuppressWarnings("unchecked")
@@ -47,7 +46,8 @@ class StudentTermV2RealIT {
                 new LearningHealthService(new LearningHealthRepository(jdbc), DataProfile.real()));
             assertTrue(service.otherFacultyView());
             int allTerms = 0, allOk = 0;
-            for (var e : MEMBERS.entrySet()) {
+            Map<String, Long> members = RealMembers.fromTranscriptDir(dir, jdbc);
+            for (var e : members.entrySet()) {
                 var parsed = LocalTranscriptService.parse(Files.readAllLines(Path.of(dir, e.getKey() + "_bangdiem.csv"), StandardCharsets.UTF_8));
                 Map<String, Object> out = service.terms(e.getValue());
                 Map<String, Map<String, Object>> byKey = new HashMap<>();

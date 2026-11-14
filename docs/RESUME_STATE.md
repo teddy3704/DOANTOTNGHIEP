@@ -6,7 +6,7 @@ docs/BAO_CAO_TIEN_DO_LAN_2.md. Luật: dữ liệu cá nhân chỉ ở D:\DLU-LM
 demo/dev; không sửa vùng lms; không gửi nhắc thật.
 
 ## DONE (có bằng chứng)
-- Đăng nhập qua giao diện máy ảo bằng AUTH_REAL (2212472, 2212496, 2212412, ngaptt; mật khẩu thử của owner, BCrypt).
+- Đăng nhập qua giao diện máy ảo bằng AUTH_REAL (SV-A, SV-B, SV-C, GV-A; mật khẩu thử của owner, BCrypt).
 - Sửa sau khi chạy máy ảo: e3c4953, 17ae431, abc0aed (xem BAO_CAO_TIEN_DO_LAN_2 mục 5.2). Runner: tools\Run-E2E.ps1.
 - Gate: mvn 387 (386/0/1 bỏ qua); flutter 426/426 gon + 426/426 day_du; analyze sạch; teacher_gon 96,3%.
 - E2E cuối bc1–3 (APK dfbfe8a3): 7/7 ×3, 0 chạm lại. Ảnh: RealData\screens\gon\01..10.
