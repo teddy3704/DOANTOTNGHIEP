@@ -6,6 +6,13 @@ $script:AdbExe = 'D:\DLU-LMS\Android\Sdk\platform-tools\adb.exe'
 if (-not $script:Serial) { $script:Serial = 'emulator-5554' }
 
 function Adb { & $script:AdbExe -s $script:Serial @args }
+# Same, but a non-zero exit code throws ADB_EXIT_n (taps, typing, screenshots, installs: an action that silently failed
+# must not let a scenario pass).
+function Adb-Ok {
+    $out = & $script:AdbExe -s $script:Serial @args 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "ADB_EXIT_$($LASTEXITCODE): adb $($args[0]) $($args[1]) failed" }
+    return $out
+}
 
 function Get-UiNodes {
     # Dump to the device, read back as UTF-8 text (binary-safe: no PowerShell redirection of raw bytes).
@@ -45,8 +52,11 @@ function Wait-Ui([string]$Pattern, [int]$TimeoutSec = 30, [switch]$Clickable) {
     return $null
 }
 
-function Tap-Node($node) { Adb shell input tap $node.X $node.Y | Out-Null }
-function Tap-Xy([int]$x, [int]$y) { Adb shell input tap $x $y | Out-Null }
+function Tap-Node($node) {
+    if (-not $node) { throw 'UI_NOT_FOUND: nothing to tap' }
+    Adb-Ok shell input tap $node.X $node.Y | Out-Null
+}
+function Tap-Xy([int]$x, [int]$y) { Adb-Ok shell input tap $x $y | Out-Null }
 function Tap-Ui([string]$Pattern, [int]$TimeoutSec = 30, [switch]$Clickable) {
     $n = Wait-Ui $Pattern $TimeoutSec -Clickable:$Clickable
     if (-not $n) { throw "UI_NOT_FOUND: $Pattern" }
@@ -57,13 +67,13 @@ function Tap-Ui([string]$Pattern, [int]$TimeoutSec = 30, [switch]$Clickable) {
 # Types text into the focused field. Text goes through `input text` (spaces as %s); never logged by this helper.
 function Send-Text([string]$Text) {
     $escaped = ($Text -replace ' ', '%s') -replace '([&|<>;()$`\\"''])', '\$1'
-    Adb shell input text $escaped | Out-Null
+    Adb-Ok shell input text $escaped | Out-Null
 }
-function Clear-Field { Adb shell input keyevent KEYCODE_MOVE_END | Out-Null; Adb shell input keyevent (@(67) * 40) | Out-Null }
-function Hide-Keyboard { Adb shell input keyevent 111 | Out-Null }   # ESC closes the IME without leaving the screen
-function Back { Adb shell input keyevent 4 | Out-Null }
-function Swipe-Up([int]$Distance = 900) { Adb shell input swipe 540 1700 540 (1700 - $Distance) 350 | Out-Null }
-function Swipe-Down([int]$Distance = 900) { Adb shell input swipe 540 700 540 (700 + $Distance) 350 | Out-Null }
+function Clear-Field { Adb-Ok shell input keyevent KEYCODE_MOVE_END | Out-Null; Adb-Ok shell input keyevent (@(67) * 40) | Out-Null }
+function Hide-Keyboard { Adb-Ok shell input keyevent 111 | Out-Null }   # ESC closes the IME without leaving the screen
+function Back { Adb-Ok shell input keyevent 4 | Out-Null }
+function Swipe-Up([int]$Distance = 900) { Adb-Ok shell input swipe 540 1700 540 (1700 - $Distance) 350 | Out-Null }
+function Swipe-Down([int]$Distance = 900) { Adb-Ok shell input swipe 540 700 540 (700 + $Distance) 350 | Out-Null }
 
 # Scrolls up to $Max times until $Pattern is visible.
 function Scroll-To([string]$Pattern, [int]$Max = 8) {
@@ -76,7 +86,27 @@ function Scroll-To([string]$Pattern, [int]$Max = 8) {
 }
 
 function Save-Screen([string]$Path) {
-    Adb shell screencap -p /sdcard/shot.png | Out-Null
-    Adb pull /sdcard/shot.png $Path 2>&1 | Out-Null
+    Adb-Ok shell screencap -p /sdcard/shot.png | Out-Null
+    Adb-Ok pull /sdcard/shot.png $Path | Out-Null
     Adb shell rm /sdcard/shot.png | Out-Null
+    if (-not (Test-Path -LiteralPath $Path) -or (Get-Item -LiteralPath $Path).Length -lt 1000) { throw "SCREENSHOT_MISSING: $Path" }
+}
+
+# 14/11: a screenshot that is (almost) one colour - white, black or the Flutter splash background - means the display
+# did not draw the app. Samples a 24x48 grid; fewer than $MinColours distinct colours fails. This proves "something
+# varied was drawn", NOT that the right screen was drawn: callers still look at the image and check the UI dump.
+function Test-ScreenDrawn([string]$Path, [int]$MinColours = 12) {
+    Add-Type -AssemblyName System.Drawing
+    $bmp = [Drawing.Bitmap]::FromFile($Path)
+    try {
+        $seen = [Collections.Generic.HashSet[int]]::new()
+        for ($i = 1; $i -le 24; $i++) {
+            for ($j = 1; $j -le 48; $j++) {
+                $c = $bmp.GetPixel([int]($bmp.Width * $i / 25), [int]($bmp.Height * $j / 49))
+                # Quantise so anti-aliasing noise does not count as content.
+                [void]$seen.Add((($c.R -shr 4) -shl 8) -bor (($c.G -shr 4) -shl 4) -bor ($c.B -shr 4))
+            }
+        }
+        return $seen.Count -ge $MinColours
+    } finally { $bmp.Dispose() }
 }
