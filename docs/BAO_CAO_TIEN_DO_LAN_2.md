@@ -61,29 +61,42 @@ tra, chấm điểm vẫn trên LMS; ứng dụng chỉ mở đúng bài trên L
   6. Chip "Trung bình" trông như nút bấm: nay là dòng "Xếp loại dự kiến: …".
   7. (Khi viết test giảng viên) `setState` trả về Future ở 4 chỗ: ghi chú không tải lại sau khi đóng màn ghi chú, nút "Thử lại"
      báo lỗi ở bản debug. Đã sửa, có test.
+  8. (Khi đăng nhập một tài khoản ngoài 4 tài khoản demo) Tổng quan ghi "1 khóa Xanh": nay "1 học phần Xanh"; phép quét thuật
+     ngữ nay quét cả các tệp model (tìm thêm 2 chuỗi).
+- **14/11 chiều, độ tin cậy của kiểm thử:** runner E2E đối chiếu từng tình huống với nguồn độc lập (DB, dữ liệu API thô tính
+  lại), kiểm exit code của psql/ADB, không còn coi kết quả rỗng là "không đổi", lưu ảnh riêng từng lượt và loại ảnh trắng/đóng
+  băng. Tài khoản thử cho **toàn bộ** người dùng hợp lệ (2.930), mỗi lần đăng nhập máy chủ kiểm lại trong DB.
+- **Dữ liệu cá nhân:** không còn MSSV, tên đăng nhập hay id người dùng thật trong các tệp thuộc Git (quét 599 tệp: 0); tài liệu
+  dùng bí danh SV-A, SV-B, SV-C, GV-A. Các commit cũ vẫn còn, không viết lại lịch sử.
 
 ### 5.3 Số liệu (nguồn và phạm vi)
 
 | Số liệu | Giá trị | Nguồn, phạm vi |
 |---|---|---|
-| Kiểm thử backend | 387 lượt chạy: 386 đạt, 0 không đạt, 1 bỏ qua | `.\tools\Test-Backend.ps1` (mvn clean test), 14/11 |
-| Kiểm thử ứng dụng | 426/426 bản gọn, 426/426 bản đầy đủ; `flutter analyze` không có vấn đề | `flutter test --machine --coverage`, `flutter test --dart-define=APP_MODE=day_du`, 14/11, commit abc0aed |
-| E2E trên máy ảo, 7 tình huống | 3 lượt cuối (bc1–3) trên APK cuối: mỗi lượt 7/7 PASS, 0 lần chạm lại | `tools\Run-E2E.ps1`, `D:\DLU-LMS\RealData\e2e\bc1..3-14-11\result.json`; lịch sử đầy đủ (cả lượt hỏng) ở `BAO_CAO_KIEM_THU.md` mục 9 |
-| Độ bao phủ màn giảng viên | `teacher_gon.dart` 96,3% (trước 59,5%) | lcov của lần chạy 426/426 |
-| Độ chính xác cảnh báo (tập CHÍNH, mốc 1/3) | mức Đỏ không đạt 65,2% so với tỉ lệ chung 18,9% | `DANH_GIA_DO_CHINH_XAC.md`, lần chạy 13/11 trên bản sao |
-| Dự báo qua môn (tập CHÍNH) | Chắc qua 0 em không đạt (0/6 ở mốc 1/3, 0/8 ở mốc 1/2) | `DANH_GIA_DO_CHINH_XAC.md`, chạy lại 14/11 |
+| Kiểm thử backend | 393 lượt chạy: 392 đạt, 0 không đạt, 1 bỏ qua | `.\tools\Test-Backend.ps1 -Package` (mvn clean package), 14/11 chiều |
+| Kiểm thử ứng dụng | 430/430 bản gọn, 430/430 bản đầy đủ; `flutter analyze` không có vấn đề | `flutter test --machine --coverage`, `--dart-define=APP_MODE=day_du`, commit 286c78c |
+| Kiểm thử công cụ DB của runner | 10/10 | `tools\e2e\Test-DbCheck.ps1` (psql giả, không đụng DB) |
+| E2E trên máy ảo, 7 tình huống | 3 lượt nghiệm thu nt1–3 trên APK cuối: mỗi lượt 7/7 PASS, 0 chạm/gõ lại | `tools\Run-E2E.ps1` (e2e-3), `D:\DLU-LMS\RealData\e2e\nt1..3-14-11\result.json`; lịch sử đầy đủ (cả lượt hỏng) ở `BAO_CAO_KIEM_THU.md` mục 9 |
+| Độ bao phủ dòng | `teacher_gon.dart` 96,3% (trước 59,5%); `student_gon.dart` 80,8% (trước 76,8%) | lcov của lần chạy 430/430 |
+| Độ chính xác cảnh báo (tập CHÍNH, mốc 1/3) | mức Đỏ không đạt 65,2% so với tỉ lệ chung 18,9% | `DANH_GIA_DO_CHINH_XAC.md`, 8 khóa, 280 lượt SV, lần chạy 13/11 trên bản sao |
+| Dự báo qua môn (tập CHÍNH) | Chắc qua 0 em không đạt (0/6 ở mốc 1/3, 0/8 ở mốc 1/2) | `DANH_GIA_DO_CHINH_XAC.md`, chạy lại 14/11; mẫu nhỏ, không phải bảo đảm cho mọi sinh viên |
 | Số lần bấm trước → sau | điểm cần đạt 4 → 2; GPA nếu được B rồi xóa 6 → 3; GV: ai cần giúp 3 → 0 | widget test `gon_mode_test.dart` nhóm "Số lần bấm"; "trước" là bản đầy đủ |
-| Thời gian mở màn (máy ảo) | xem 6.2 | `Run-E2E.ps1`, cận trên, sai số khoảng 2,3 giây |
-| Tài khoản thử | 4 tài khoản theo kịch bản (3 SV, 1 GV) trong `AUTH_REAL`; `app.user_accounts` chưa có trên cụm chính | `.local\backend.json` (git bỏ qua); 2.930 người dùng hợp lệ (2.906 SV, 24 GV) đo trên bản sao 14/11 |
-| Khoa khác (v2) | trên bản sao: 2.989 học phần, 45.577 dòng ghi danh; 19/19 học kỳ vẫn khớp | `StudentTermV2RealIT` trên bản sao 14/11; chưa có trên cụm chính |
+| Thời gian mở màn (máy ảo) | xem 6.2 | `Run-E2E.ps1`, cận trên, độ phân giải khoảng 2,3 giây |
+| Người dùng hợp lệ | 2.930 (2.906 SV có MSSV 7 chữ số duy nhất và đang ghi danh; 24 GV đang dạy) trên 2.996 người dùng | truy vấn tổng hợp trên `lms_mobile_group_real`, 14/11 |
+| Đã cấu hình tài khoản thử | 2.930/2.930 (tệp local, `DEMO_MODE`); hash khớp 2.930/2.930 | `.\tools\Demo-Accounts.ps1 -Check` |
+| Đã kiểm chứng đăng nhập | API: 2.930/2.930 (2.906 SV, 24 GV); giao diện máy ảo: 4 tài khoản (1 SV + 1 GV của kịch bản, 1 SV + 1 GV khác) | `.\tools\Verify-DemoAccounts.ps1`; `Run-E2E.ps1` (nt1–3, nt-khac) |
+| Khoa khác (v2) | trên bản sao: 2.989 học phần, 45.577 dòng ghi danh; 19/19 học kỳ vẫn khớp | `StudentTermV2RealIT` trên bản sao 14/11; **chưa có trên cụm chính** |
 
 ### 5.4 Chưa xong (nêu thẳng)
 
-- `lms_mobile_group_real_v2` và bảng `app.user_accounts` trên cụm chính: cần quyền quản trị PostgreSQL (owner chạy
-  `.\tools\Import-RealDataV2.ps1`, `.\tools\Test-RealV2.ps1`, `.\tools\Apply-UserAccounts.ps1`). Ứng dụng vẫn dùng `lms_mobile_group_real`.
+- **BLOCKED: thiếu credential quản trị PostgreSQL** cho thao tác tạo `lms_mobile_group_real_v2` và bảng `app.user_accounts` trên
+  cụm chính. Ứng dụng vẫn dùng `lms_mobile_group_real`; tài khoản thử dùng tệp local thay cho bảng. Bước tối thiểu: owner chạy
+  `.\tools\Set-PgAdminCredential.ps1` (gõ mật khẩu postgres một lần vào ô ẩn); sau đó `.\tools\Complete-AdminSteps.ps1 -NonInteractive`.
+- 66 người dùng không có tài khoản thử: 52 SV không có MSSV 7 chữ số hợp lệ, 14 người không có vai trò SV hay GV
+  (14 SV đồng thời là GV được cấp tài khoản GV). Không ai bị xóa hay khóa.
 - Chưa thử trên điện thoại thật; chưa có kết quả Vương và Luật tự thử 6 việc.
-- (Đã xong) độ bao phủ màn giảng viên: 96,3%. Khi viết test đã phát hiện và sửa lỗi: quay lại từ màn ghi chú và nút "Thử lại"
-  (3 màn) gọi `setState` trả về Future, bản debug báo lỗi và không tải lại.
+- Phép kiểm điểm cần đạt trên máy ảo rơi vào học phần chưa có bài nào được chấm (cần = ngưỡng qua): trường hợp có điểm được
+  kiểm bằng unit test và đánh giá độ chính xác, chưa bằng E2E.
 
 ## 6. Demo sản phẩm (5 phút, máy ảo Android)
 
@@ -92,7 +105,7 @@ tra, chấm điểm vẫn trên LMS; ứng dụng chỉ mở đúng bài trên L
 Chuẩn bị: `.\tools\Start-Demo.ps1 -Database real` (PostgreSQL, máy chủ, máy ảo, cài APK). Người demo tự gõ mật khẩu thử.
 Không bấm Gửi, Nhắc N SV hay Xuất CSV. Chi tiết từng câu nói: `docs/KICH_BAN_DEMO_90_GIAY.md`.
 
-| Phút | Vai trò | Thao tác | Ảnh (ngoài Git, `D:\DLU-LMS\RealData\screens\gon\`) |
+| Phút | Vai trò | Thao tác | Ảnh (ngoài Git, `D:\DLU-LMS\RealData\screens\gon\nt1-14-11\`) |
 |---|---|---|---|
 | 0:00–0:30 | Sinh viên | Đăng nhập bằng MSSV; Tổng quan: cảnh báo cao nhất, nguyên nhân, việc ưu tiên | `01-sv-tong-quan.png` |
 | 0:30–1:15 | Sinh viên | Chạm cảnh báo: "Vì sao ở mức này", "Làm gì để lên mức tốt hơn" | `02-sv-vi-sao.png` |
@@ -103,35 +116,37 @@ Không bấm Gửi, Nhắc N SV hay Xuất CSV. Chi tiết từng câu nói: `do
 | 3:30–4:15 | Giảng viên | Chi tiết một em mức Đỏ; Nhắc riêng → đọc lời soạn sẵn → **Hủy** | `08-gv-chi-tiet.png`, `09-gv-nhac-rieng.png` |
 | 4:15–5:00 | Giảng viên | Dự báo qua môn: các nhóm, "Chưa có điểm" | `10-gv-du-bao.png` |
 
-Ảnh chụp từ APK cuối (`dfbfe8a3…`), lượt E2E `bc1-14-11`. Ảnh giảng viên chụp khi đã bật Chế độ trình chiếu, runner kiểm không
-còn số 7 chữ số trên màn. Ảnh sinh viên là dữ liệu của chính thành viên nhóm (không có tên, không có MSSV trên màn).
+Ảnh chụp từ APK cuối (`42d651ed…`, commit 286c78c), lượt E2E `nt1-14-11` (mỗi lượt nt1–3 có thư mục ảnh riêng). Ảnh giảng
+viên chụp khi đã bật Chế độ trình chiếu, runner kiểm không còn số 7 chữ số trên màn. Ảnh sinh viên là dữ liệu của chính thành viên
+nhóm (không tên, không MSSV trên màn). Runner loại ảnh trùng ảnh trước và ảnh gần như một màu (màn không vẽ); đó không phải bằng
+chứng màn vẽ đúng, nên ảnh đã được xem lại bằng mắt.
 
 ### 6.2 Thời gian mở màn trên máy ảo
 
 Phương pháp: `Run-E2E.ps1` đo từ lúc chạm đến lúc `uiautomator dump` đầu tiên thấy nội dung chính của màn. Mỗi lần dump mất
 2,2–2,4 giây, nên số dưới đây là **cận trên** với độ phân giải khoảng 2,3 giây (màn sẵn sàng ngay ở lần dump đầu vẫn ghi ~2,3 s).
-Không phải thời gian API. "Lần đầu" là lượt đầu tiên sau khi bật máy chủ (`chot1`, APK 63afdceb, cùng mã tải dữ liệu của các màn này); "lần sau" là
-trung vị 3 lượt cuối `bc1–3` (APK cuối dfbfe8a3).
-Máy ảo Pixel x86_64 trên máy của nhóm, máy chủ local; điện thoại thật chưa đo.
+Không phải thời gian API. "Lần đầu" là lượt nt1 (lượt đầu sau khi bật máy chủ); "lần sau" là nt2 và nt3. Cùng máy ảo, cùng APK
+`42d651ed`, cùng máy chủ local, `DEMO_MODE` bật. Không so với các lần đo cũ (khác APK và runner). Điện thoại thật chưa đo.
 
-| Màn | Lần đầu (ms) | Lần sau (ms) |
-|---|---:|---:|
-| Đăng nhập sinh viên → Tổng quan | 5.734 | 5.521 |
-| Chi tiết cảnh báo | 2.357 | 2.365 |
-| Tab Điểm cần đạt | 5.668 | 4.651 |
-| Tab GPA dự kiến | 7.642 | 7.357 |
-| Tab Cá nhân | 4.553 | 4.559 |
-| Đăng nhập giảng viên → Cần hỗ trợ | 11.891 | 4.978 |
-| Chi tiết sinh viên (giảng viên) | 2.362 | 2.372 |
-| Mở Nhắc riêng | 4.652 | 4.531 |
-| Tab Dự báo qua môn | 8.532 | 4.928 |
+| Màn | Lần đầu nt1 (ms) | nt2 (ms) | nt3 (ms) |
+|---|---:|---:|---:|
+| Đăng nhập sinh viên → Tổng quan | 5.740 | 6.506 | 5.935 |
+| Chi tiết cảnh báo | 2.460 | 2.552 | 2.440 |
+| Tab Điểm cần đạt | 6.205 | 4.830 | 4.736 |
+| Tab GPA dự kiến | 7.501 | 7.353 | 7.382 |
+| Tab Cá nhân | 4.598 | 4.585 | 4.621 |
+| Đăng nhập giảng viên → Cần hỗ trợ | 11.934 | 5.086 | 4.982 |
+| Chi tiết sinh viên (giảng viên) | 2.349 | 2.355 | 2.355 |
+| Mở Nhắc riêng | 4.636 | 4.631 | 4.626 |
+| Tab Dự báo qua môn | 8.937 | 4.965 | 5.087 |
 
 ## 7. Việc tiếp theo
 
 Đây là kế hoạch, chưa phải việc đã làm.
 
-- **Tiến (nhóm trưởng):** chạy `Import-RealDataV2.ps1` + `Test-RealV2.ps1` trên cụm chính và quyết định bật v2; tạo bảng
-  `app.user_accounts` khi cô hướng dẫn đồng ý; ghép slide từ `SLIDE_SO_LIEU.md`; chạy lại E2E trước buổi báo cáo.
+- **Tiến (nhóm trưởng):** chạy `Set-PgAdminCredential.ps1` (một lần) để agent hoàn tất v2 và `app.user_accounts`
+  (`Complete-AdminSteps.ps1`); quyết định bật v2 khi `Test-RealV2` đạt 19/19; ghép slide từ `SLIDE_SO_LIEU.md`; chạy lại E2E
+  trước buổi báo cáo.
 - **Vương (phía sinh viên):** tự đăng nhập trên điện thoại thật, thử 6 việc (không quá 5 phút, không hướng dẫn trước), ghi chỗ
   khựng lại; đo thời gian mở màn trên điện thoại; rà lại câu chữ màn sinh viên.
 - **Luật (phía giảng viên):** thử luồng Cần hỗ trợ → chi tiết → Nhắc riêng → Hủy → Dự báo qua môn trên điện thoại thật; rà định

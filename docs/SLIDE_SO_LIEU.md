@@ -45,9 +45,10 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 ## 4. Kiểm thử (`docs/BAO_CAO_KIEM_THU.md`)
 
 - Lượt chạy, lấy từ log thật (14/11):
-  - backend 387 (386 đạt, 1 bỏ qua), 14/11 trưa;
-  - ứng dụng 426 (426 đạt), cả bản gọn và bản đầy đủ;
-  - E2E trên máy ảo qua giao diện thật, 7 tình huống: xem mục 5 và `BAO_CAO_KIEM_THU.md` mục 9;
+  - backend 393 (392 đạt, 1 bỏ qua), 14/11 chiều;
+  - ứng dụng 430 (430 đạt), cả bản gọn và bản đầy đủ;
+  - E2E trên máy ảo qua giao diện thật, 7 tình huống có đối chiếu độc lập (DB, dữ liệu thô tính lại): 3 lượt nghiệm thu 7/7;
+  - tài khoản thử: 2.930 người dùng hợp lệ đều đăng nhập được qua API (2.906 SV, 24 GV); giao diện đã thử 4 tài khoản;
   - `flutter analyze` không có vấn đề.
 - Trường hợp kiểm thử tiêu biểu: cảnh báo sớm 11, điểm cần đạt và GPA 9, dự báo qua môn 7. Mỗi trường hợp có đầu vào, mong đợi, thực tế và tên test.
 - Độ bao phủ dòng:
@@ -79,7 +80,7 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 
 ## 5. Ảnh chụp và thời gian mở màn (14/11, MÁY ẢO, đăng nhập qua giao diện; chưa thử trên điện thoại thật)
 
-Ảnh mới: `D:\DLU-LMS\RealData\screens\gon\01..10-*.png`, APK `dfbfe8a3…`, lượt `bc1-14-11` của `tools\Run-E2E.ps1`:
+Ảnh mới: `D:\DLU-LMS\RealData\screens\gon\nt1-14-11\01..10-*.png` (nt2, nt3 có bộ riêng), APK `42d651ed…`, runner e2e-3:
 01 Tổng quan, 02 Vì sao, 03 Điểm cần đạt, 04 Học kỳ, 05 GPA khi chọn B, 06 Cá nhân (sinh viên);
 07 Cần hỗ trợ, 08 chi tiết sinh viên, 09 Nhắc riêng (đã Hủy), 10 Dự báo qua môn (giảng viên, Chế độ trình chiếu bật, không có số
 7 chữ số). Ảnh cũ ở các thư mục con. Thời gian mở màn mới (cận trên, độ phân giải ~2,3 s): `BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2.
@@ -110,6 +111,6 @@ Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứn
 ## 6. APK
 
 `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, bản gọn, SHA-256
-`dfbfe8a3cb1347cd0c21c6d984426524176a0ccefffff69f805b45a06e4892f8` (14/11 trưa, commit abc0aed: các sửa sau khi chạy máy ảo).
-Các bản trước ở `prev-63afdceb\`, `prev-41c29561\`, `prev-3c67e409\`, `prev-c0614452\`, `prev-eaf36ce3\`.
+`42d651edd29b14d1f504cd10cb67e2147810885e9ea18a778311ef10b1d8b3c2` (14/11 chiều, build từ commit 286c78c, cây sạch).
+Các bản trước ở `prev-dfbfe8a3\`, `prev-63afdceb\`, `prev-41c29561\`, `prev-3c67e409\`, `prev-c0614452\`, `prev-eaf36ce3\`.
 Ảnh ở mục 5 chụp bằng bản eaf36ce3; bản mới khác ở chữ (thuật ngữ) và nhãn đăng nhập khi bật DEMO_MODE.

@@ -1443,3 +1443,10 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
   "Xếp loại dự kiến", setState trả Future (4 chỗ). Script quản trị đọc pgpass, -NonInteractive không treo.
 - Gate: mvn 387 (1 bỏ qua); flutter 426/426 ×2; E2E bc1–3 7/7 ×3; APK dfbfe8a3 (commit abc0aed).
 - NOT_RUN trên 55432: Import-RealDataV2, Test-RealV2, Apply-UserAccounts (thiếu credential quản trị). Không push.
+
+## 2026-11-14 chiều (Claude Code) — nghiệm thu trọn đợt; xem docs/BAO_CAO_HOAN_THIEN_THU3.md
+
+- Tài khoản thử cho 2.930/2.930 người dùng hợp lệ bằng tệp local (DEMO_MODE), DB kiểm lại mỗi lần đăng nhập; API 2.930/2.930.
+- Runner e2e-3 đối chiếu độc lập; DbCheck chặt (10/10 test). E2E nt1–3: 7/7 ×3 trên APK 42d651ed (commit 286c78c).
+- Gate: mvn 393 (1 bỏ qua), flutter 430/430 ×2, analyze sạch. Bỏ định danh thật khỏi Git (lịch sử cũ giữ nguyên).
+- BLOCKED (credential quản trị PostgreSQL): v2 và app.user_accounts trên 55432; gỡ bằng tools\Set-PgAdminCredential.ps1. Không push.

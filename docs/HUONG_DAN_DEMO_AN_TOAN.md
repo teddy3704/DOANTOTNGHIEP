@@ -16,64 +16,58 @@ cd D:\DLU-LMS-Group
   Bản đầy đủ: thêm `--dart-define=APP_MODE=day_du`.
 - Người demo tự gõ mật khẩu trên điện thoại. Không đọc mật khẩu lên, không để mật khẩu trong tệp trình chiếu.
 
-## 1b. Máy ảo và tài khoản đang dùng (14/11, đã kiểm chứng)
+## 1b. Máy ảo và tài khoản đang dùng (14/11 chiều, đã kiểm chứng)
 
 ```powershell
 cd D:\DLU-LMS-Group
+$env:DEMO_MODE = 'on'                          # tài khoản thử cho mọi người dùng hợp lệ (tệp local); tắt thì chỉ AUTH_REAL
 .\tools\Start-Demo.ps1 -Database real          # PostgreSQL + máy chủ + máy ảo DLU_LMS_Pixel + cài APK nếu khác SHA-256
 $env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'   # chỉ trong cửa sổ này; không ghi vào tệp
-.\tools\Run-E2E.ps1 -RunLabel kiem-tra          # tùy chọn: 7 tình huống qua giao diện thật (≈3 phút), bằng chứng ở RealData\e2e
+.\tools\Run-E2E.ps1 -RunLabel kiem-tra -Screens # 7 tình huống qua giao diện thật (≈4 phút); bằng chứng ở RealData\e2e\kiem-tra
 .\tools\Stop-Demo.ps1 -KeepPostgres             # khi xong (giữ PostgreSQL)
 ```
 
-- Đăng nhập hiện dùng khối `AUTH_REAL` trong `.local\backend.json` (BCrypt, git bỏ qua): 4 tài khoản của kịch bản (3 sinh viên
-  bằng MSSV, 1 giảng viên bằng tên đăng nhập LMS), đã xác minh có trong `lms_mobile_group_real`, không bị xóa hay khóa, đúng vai trò.
-  Mật khẩu thử do owner chỉ định; đặt lại bằng `tools\Set-DemoPasswords.ps1 -Database real -Logins ... -PasswordFile <tệp tạm ngoài repo>`.
+- **Hai nơi tài khoản**, cùng mật khẩu thử của owner, đều BCrypt, đều ngoài Git:
+  - `AUTH_REAL` trong `.local\backend.json`: 4 tài khoản của kịch bản (SV-A, SV-B, SV-C bằng MSSV; GV-A bằng tên đăng nhập LMS),
+    dùng được cả khi `DEMO_MODE` tắt.
+  - `.local\demo-accounts-lms_mobile_group_real.json` (chỉ khi `DEMO_MODE` bật): **2.930 người dùng hợp lệ** của dữ liệu
+    (2.906 sinh viên có MSSV 7 chữ số duy nhất và đang ghi danh; 24 giảng viên đang dạy). Mỗi lần đăng nhập máy chủ kiểm lại trong
+    DB: còn tồn tại, không bị xóa/khóa, mã vẫn là MSSV/username của người đó, vẫn đúng vai trò. Không có trong tệp: 52 sinh viên
+    không có MSSV hợp lệ, 14 người không có vai trò sinh viên/giảng viên.
+- Kiểm tra / tạo bổ sung / thu hồi tệp: `.\tools\Demo-Accounts.ps1 -Check | -Init | -Revoke` (tự chọn tệp khi chưa có bảng
+  `app.user_accounts`; `-Store File|Table` để chọn rõ). `-Init` cần `DEMO_MODE=on`, `DLU_TEST_PASSWORD` và
+  `DEMO_PASSWORD_POLICY=local-test` cho mật khẩu chỉ có số; chạy lại chỉ thêm người thiếu, giữ hash đã đúng.
+- Kiểm chứng đăng nhập mọi tài khoản qua API: `.\tools\Verify-DemoAccounts.ps1` (14/11: 2.930/2.930).
+- Màn đăng nhập ghi "Chế độ thử nghiệm cho hội đồng" khi `DEMO_MODE` bật.
 - Màn giảng viên: bật **Tài khoản › Chế độ trình chiếu** trước khi chiếu hoặc chụp ảnh.
-- Nếu ảnh chụp màn hình giống hệt nhau (màn máy ảo không vẽ lại, gặp 14/11): `Stop-Demo.ps1 -KeepPostgres` rồi chạy lại Start-Demo.
-  Không dùng `-gpu swiftshader_indirect` (Flutter không vẽ được).
-- Phương án dự phòng: `-Database real` là mặc định. `-Database real_v2` chỉ dùng sau khi owner tạo v2 trên cụm chính và
-  `.\tools\Test-RealV2.ps1` báo 19/19 học kỳ khớp.
-- Các script quản trị (`Apply-UserAccounts`, `Import-RealDataV2`, `Apply-RealViews`) đọc PGPASSFILE, `%APPDATA%\postgresql\pgpass.conf`
-  hoặc PGPASSWORD có sẵn; không có thì hỏi ở ô ẩn (cửa sổ thường) hoặc báo `PG_ADMIN_CREDENTIAL_MISSING` (chạy tự động).
+- Nếu ảnh chụp giống hệt nhau hoặc trắng (màn máy ảo không vẽ, gặp 14/11; runner báo `SCREENSHOT_STALE`/`SCREENSHOT_BLANK`):
+  `Stop-Demo.ps1 -KeepPostgres` rồi chạy lại Start-Demo. Không dùng `-gpu swiftshader_indirect` (Flutter không vẽ được).
+- Phương án dự phòng: `-Database real` là mặc định. `-Database real_v2` chỉ sau khi v2 có trên cụm chính và `Test-RealV2.ps1` đạt.
 
-## 2. Tài khoản thử cho hội đồng (cập nhật 14/11)
+### Gỡ blocker quyền quản trị PostgreSQL (v2 và bảng `app.user_accounts`)
 
-**Chỉ bật khi cô hướng dẫn đã đồng ý** cho hội đồng đăng nhập bằng tài khoản thật trong dữ liệu, **chỉ trên máy của nhóm**,
-và **xong buổi thì chạy `-Revoke`**.
-
-- Sinh viên đăng nhập bằng **MSSV** (`lms."user".idnumber`), giảng viên bằng **tên đăng nhập LMS**. Một mật khẩu chung do owner đặt.
-- Chỉ người dùng có trong dữ liệu, **không bị xóa, không bị khóa**; máy chủ kiểm lại điều này ở mỗi lần đăng nhập.
-  Trên bản sao dữ liệu (14/11) có 2.930 người dùng hợp lệ: 2.906 sinh viên, 24 giảng viên. Muốn ít hơn thì dùng `-Logins`.
-- Bảng `app.user_accounts` (vùng `app`, không phải `lms`): `user_id`, `login`, `password_hash` (BCrypt), `role`.
-- Máy chủ chỉ đọc bảng này khi `DEMO_MODE` bật. Tắt thì đăng nhập như cũ (`.local\backend.json`).
-- Khi bật, màn đăng nhập ghi **"Chế độ thử nghiệm cho hội đồng"**.
-- Bảo vệ giữ nguyên: khóa tạm 15 phút sau 5 lần sai; JSON Web Token 1 giờ; 403 khi xem dữ liệu người khác;
-  giảng viên chỉ thấy lớp mình dạy; không ghi mật khẩu hay mã đăng nhập ra log.
-
-### Bật (owner, khi cô hướng dẫn đồng ý)
+BLOCKED: thiếu credential quản trị PostgreSQL cho thao tác tạo `lms_mobile_group_real_v2` và bảng `app.user_accounts` trên cụm
+55432. Bước tối thiểu của owner, một lần, trong cửa sổ PowerShell thường (không gửi mật khẩu qua chat):
 
 ```powershell
-cd D:\DLU-LMS-Group
-.\tools\Apply-UserAccounts.ps1                       # MỘT lần: tạo bảng app.user_accounts (gõ mật khẩu postgres ở ô ẩn)
-.\tools\Test-Backend.ps1 -Package                     # JAR backend mới (có DemoAccountsCli)
-$env:DEMO_MODE = 'on'                                 # mặc định tắt; khi tắt, -Init từ chối chạy
-$env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'     # 8–128 ký tự, có chữ và số; không dùng mật khẩu thật
-.\tools\Demo-Accounts.ps1 -Init                       # khoảng 2–3 phút (BCrypt từng dòng); chỉ in số tổng
-.\tools\Demo-Accounts.ps1 -Check                      # "Tài khoản thử trong app.user_accounts: N (…); còn đăng nhập được: N."
-.\tools\Stop-Demo.ps1; .\tools\Start-Demo.ps1 -PhysicalDevice   # chạy trong CÙNG cửa sổ có DEMO_MODE=on
+.\tools\Set-PgAdminCredential.ps1                     # gõ mật khẩu postgres vào ô ẩn -> %APPDATA%\postgresql\pgpass.conf (chỉ user hiện tại)
 ```
 
-Chỉ mở cho vài tài khoản: `.\tools\Demo-Accounts.ps1 -Init -Logins SV-A,GV-A`.
+Sau đó agent (hoặc owner) chạy `.\tools\Complete-AdminSteps.ps1 -NonInteractive`: tạo v2 nếu chưa có (không DROP/-Recreate),
+`Test-RealV2.ps1` (19/19), migration `app.user_accounts`, `Demo-Accounts -Check -Store Table`. Gỡ credential: xóa dòng tương ứng
+trong `%APPDATA%\postgresql\pgpass.conf`.
 
-### Thu hồi (ngay sau buổi)
+## 2. Thu hồi tài khoản thử (sau buổi bảo vệ)
 
 ```powershell
-.\tools\Demo-Accounts.ps1 -Revoke                     # xóa toàn bộ dòng trong app.user_accounts
-.\tools\Demo-Accounts.ps1 -Check                      # phải là 0
-Remove-Item Env:DEMO_MODE, Env:DLU_TEST_PASSWORD
-.\tools\Stop-Demo.ps1; .\tools\Start-Demo.ps1 -PhysicalDevice   # màn đăng nhập không còn dòng "Chế độ thử nghiệm…"
+.\tools\Demo-Accounts.ps1 -Revoke                     # xóa tệp tài khoản thử (hoặc mọi dòng app.user_accounts với -Store Table)
+.\tools\Demo-Accounts.ps1 -Check                      # phải là 0 đã cấu hình
+Remove-Item Env:DEMO_MODE, Env:DLU_TEST_PASSWORD, Env:DEMO_PASSWORD_POLICY -ErrorAction SilentlyContinue
+.\tools\Stop-Demo.ps1; .\tools\Start-Demo.ps1         # màn đăng nhập không còn dòng "Chế độ thử nghiệm…"
 ```
+
+Bảo vệ giữ nguyên ở mọi chế độ: khóa tạm 15 phút sau 5 lần sai; JSON Web Token 1 giờ; 403 khi xem dữ liệu người khác; giảng viên
+chỉ thấy lớp mình dạy; không ghi mật khẩu hay mã đăng nhập ra log.
 
 ## 3. Bảo vệ dữ liệu khi trình chiếu
 

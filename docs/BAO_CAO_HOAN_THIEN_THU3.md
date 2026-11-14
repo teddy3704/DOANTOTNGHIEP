@@ -1,17 +1,17 @@
-# Báo cáo hoàn thiện cho buổi Thứ Ba 17/11 (làm ngày 14/11)
+# Báo cáo hoàn thiện cho buổi Thứ Ba 17/11 (cập nhật 14/11 chiều) — HOÀN THÀNH MỘT PHẦN
 
-1. **Đã làm (commit cục bộ, không push):** fbcaa80 script quản trị đọc pgpass/không treo + chính sách mật khẩu thử local; e3c4953, 17ae431 sửa lỗi thấy trên máy ảo (dự báo "Chưa có điểm", GPA ≤ thang 4, ẩn "Chế độ demo", Tổng quan 3 thẻ, tên học phần đầy đủ, "Xếp loại dự kiến") + runner E2E; 6a860ee, commit cuối runner; abc0aed sửa `setState` trả Future + 7 test giảng viên; commit tài liệu cuối.
-2. **Test:** backend 387 lượt (386 đạt, 0 không đạt, 1 bỏ qua); Flutter 426/426 bản gọn + 426/426 bản đầy đủ, analyze sạch; độ bao phủ màn giảng viên 96,3% (trước 59,5%), sinh viên 80,8%; AccuracyBacktestIT chạy lại trên bản sao: đạt.
-3. **E2E máy ảo (7 tình huống, đăng nhập qua giao diện):** 3 lượt cuối bc1/bc2/bc3 = 7/7, 7/7, 7/7 PASS, 0 chạm lại. Lượt hỏng giữ trong lịch sử: run0 (lỗi runner), chot3 (chạm tab không nhận), final1 (mã đăng nhập cũ còn trong ô) — `docs/BAO_CAO_KIEM_THU.md` mục 9.
-4. **APK:** `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, SHA-256 `dfbfe8a3cb1347cd0c21c6d984426524176a0ccefffff69f805b45a06e4892f8` (commit abc0aed).
-5. **Database:** ứng dụng dùng `lms_mobile_group_real` (cụm 55432). **v2 chưa bật**: chưa tạo được trên cụm chính vì thiếu quyền quản trị PostgreSQL; trên bản sao: 2.989 học phần, 45.577 dòng ghi danh, 19/19 học kỳ khớp.
-6. **Tài khoản:** `AUTH_REAL` 4 tài khoản theo kịch bản (3 SV, 1 GV), mật khẩu thử của owner (BCrypt), đã xác minh trong dữ liệu. `Demo-Accounts -Check`: chưa có bảng `app.user_accounts` (cần quyền quản trị); trên bản sao 2.930 người dùng hợp lệ (2.906 SV, 24 GV).
-7. **Ảnh và thời gian:** `D:\DLU-LMS\RealData\screens\gon\01..10-*.png` (đã tự xem; ảnh GV ẩn danh "SV nn"). Thời gian mở màn: `Run-E2E.ps1` (chạm → `uiautomator dump` thấy nội dung), cận trên, độ phân giải ~2,3 s; bảng ở `BAO_CAO_TIEN_DO_LAN_2.md` 6.2.
-8. **Dữ liệu trùng:** đã xóa `RealData\Data_11-2026\tu-repo-20261114` sau khi 20 tệp khớp SHA-256 và bản quiz đang dùng đã làm trống password/subnet (0/150 dòng).
-9. **Blocker còn lại:** (a) tạo v2 và `app.user_accounts` trên 55432 cần owner gõ mật khẩu postgres hoặc có pgpass; (b) emulator từng đóng băng màn hình (đã có kiểm `SCREENSHOT_STALE`); (c) thời gian đo là cận trên, chưa có số đo trên điện thoại.
-10. **Cần điện thoại/người:** đo trên điện thoại thật; Vương thử 6 việc phía sinh viên, Luật phía giảng viên (chưa làm, không có kết quả).
-11. **Lệnh đã kiểm chứng để mở lại demo:**
-    `cd D:\DLU-LMS-Group; .\tools\Start-Demo.ps1 -Database real`
-    `$env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'; .\tools\Run-E2E.ps1 -RunLabel kiem-tra` (tùy chọn)
-    `.\tools\Stop-Demo.ps1 -KeepPostgres`
-12. **Trạng thái khi dừng:** PostgreSQL chính 55432 đang chạy; backend, máy ảo, daemon Gradle/Kotlin và cụm sao chép đã tắt.
+1. **Lỗi đã sửa / việc đã làm (commit cục bộ, không push):** 71094c9 tài khoản thử cho mọi người dùng hợp lệ (tệp local, DEMO_MODE, DB kiểm lại mỗi lần đăng nhập) + DbCheck chặt cho runner; 36123a9 runner e2e-3 đối chiếu độc lập; 4d4a9a5 bỏ định danh thật khỏi Git; 97444c0 bước gỡ blocker quản trị; 286c78c sửa "1 khóa Xanh" → "học phần" + quét thuật ngữ cả model; trước đó (14/11 sáng–trưa) e3c4953, 17ae431, abc0aed.
+2. **Gate:** backend 393 lượt (392 đạt, 0 không đạt, 1 bỏ qua); Flutter 430/430 bản gọn + 430/430 bản đầy đủ, analyze sạch; Test-DbCheck 10/10; độ bao phủ màn GV 96,3%, SV 80,8%.
+3. **3 lượt E2E nghiệm thu (APK 42d651ed, runner e2e-3 @286c78c, DB lms_mobile_group_real, DEMO_MODE bật, emulator-5554):** nt1 7/7, nt2 7/7, nt3 7/7 PASS, 0 chạm/gõ lại. Lượt hỏng giữ trong lịch sử (`BAO_CAO_KIEM_THU.md` mục 9).
+4. **APK:** `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, SHA-256 `42d651edd29b14d1f504cd10cb67e2147810885e9ea18a778311ef10b1d8b3c2`, build từ commit 286c78c (cây frontend sạch, ghi trong SHA256.txt).
+5. **Bằng chứng:** `D:\DLU-LMS\RealData\e2e\nt1..3-14-11\result.json`, ảnh `D:\DLU-LMS\RealData\screens\gon\nt1..3-14-11\` (đã tự xem; ảnh GV ẩn danh); đăng nhập API `D:\DLU-LMS\RealData\verify-accounts-20261114-132259.json`.
+6. **Tài khoản:** người dùng trong dữ liệu 2.996; hợp lệ 2.930 (2.906 SV, 24 GV); đã cấu hình 2.930 (còn thiếu 0); đã kiểm chứng đăng nhập: API 2.930/2.930, giao diện 4 tài khoản (2 của kịch bản, 2 ngoài AUTH_REAL). Không cấp: 52 SV không có MSSV 7 chữ số hợp lệ, 14 người không có vai trò SV/GV. 4 tài khoản AUTH_REAL vẫn dùng được khi tắt DEMO_MODE.
+7. **Database:** ứng dụng dùng `lms_mobile_group_real`. **v2 chưa bật** (chỉ có trên bản sao: 19/19 học kỳ khớp).
+8. **BLOCKED: thiếu credential quản trị PostgreSQL** cho thao tác tạo `lms_mobile_group_real_v2` và bảng `app.user_accounts` trên cụm 55432. Bước tối thiểu: owner chạy `.\tools\Set-PgAdminCredential.ps1` (gõ mật khẩu postgres một lần vào ô ẩn); rồi `.\tools\Complete-AdminSteps.ps1 -NonInteractive`.
+9. **Hạn chế khác:** thời gian mở màn là cận trên (độ phân giải ~2,3 s, không phải thời gian API); E2E điểm cần đạt chỉ gặp trường hợp chưa có bài chấm; lịch sử Git cũ còn định danh thật (không viết lại).
+10. **Cần điện thoại/người:** đo trên điện thoại thật; Vương thử phía sinh viên, Luật phía giảng viên (chưa làm, không có kết quả).
+11. **Lệnh đã kiểm chứng:**
+    `cd D:\DLU-LMS-Group; $env:DEMO_MODE='on'; .\tools\Start-Demo.ps1 -Database real`
+    `$env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'; .\tools\Run-E2E.ps1 -RunLabel kiem-tra -Screens`
+    `.\tools\Demo-Accounts.ps1 -Check; .\tools\Verify-DemoAccounts.ps1; .\tools\Stop-Demo.ps1 -KeepPostgres`
+12. **Trạng thái khi dừng:** PostgreSQL 55432 chạy; backend, máy ảo, daemon build, cụm sao chép đã tắt; tài khoản thử giữ nguyên.

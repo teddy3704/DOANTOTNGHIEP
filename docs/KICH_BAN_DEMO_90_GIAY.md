@@ -1,6 +1,6 @@
 # Kịch bản demo (bản gọn)
 
-Chuẩn bị (14/11, đã chạy thật trên máy ảo): `.\tools\Start-Demo.ps1 -Database real` (máy ảo; điện thoại thật thì thêm
+Chuẩn bị (14/11, đã chạy thật trên máy ảo): `$env:DEMO_MODE = 'on'; .\tools\Start-Demo.ps1 -Database real` (máy ảo; điện thoại thật thì thêm
 `-PhysicalDevice`), ứng dụng đã mở, người demo tự gõ MSSV/tên đăng nhập và mật khẩu thử. Không bấm Gửi ở bất kỳ hộp nhắc nào.
 Cùng luồng này được `tools\Run-E2E.ps1` chạy tự động (7 tình huống); bản 5 phút có ảnh: `docs/BAO_CAO_TIEN_DO_LAN_2.md` mục 6.
 Số liệu cụ thể trên dữ liệu thật nằm trong `D:\DLU-LMS\RealData\kich-ban-demo-gon.txt`, ngoài repo.

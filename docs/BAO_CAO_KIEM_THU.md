@@ -9,18 +9,20 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 - **Lượt chạy (test execution):** một lần chạy một trường hợp. Chạy lại cả bộ là thêm lượt chạy, không thêm trường hợp.
 - **Kết quả:** đạt, không đạt, bỏ qua, lỗi.
 
-## Số lượt chạy (lấy từ log thật, 14/11/2026 11:30–12:35, nhánh `tinh-gon-sau-bao-ve`; backend commit cb59fca, ứng dụng commit abc0aed)
+## Số lượt chạy (lấy từ log thật, 14/11/2026 chiều, nhánh `tinh-gon-sau-bao-ve`, commit 286c78c)
 
 | Bộ | Lệnh | Nguồn số | Lượt chạy | Đạt | Không đạt | Lỗi | Bỏ qua |
 |---|---|---|---:|---:|---:|---:|---:|
-| Backend | `.\tools\Test-Backend.ps1` (`mvn clean test`) | dòng tổng của Maven Surefire trong log | 387 | 386 | 0 | 0 | 1 |
-| Ứng dụng, bản gọn (mặc định) | `flutter test --machine --coverage` | sự kiện `testDone` không ẩn | 426 | 426 | 0 | 0 | 0 |
-| Ứng dụng, bản đầy đủ | `flutter test --dart-define=APP_MODE=day_du` | dòng tổng của trình chạy | 426 | 426 | 0 | 0 | 0 |
+| Backend | `.\tools\Test-Backend.ps1 -Package` (`mvn clean package`) | dòng tổng của Maven Surefire trong log | 393 | 392 | 0 | 0 | 1 |
+| Ứng dụng, bản gọn (mặc định) | `flutter test --machine --coverage` | sự kiện `testDone` không ẩn | 430 | 430 | 0 | 0 | 0 |
+| Ứng dụng, bản đầy đủ | `flutter test --dart-define=APP_MODE=day_du` | dòng tổng của trình chạy | 430 | 430 | 0 | 0 | 0 |
 | Ứng dụng | `flutter analyze` | | — | không có vấn đề | | | |
-| E2E máy ảo (7 tình huống) | `.\tools\Run-E2E.ps1` | `D:\DLU-LMS\RealData\e2e\bc1..3-14-11\result.json` | 3 lượt cuối × 7 = 21 | 21 | 0 | 0 | 0 |
+| Công cụ DB của runner | `pwsh -File tools\e2e\Test-DbCheck.ps1` | dòng tổng của script | 10 | 10 | 0 | 0 | 0 |
+| E2E máy ảo (7 tình huống) | `.\tools\Run-E2E.ps1` (e2e-3) | `D:\DLU-LMS\RealData\e2e\nt1..3-14-11\result.json` | 3 lượt nghiệm thu × 7 = 21 | 21 | 0 | 0 | 0 |
+| Đăng nhập API mọi tài khoản thử | `.\tools\Verify-DemoAccounts.ps1` | `D:\DLU-LMS\RealData\verify-accounts-20261114-132259.json` | 2.930 | 2.930 | 0 | 0 | 0 |
 
-Thay đổi so với lần ghi 14/11 đêm: backend 384 → 387 (+3: `JdbcUserAccountStoreTest` 2, chính sách mật khẩu thử 1; test dự báo sửa
-theo nhóm "Chưa có điểm"); ứng dụng 416 → 426 (+10: đăng nhập 1, dự báo chưa có điểm 1, mục tiêu GPA 1, `teacher_gon_test.dart` 7; test cũ được sửa cho bố cục mới).
+Thay đổi so với lần ghi 14/11 trưa: backend 387 → 393 (+6: `FileUserAccountStoreTest` 3, thao tác tệp tài khoản 2,
+`DemoAccountsCliTest` 1); ứng dụng 426 → 430 (+4: quét thuật ngữ thêm 4 tệp model).
 
 - Một lượt bỏ qua của backend là kiểm thử cần cơ sở dữ liệu riêng (bật bằng biến môi trường), không phải lỗi.
 - **Không cộng thêm** số trường hợp bảo mật: chúng đã nằm trong tổng. Đếm lại 14/11 theo tên lớp (Security, Anonymizer,
@@ -145,40 +147,51 @@ Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thi
 
 ## 9. Kiểm thử đầu-cuối trên máy ảo (14/11)
 
-Công cụ: `tools\Run-E2E.ps1` + `tools\e2e\AdbUi.ps1` (ADB và `uiautomator dump`; **không phải** Flutter `integration_test`).
-Đăng nhập thật qua giao diện: runner gõ MSSV/tên đăng nhập và mật khẩu thử (đọc từ `DLU_TEST_PASSWORD` lúc chạy, không lưu, không
-biên dịch vào APK). Máy chủ local trên `lms_mobile_group_real` (cụm 55432), máy ảo `emulator-5554` (Pixel, Android x86_64).
-Không ghi gì vào dữ liệu LMS; tình huống 7 kiểm số dòng `app.notifications` và `app.teacher_notes` không đổi sau khi bấm Hủy.
+Công cụ: `tools\Run-E2E.ps1` (phiên bản e2e-3) + `tools\e2e\AdbUi.ps1` + `tools\e2e\DbCheck.ps1` (ADB và `uiautomator dump`;
+**không phải** Flutter `integration_test`). Runner gõ mã đăng nhập và mật khẩu thử vào giao diện (mật khẩu đọc từ
+`DLU_TEST_PASSWORD` lúc chạy, không lưu, không biên dịch vào APK). Tài khoản lấy từ cấu hình local (`AUTH_REAL`), không có trong
+Git. Máy chủ local trên `lms_mobile_group_real` (cụm 55432), `DEMO_MODE` bật, máy ảo `emulator-5554`.
 
-| # | Tình huống | Kiểm tra (assertion) |
+Kiểm tra trước khi chạy (thiếu thì mọi tình huống BLOCKED): đích DB lấy từ backend.json và kiểm lại trên máy chủ
+(`current_database()`/cổng), máy chủ UP, máy ảo sẵn sàng, APK trên máy ảo trùng SHA-256 với artifact; commit ứng dụng lấy từ
+dòng SHA256.txt của đúng APK đó (không lấy HEAD). Mỗi lượt ghi `result.json`: thời điểm, DB, chế độ xác thực, serial, SHA-256 APK,
+commit ứng dụng, commit runner (và cờ có sửa đổi chưa commit), kết quả từng tình huống, lần chạm/gõ lại, đường dẫn ảnh.
+
+| # | Giao diện chứng minh | Đối chiếu độc lập (nguồn khác với màn hình) |
 |---|---|---|
-| E2E-1 | Đăng nhập đúng vai trò | không có nút "Chế độ demo" trên dữ liệu thật; vào Tổng quan, 4 tab, không có tab giảng viên |
-| E2E-2 | Sinh viên thấy học phần nguy cơ | "Cảnh báo cao nhất · mức Đỏ/Vàng" có nguyên nhân cụ thể; mở "Vì sao ở mức này" có "Tổng: n/100 điểm" |
-| E2E-3 | Xem điểm cần đạt | câu hỏi của màn, dòng Khác LMS, câu kết luận "Bạn cần trung bình …" |
-| E2E-4 | GPA nếu được B rồi xóa giả định | ban đầu +0,00; chọn B → GPA dự kiến đổi, cùng thang 4; Xóa giả định → về +0,00, nút xóa biến mất |
-| E2E-5 | Xem học kỳ | chip "HKn YYYY-YYYY (hiện tại)", dòng tổng "n học phần · n tín chỉ", nhãn nguồn; Cá nhân; đăng xuất về màn đăng nhập |
-| E2E-6 | Giảng viên xem sinh viên cần hỗ trợ | đăng nhập GV; bật Chế độ trình chiếu (công tắc ở trạng thái bật); dòng "SV nn"; không có số 7 chữ số trên màn |
-| E2E-7 | Nhắc riêng rồi Hủy | chi tiết vẫn ẩn danh; hộp "Nhắc riêng SV nn"; Hủy đóng hộp; số dòng nhắc và ghi chú không đổi; Dự báo qua môn mở được, vẫn ẩn danh; đăng xuất |
+| E2E-1 | bắt đầu ở màn đăng nhập, gõ mã + mật khẩu, bấm Đăng nhập; app sinh viên 4 tab; không có nút "Chế độ demo" | đăng nhập API trả userId = id trong DB của MSSV đó (đang hoạt động), vai trò STUDENT |
+| E2E-2 | thẻ cảnh báo cao nhất; bảng "Vì sao" | học phần và mức = học phần Đỏ/Vàng điểm cao nhất trong dữ liệu learning-health thô; "Tổng" = điểm thô |
+| E2E-3 | câu kết luận điểm cần đạt | tính lại (ngưỡng − Σ trọng số × điểm đã chấm) ÷ Σ trọng số chưa chấm từ các mục điểm thô; số bài còn lại = số mục chưa chấm; tổng trọng số = 1; học phần xác định theo học kỳ + tên trên ô chọn |
+| E2E-4 | chọn B cho học phần đầu của "Nếu tôi được…", Xóa giả định | GPA dự kiến tính lại theo cách Portal từ dữ liệu thô (GPA tích lũy, tín chỉ, điểm cũ của học phần học cải thiện), trong 0–4; xóa thì về đúng GPA hiện tại |
+| E2E-5 | chip học kỳ hiện tại, dòng tổng; Cá nhân; đăng xuất | số học phần, tín chỉ, đang học cộng lại từ từng dòng của học kỳ trong dữ liệu terms thô |
+| E2E-6 | đăng nhập GV; bật Chế độ trình chiếu; "SV nn"; không có số 7 chữ số | userId = id trong DB của username, vai trò TEACHER; số sinh viên và số Đỏ/Vàng = dữ liệu support thô |
+| E2E-7 | Nhắc riêng → Hủy; Dự báo qua môn; đăng xuất | số dòng `app.notifications`/`app.teacher_notes` trước/sau đọc bằng DbCheck (rỗng/lỗi là FAIL) và bằng nhau; mỗi chip nhóm = số đếm của dữ liệu dự báo thô; mọi em chưa có bài chấm thuộc "Chưa có điểm" |
+
+Chưa chứng minh: con số của máy chủ đúng cho mọi sinh viên (việc của unit test và `DANH_GIA_DO_CHINH_XAC.md` trên mẫu); ở lượt
+nghiệm thu, học phần ở E2E-3 chưa có bài nào được chấm nên công thức chỉ được kiểm ở trường hợp "cần = ngưỡng qua"; điện thoại
+thật. Kiểm ảnh: ảnh không được trùng ảnh trước và không được gần như một màu; điều này không chứng minh màn vẽ đúng, nên ảnh
+được xem lại bằng mắt.
 
 Lịch sử mọi lượt (không xóa lượt hỏng):
 
-| Lượt | APK | Kết quả | Ghi chú |
-|---|---|---|---|
-| run0-14-11-loi-runner | 41c29561 | 4 PASS, 3 FAIL | lỗi runner: nhãn nhiều dòng không khớp regex; ứng dụng đúng (xem UI dump) |
-| luot1-14-11 | 41c29561 | 7/7 PASS | ảnh hỏng: màn máy ảo không vẽ lại, 10 ảnh giống nhau → thêm kiểm `SCREENSHOT_STALE` |
-| luot2-14-11 | 41c29561 | 7/7 PASS | ảnh tốt; còn chip "Trung bình" khó hiểu → sửa |
-| chot1-14-11 | 63afdceb | 7/7 PASS | ảnh báo cáo; lượt đầu sau khi bật máy chủ |
-| chot2-14-11 | 63afdceb | 7/7 PASS | |
-| chot3-14-11 | 63afdceb | 3 PASS, 4 FAIL | một lần chạm tab GPA không được nhận, các tình huống sau hỏng theo → runner chạm lại tối đa 3 lần (đếm "retries"), tình huống 6 tự mở lại ứng dụng |
-| chot4-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | |
-| chot5-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | |
-| chot6-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | sau đó sửa lỗi `setState` → APK mới dfbfe8a3 |
-| final1-14-11 | dfbfe8a3 | 2 PASS, 5 FAIL | mã đăng nhập cũ còn trong ô (Ghi nhớ mã số), MSSV gõ không ăn → ứng dụng đăng nhập tài khoản giảng viên; runner phát hiện đúng. Sửa runner: đọc lại ô đăng nhập, gõ lại tối đa 3 lần |
-| final2-14-11 | dfbfe8a3 | 7/7 PASS | |
-| final3-14-11 | dfbfe8a3 | 7/7 PASS | |
-| **bc1-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | 3 lượt cuối sau khi runner ổn định; ảnh báo cáo |
-| **bc2-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | |
-| **bc3-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | |
+| Lượt | APK | Runner | Kết quả | Ghi chú |
+|---|---|---|---|---|
+| run0-14-11-loi-runner | 41c29561 | e2e-1 | 4 PASS, 3 FAIL | lỗi runner: nhãn nhiều dòng |
+| luot1-14-11 | 41c29561 | e2e-1 | 7/7 PASS | ảnh hỏng (màn máy ảo đóng băng) → thêm kiểm ảnh |
+| luot2-14-11 | 41c29561 | e2e-1 | 7/7 PASS | |
+| chot1, chot2 | 63afdceb | e2e-1 | 7/7, 7/7 | |
+| chot3-14-11 | 63afdceb | e2e-1 | 3 PASS, 4 FAIL | một lần chạm tab không nhận → chạm lại tối đa 3 lần |
+| chot4–6 | 63afdceb | e2e-1 | 7/7 ×3 | |
+| final1-14-11 | dfbfe8a3 | e2e-1 | 2 PASS, 5 FAIL | mã đăng nhập cũ còn trong ô → đọc lại ô, gõ lại |
+| final2, final3, bc1–3 | dfbfe8a3 | e2e-1 | 7/7 ×5 | |
+| v3-thu1 | dfbfe8a3 | e2e-3 (đang sửa) | 5 PASS, 2 FAIL | runner: không tìm được học phần trên màn; mảng JSON của PowerShell làm URL sai (HTTP 400) |
+| v3-thu2 | dfbfe8a3 | e2e-3 (đang sửa) | 6 PASS, 1 FAIL | hai học phần cùng tên ở hai học kỳ: runner từ chối đoán → tra theo học kỳ trên ô chọn |
+| v3-thu3 | dfbfe8a3 | e2e-3 (đang sửa) | 7/7 PASS | |
+| khac-demo-1 | dfbfe8a3 | e2e-3 | 2/2 PASS (chỉ đăng nhập) | tài khoản ngoài AUTH_REAL; lộ ra "1 khóa Xanh" → sửa |
+| **nt1-14-11** | **42d651ed** | e2e-3 @286c78c | **7/7 PASS**, 0 chạm/gõ lại | lượt nghiệm thu; ảnh `screens\gon\nt1-14-11\` |
+| **nt2-14-11** | **42d651ed** | e2e-3 @286c78c | **7/7 PASS**, 0 chạm/gõ lại | ảnh `screens\gon\nt2-14-11\` |
+| **nt3-14-11** | **42d651ed** | e2e-3 @286c78c | **7/7 PASS**, 0 chạm/gõ lại | ảnh `screens\gon\nt3-14-11\` |
+| nt-khac-14-11 | 42d651ed | e2e-3 @286c78c | 2/2 PASS (chỉ đăng nhập; 5 NOT_RUN có chủ đích) | 1 SV + 1 GV ngoài AUTH_REAL |
 
 Thời gian mở màn: `docs/BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2 (cận trên, độ phân giải khoảng 2,3 giây do mỗi lần dump mất 2,2–2,4 giây).
 
@@ -194,6 +207,19 @@ Thời gian mở màn: `docs/BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2 (cận trên, �
 | DN-01 | "Chế độ demo" chỉ hiện khi máy chủ xác nhận dữ liệu demo | ẩn khi /health không trả lời hoặc trả real | Đạt | `test/login_test.dart` |
 | TK-12 | Chính sách mật khẩu thử local (`DEMO_PASSWORD_POLICY=local-test`) | chỉ khi DEMO_MODE bật; vẫn 8–128 ký tự, vẫn BCrypt | Đạt | `DemoAccountsAdminTest.localTestPolicy…` |
 | TK-13 | DEMO_MODE bật nhưng chưa có bảng `app.user_accounts` | không khớp tài khoản nào, không lỗi; hai dòng trùng thì từ chối | Đạt | `JdbcUserAccountStoreTest` (2) |
+
+## 11. Tài khoản thử cho toàn bộ người dùng hợp lệ và công cụ kiểm thử (14/11 chiều)
+
+| Mã | Mô tả | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|
+| TK-14 | Tệp tài khoản (DEMO_MODE): đăng nhập đúng mật khẩu; sai mật khẩu; mã không có trong tệp; DB mỗi lần đều được hỏi lại | đúng/sai như mô tả | Đạt | `FileUserAccountStoreTest.activeUserSignsIn…` |
+| TK-15 | Người dùng bị xóa/khóa hoặc không còn vai trò | không đăng nhập được | Đạt | `FileUserAccountStoreTest.deletedSuspended…` |
+| TK-16 | Tệp hỏng, vai trò lạ, hash không phải BCrypt, mã trùng | backend dừng, không lộ giá trị | Đạt | `FileUserAccountStoreTest.badFiles…` |
+| TK-17 | Tạo tệp cho mọi người dùng hợp lệ; chạy lại giữ hash đúng (không băm lại hàng loạt), bỏ người không còn hợp lệ; Check đếm thiếu/thừa và kiểm hash | đúng số | Đạt | `DemoAccountsAdminTest.fileStore…` (2) |
+| TK-18 | CLI chỉ ghi/xóa tệp `demo-accounts-<db>.json` (đường dẫn Windows và /) | từ chối tên khác | Đạt | `DemoAccountsCliTest` |
+| TK-19 | Trên dữ liệu thật: 2.930 người dùng hợp lệ đều đăng nhập được qua API; mã lạ và sai mật khẩu bị 401 | 2.930/2.930; 401 | Đạt | `Verify-DemoAccounts.ps1` 14/11 13:23 |
+| DB-T1…T10 | DbCheck: thành công; mã thoát ≠ 0; rỗng; sai định dạng; khớp một phần; quá thời gian; nhầm database; đúng database; mật khẩu chỉ ở tiến trình con; cấu hình trỏ demo hoặc máy khác | đúng mã lỗi | Đạt 10/10 | `tools\e2e\Test-DbCheck.ps1` |
+| PR-01 | Không có MSSV, username hay id người dùng thật trong 599 tệp thuộc Git | 0 tệp | Đạt | quét bằng danh sách từ DB local, chỉ in số (14/11) |
 
 ## Độ bao phủ mã (chỉ phần ba điểm nổi bật, tỉ lệ dòng)
 
