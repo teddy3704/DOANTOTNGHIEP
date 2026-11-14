@@ -573,6 +573,12 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await openGpa(tester, _studentApi(terms: 'fail'));
       expect(find.text('Thử lại'), findsWidgets);
+      // 14/11: Thử lại không được trả Future trong setState (lỗi cũ: assertion ở bản debug, không tải lại).
+      await tester.tap(find.text('Thử lại').first);
+      await tester.pumpAndSettle();
+      final e = tester.takeException();
+      expect(e is FlutterError || e is AssertionError, isFalse, reason: '$e');
+      expect(find.text('Thử lại'), findsWidgets, reason: 'máy chủ vẫn lỗi: vẫn có Thử lại');
     });
   });
 

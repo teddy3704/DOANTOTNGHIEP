@@ -672,7 +672,9 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
           return CourseTabList(
             children: [
               CourseLoadError(
-                onRetry: () => setState(() => _courses = _load()),
+                onRetry: () => setState(() {
+                  _courses = _load();
+                }),
               ),
             ],
           );

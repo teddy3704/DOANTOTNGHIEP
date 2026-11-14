@@ -733,7 +733,11 @@ class _NotesPreviewState extends State<_NotesPreview> {
                           ),
                         ),
                       );
-                      if (mounted) setState(() => _notes = _load());
+                      if (mounted) {
+                        setState(() {
+                          _notes = _load();
+                        });
+                      }
                     },
                     icon: const Icon(Icons.edit_note),
                     label: Text(
@@ -830,7 +834,9 @@ class _ForecastTabState extends State<ForecastTab> {
           return CourseTabList(
             children: [
               CourseLoadError(
-                onRetry: () => setState(() => _courses = _load()),
+                onRetry: () => setState(() {
+                  _courses = _load();
+                }),
               ),
             ],
           );

@@ -37,7 +37,10 @@ class _TermSectionState extends State<TermSection> {
       }
       if (snap.hasError) {
         return CourseLoadError(
-          onRetry: () => setState(() => _future = widget.api.getStudentTerms()),
+          onRetry: () => setState(() {
+            // ..ignore(): a fast failure before FutureBuilder listens is still shown by it, not reported as unhandled.
+            _future = widget.api.getStudentTerms()..ignore();
+          }),
         );
       }
       final data = snap.data!;
