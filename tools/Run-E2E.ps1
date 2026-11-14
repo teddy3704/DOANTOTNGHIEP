@@ -91,8 +91,17 @@ function Restart-App {
 function Sign-In([string]$login, [string]$ready) {
     $ed = @(Get-UiNodes | Where-Object Editable)
     Assert ($ed.Count -ge 2) 'two input fields on the sign-in screen'
-    Tap-Node $ed[0]; Clear-Field; Send-Text $login
-    $ed = @(Get-UiNodes | Where-Object Editable); Tap-Node $ed[1]; Clear-Field; Send-Text $env:DLU_TEST_PASSWORD
+    # 14/11 (final1): the remembered login stayed in the field and the typed code was lost (field not focused yet), so
+    # the app signed in the previous account. Read the field back and retype until it holds exactly $login.
+    $typed = $false
+    for ($try = 1; $try -le 3 -and -not $typed; $try++) {
+        Tap-Node $ed[0]; Start-Sleep -Milliseconds 500; Clear-Field; Send-Text $login; Start-Sleep -Milliseconds 400
+        $ed = @(Get-UiNodes | Where-Object Editable)
+        $typed = ($ed[0].Label -replace '^.*\| ', '').Trim() -eq $login
+        if (-not $typed) { $script:retries.Add("gõ lại mã đăng nhập (lần $try)") }
+    }
+    Assert $typed 'login field holds exactly the account to test'
+    Tap-Node $ed[1]; Start-Sleep -Milliseconds 300; Clear-Field; Send-Text $env:DLU_TEST_PASSWORD
     Hide-Keyboard; Start-Sleep -Milliseconds 600
     Time-Open "đăng nhập $(if ($login -match '^\d') { 'sinh viên' } else { 'giảng viên' })" { Tap-Ui '^Đăng nhập$' 10 -Clickable | Out-Null } $ready 60 | Out-Null
 }

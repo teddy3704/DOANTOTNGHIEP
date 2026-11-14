@@ -1435,3 +1435,11 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
 - Test: mvn 384/383 đạt/1 bỏ qua; flutter 416/416 (gọn và đầy đủ); analyze sạch; IT bản sao 16 lượt, 13 đạt, 3 bỏ qua.
 - APK SHA-256 c061445221d8091ca1a8a37e60f2860ddd1cec97bf4162dafbf96b2ba2a8787b; cũ ở prev-eaf36ce3\.
 - Cụm 55432: không thay đổi gì; đang chạy. NOT_RUN trên cụm chính: Apply-UserAccounts, Demo-Accounts -Init, Import-RealDataV2.
+
+## 2026-11-14 trưa (Claude Code) — hoàn thiện cho báo cáo 17/11; xem docs/BAO_CAO_HOAN_THIEN_THU3.md
+
+- Máy ảo + đăng nhập qua giao diện (AUTH_REAL, mật khẩu thử của owner); runner tools\Run-E2E.ps1 (7 tình huống, ADB/uiautomator).
+- Sửa: dự báo "Chưa có điểm", GPA ≤ thang 4, ẩn "Chế độ demo" trên real, Tổng quan 3 thẻ, tên học phần đầy đủ,
+  "Xếp loại dự kiến", setState trả Future (4 chỗ). Script quản trị đọc pgpass, -NonInteractive không treo.
+- Gate: mvn 387 (1 bỏ qua); flutter 426/426 ×2; E2E bc1–3 7/7 ×3; APK dfbfe8a3 (commit abc0aed).
+- NOT_RUN trên 55432: Import-RealDataV2, Test-RealV2, Apply-UserAccounts (thiếu credential quản trị). Không push.

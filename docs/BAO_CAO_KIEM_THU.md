@@ -9,18 +9,18 @@ Thay cho `KIEM_THU_TRONG_TAM.md`. Không chứa dữ liệu cá nhân.
 - **Lượt chạy (test execution):** một lần chạy một trường hợp. Chạy lại cả bộ là thêm lượt chạy, không thêm trường hợp.
 - **Kết quả:** đạt, không đạt, bỏ qua, lỗi.
 
-## Số lượt chạy (lấy từ log thật, 14/11/2026 02:30–02:45, nhánh `tinh-gon-sau-bao-ve`)
+## Số lượt chạy (lấy từ log thật, 14/11/2026 11:30–12:35, nhánh `tinh-gon-sau-bao-ve`; backend commit cb59fca, ứng dụng commit abc0aed)
 
 | Bộ | Lệnh | Nguồn số | Lượt chạy | Đạt | Không đạt | Lỗi | Bỏ qua |
 |---|---|---|---:|---:|---:|---:|---:|
-| Backend | `.\tools\Test-Backend.ps1` (`mvn clean test`) | dòng tổng của Maven Surefire trong log | 384 | 383 | 0 | 0 | 1 |
-| Ứng dụng, bản gọn (mặc định) | `flutter test --machine` | sự kiện `testDone` không ẩn | 416 | 416 | 0 | 0 | 0 |
-| Ứng dụng, bản đầy đủ | `flutter test --dart-define=APP_MODE=day_du` | dòng tổng của trình chạy | 416 | 416 | 0 | 0 | 0 |
+| Backend | `.\tools\Test-Backend.ps1` (`mvn clean test`) | dòng tổng của Maven Surefire trong log | 387 | 386 | 0 | 0 | 1 |
+| Ứng dụng, bản gọn (mặc định) | `flutter test --machine --coverage` | sự kiện `testDone` không ẩn | 426 | 426 | 0 | 0 | 0 |
+| Ứng dụng, bản đầy đủ | `flutter test --dart-define=APP_MODE=day_du` | dòng tổng của trình chạy | 426 | 426 | 0 | 0 | 0 |
 | Ứng dụng | `flutter analyze` | | — | không có vấn đề | | | |
+| E2E máy ảo (7 tình huống) | `.\tools\Run-E2E.ps1` | `D:\DLU-LMS\RealData\e2e\bc1..3-14-11\result.json` | 3 lượt cuối × 7 = 21 | 21 | 0 | 0 | 0 |
 
-Thay đổi so với 13/11: backend 367 → 384 (+17: tài khoản thử 16, học kỳ khoa khác 1); ứng dụng 392 → 416
-(+24: đăng nhập 4, khoa khác 1, thuật ngữ 15, Lớp cố vấn 4). Trước 14/11, lần chạy bản đầy đủ có 1 test hỏng sẵn
-(test công tắc luôn đòi `gon`); đã sửa để kiểm theo cờ build.
+Thay đổi so với lần ghi 14/11 đêm: backend 384 → 387 (+3: `JdbcUserAccountStoreTest` 2, chính sách mật khẩu thử 1; test dự báo sửa
+theo nhóm "Chưa có điểm"); ứng dụng 416 → 426 (+10: đăng nhập 1, dự báo chưa có điểm 1, mục tiêu GPA 1, `teacher_gon_test.dart` 7; test cũ được sửa cho bố cục mới).
 
 - Một lượt bỏ qua của backend là kiểm thử cần cơ sở dữ liệu riêng (bật bằng biến môi trường), không phải lỗi.
 - **Không cộng thêm** số trường hợp bảo mật: chúng đã nằm trong tổng. Đếm lại 14/11 theo tên lớp (Security, Anonymizer,
@@ -143,6 +143,58 @@ Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thi
 | TN-03 | Lớp cố vấn: nhãn GPA không viết tắt, không tràn ở 384 dp | | Đạt (2) | `test/portal_test.dart` "14/11: nhãn GPA…" |
 | TN-04 | Tab Lớp cố vấn có câu hỏi của màn và dòng "Khác LMS" | | Đạt (2) | `test/gon_mode_test.dart` "Lớp cố vấn: có câu hỏi…" |
 
+## 9. Kiểm thử đầu-cuối trên máy ảo (14/11)
+
+Công cụ: `tools\Run-E2E.ps1` + `tools\e2e\AdbUi.ps1` (ADB và `uiautomator dump`; **không phải** Flutter `integration_test`).
+Đăng nhập thật qua giao diện: runner gõ MSSV/tên đăng nhập và mật khẩu thử (đọc từ `DLU_TEST_PASSWORD` lúc chạy, không lưu, không
+biên dịch vào APK). Máy chủ local trên `lms_mobile_group_real` (cụm 55432), máy ảo `emulator-5554` (Pixel, Android x86_64).
+Không ghi gì vào dữ liệu LMS; tình huống 7 kiểm số dòng `app.notifications` và `app.teacher_notes` không đổi sau khi bấm Hủy.
+
+| # | Tình huống | Kiểm tra (assertion) |
+|---|---|---|
+| E2E-1 | Đăng nhập đúng vai trò | không có nút "Chế độ demo" trên dữ liệu thật; vào Tổng quan, 4 tab, không có tab giảng viên |
+| E2E-2 | Sinh viên thấy học phần nguy cơ | "Cảnh báo cao nhất · mức Đỏ/Vàng" có nguyên nhân cụ thể; mở "Vì sao ở mức này" có "Tổng: n/100 điểm" |
+| E2E-3 | Xem điểm cần đạt | câu hỏi của màn, dòng Khác LMS, câu kết luận "Bạn cần trung bình …" |
+| E2E-4 | GPA nếu được B rồi xóa giả định | ban đầu +0,00; chọn B → GPA dự kiến đổi, cùng thang 4; Xóa giả định → về +0,00, nút xóa biến mất |
+| E2E-5 | Xem học kỳ | chip "HKn YYYY-YYYY (hiện tại)", dòng tổng "n học phần · n tín chỉ", nhãn nguồn; Cá nhân; đăng xuất về màn đăng nhập |
+| E2E-6 | Giảng viên xem sinh viên cần hỗ trợ | đăng nhập GV; bật Chế độ trình chiếu (công tắc ở trạng thái bật); dòng "SV nn"; không có số 7 chữ số trên màn |
+| E2E-7 | Nhắc riêng rồi Hủy | chi tiết vẫn ẩn danh; hộp "Nhắc riêng SV nn"; Hủy đóng hộp; số dòng nhắc và ghi chú không đổi; Dự báo qua môn mở được, vẫn ẩn danh; đăng xuất |
+
+Lịch sử mọi lượt (không xóa lượt hỏng):
+
+| Lượt | APK | Kết quả | Ghi chú |
+|---|---|---|---|
+| run0-14-11-loi-runner | 41c29561 | 4 PASS, 3 FAIL | lỗi runner: nhãn nhiều dòng không khớp regex; ứng dụng đúng (xem UI dump) |
+| luot1-14-11 | 41c29561 | 7/7 PASS | ảnh hỏng: màn máy ảo không vẽ lại, 10 ảnh giống nhau → thêm kiểm `SCREENSHOT_STALE` |
+| luot2-14-11 | 41c29561 | 7/7 PASS | ảnh tốt; còn chip "Trung bình" khó hiểu → sửa |
+| chot1-14-11 | 63afdceb | 7/7 PASS | ảnh báo cáo; lượt đầu sau khi bật máy chủ |
+| chot2-14-11 | 63afdceb | 7/7 PASS | |
+| chot3-14-11 | 63afdceb | 3 PASS, 4 FAIL | một lần chạm tab GPA không được nhận, các tình huống sau hỏng theo → runner chạm lại tối đa 3 lần (đếm "retries"), tình huống 6 tự mở lại ứng dụng |
+| chot4-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | |
+| chot5-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | |
+| chot6-14-11 | 63afdceb | 7/7 PASS, 0 chạm lại | sau đó sửa lỗi `setState` → APK mới dfbfe8a3 |
+| final1-14-11 | dfbfe8a3 | 2 PASS, 5 FAIL | mã đăng nhập cũ còn trong ô (Ghi nhớ mã số), MSSV gõ không ăn → ứng dụng đăng nhập tài khoản giảng viên; runner phát hiện đúng. Sửa runner: đọc lại ô đăng nhập, gõ lại tối đa 3 lần |
+| final2-14-11 | dfbfe8a3 | 7/7 PASS | |
+| final3-14-11 | dfbfe8a3 | 7/7 PASS | |
+| **bc1-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | 3 lượt cuối sau khi runner ổn định; ảnh báo cáo |
+| **bc2-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | |
+| **bc3-14-11** | dfbfe8a3 | **7/7 PASS**, 0 chạm lại | |
+
+Thời gian mở màn: `docs/BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2 (cận trên, độ phân giải khoảng 2,3 giây do mỗi lần dump mất 2,2–2,4 giây).
+
+## 10. Trường hợp kiểm thử mới ngày 14/11 (sau khi chạy máy ảo)
+
+| Mã | Mô tả | Mong đợi | Thực tế | Tệp và test |
+|---|---|---|---|---|
+| DB-08 | Sinh viên chưa có bài nào được chấm | NO_DATA ("Chưa có điểm"), không phải SAFE; điểm cần vẫn là ngưỡng qua | Đạt | `GradeForecastServiceTest`, `TeacherForecastTest.studentWithoutAnyGradeNeedsThePassMarkEverywhere` |
+| DB-09 | Ứng dụng: lớp chưa chấm bài nào | "Chưa có điểm (n)", câu giới hạn, không có "An toàn", 384 dp | Đạt | `test/class_forecast_test.dart` |
+| GPA-10 | Mục tiêu xếp loại | "cần x / 4" chỉ khi khả thi, x ≤ 4; không khả thi thì không ghi số; có "Xếp loại dự kiến: …" | Đạt | `test/portal_test.dart` "14/11: target rows…" |
+| GN-01 | Tổng quan tối đa 3 thẻ (việc ưu tiên gộp một thẻ) | ≤ 3 thẻ ngoài cùng | Đạt | `test/gon_mode_test.dart` "cảnh báo cao nhất…" |
+| GN-02 | Cần hỗ trợ ghi tên học phần đầy đủ | không có tên ngắn LMS | Đạt | `test/gon_mode_test.dart` "danh sách MSSV…" |
+| DN-01 | "Chế độ demo" chỉ hiện khi máy chủ xác nhận dữ liệu demo | ẩn khi /health không trả lời hoặc trả real | Đạt | `test/login_test.dart` |
+| TK-12 | Chính sách mật khẩu thử local (`DEMO_PASSWORD_POLICY=local-test`) | chỉ khi DEMO_MODE bật; vẫn 8–128 ký tự, vẫn BCrypt | Đạt | `DemoAccountsAdminTest.localTestPolicy…` |
+| TK-13 | DEMO_MODE bật nhưng chưa có bảng `app.user_accounts` | không khớp tài khoản nào, không lỗi; hai dòng trùng thì từ chối | Đạt | `JdbcUserAccountStoreTest` (2) |
+
 ## Độ bao phủ mã (chỉ phần ba điểm nổi bật, tỉ lệ dòng)
 
 Backend: JaCoCo (`backend/pom.xml`, chạy cùng `mvn test`), `backend\target\site\jacoco\jacoco.csv`.
@@ -158,19 +210,21 @@ Backend: JaCoCo (`backend/pom.xml`, chạy cùng `mvn test`), `backend\target\si
 | AcademicEngine | 102/103 | 99,0% |
 | LocalTranscriptService | 367/374 | 98,1% (trước 47,3%; thêm `LocalTranscriptEndpointsTest`) |
 
-Ứng dụng: `flutter test --coverage`, `frontend\coverage\lcov.info` (không vào repo).
+Ứng dụng: `flutter test --coverage`, `frontend\coverage\lcov.info` (không vào repo). Đo lại 14/11 (426/426, commit abc0aed);
+số trong ngoặc là lần đo 13/11. Không loại dòng nào khỏi mẫu số.
 
 | Tệp | Dòng | Tỉ lệ |
 |---|---:|---:|
-| screens/gon/student_gon.dart | 308/401 | 76,8% |
-| screens/gon/teacher_gon.dart | 251/422 | 59,5% |
-| screens/gon/notification_bell.dart | 15/25 | 60,0% |
-| widgets/why_level.dart | 72/75 | 96,0% |
+| screens/gon/student_gon.dart | 358/443 | 80,8% (76,8%) |
+| screens/gon/teacher_gon.dart | 422/438 | 96,3% (59,5%) — thêm `test/teacher_gon_test.dart` (7 test hành vi); lộ ra và sửa lỗi `setState` trả Future |
+| screens/gon/term_section.dart | 115/117 | 98,3% |
+| screens/gon/notification_bell.dart | 15/25 | 60,0% (60,0%) |
+| widgets/why_level.dart | 76/79 | 96,2% |
 | screens/student/grade_forecast_screen.dart | 172/206 | 83,5% |
-| screens/student/portal/gpa_simulation_tab.dart | 152/169 | 89,9% |
-| screens/teacher/class_forecast_section.dart | 98/110 | 89,1% |
-| core/gpa_simulator.dart | 44/44 | 100,0% |
-| models/learning_health.dart, teacher_support.dart, grade_forecast.dart, class_forecast.dart | 231/234 | 98,7% |
+| screens/student/portal/gpa_simulation_tab.dart | 186/195 | 95,4% |
+| screens/teacher/class_forecast_section.dart | 110/112 | 98,2% |
+| core/gpa_simulator.dart | 45/45 | 100,0% |
+| models/learning_health.dart, teacher_support.dart, grade_forecast.dart, class_forecast.dart | 233/237 | 98,3% |
 
 ## Hiệu năng (API mà bản gọn dùng)
 

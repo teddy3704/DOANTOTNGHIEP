@@ -27,7 +27,9 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - **Tập CHÍNH**: 8 khóa có thi cuối kỳ trên LMS, 280 lượt sinh viên, tỉ lệ không đạt chung 18,9%. Tại mốc 1/3:
   - em ở mức **Đỏ không đạt 65,2%**, gấp 3,4 lần tỉ lệ chung; mức Xanh chỉ 14,2%;
   - cảnh báo đến sớm, trung vị **10,7 tuần** trước khi khóa kết thúc;
-  - nhóm dự báo **Chắc qua đúng 100%** (0/6 ở mốc 1/3, 0/8 ở mốc 1/2; dự báo dùng trọng số Moodle từ 13/11).
+  - nhóm dự báo **Chắc qua đúng 100%** (0/6 ở mốc 1/3, 0/8 ở mốc 1/2; dự báo dùng trọng số Moodle từ 13/11);
+  - nhóm dự báo **An toàn** chỉ 11,3% không đạt ở mốc 1/3 (trước sửa 14/11: 16,3%); em chưa có bài nào được chấm nay ở nhóm
+    "Chưa có điểm" (22,7% không đạt), không còn bị xếp An toàn. Chạy lại 14/11 trên bản sao.
 - **Tập MỞ RỘNG**: 91 khóa, 5.331 lượt sinh viên. Mức Đỏ không đạt 31% so với tỉ lệ chung 23%.
   Nhóm "Không còn khả thi" tại mốc 1/3 có 82% không đạt.
 - **Hạn chế** (nói thẳng):
@@ -43,14 +45,15 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 ## 4. Kiểm thử (`docs/BAO_CAO_KIEM_THU.md`)
 
 - Lượt chạy, lấy từ log thật (14/11):
-  - backend 384 (383 đạt, 1 bỏ qua);
-  - ứng dụng 416 (416 đạt), cả bản gọn và bản đầy đủ;
+  - backend 387 (386 đạt, 1 bỏ qua), 14/11 trưa;
+  - ứng dụng 426 (426 đạt), cả bản gọn và bản đầy đủ;
+  - E2E trên máy ảo qua giao diện thật, 7 tình huống: xem mục 5 và `BAO_CAO_KIEM_THU.md` mục 9;
   - `flutter analyze` không có vấn đề.
 - Trường hợp kiểm thử tiêu biểu: cảnh báo sớm 11, điểm cần đạt và GPA 9, dự báo qua môn 7. Mỗi trường hợp có đầu vào, mong đợi, thực tế và tên test.
 - Độ bao phủ dòng:
   - RiskScore 100%, RiskImprovement 100%, LearningHealthService 96,2%, GradeForecastService 97,3%, TeacherSupportService 99,1%;
   - LocalTranscriptService 98,1% (trước 47,3%);
-  - màn Tổng quan của sinh viên 76,8%, màn giảng viên 59,5%.
+  - màn sinh viên bản gọn 80,8% (trước 76,8%), màn giảng viên 96,3% (trước 59,5%; thêm 7 test hành vi, lộ ra một lỗi đã sửa).
 - Hiệu năng của bản gọn (cụm sao chép, một người dùng):
   - đã có bộ nhớ đệm: các API chính trả lời với trung vị dưới 5 ms;
   - lần đầu, chưa có bộ nhớ đệm: Cần hỗ trợ 1,6 giây; GPA dự kiến khoảng 0,5 giây (API này không có bộ nhớ đệm).
@@ -74,7 +77,15 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 - Giảng viên: ai cần giúp và vì sao: 3 → 0.
 - Giảng viên: soạn nhắc riêng: 3 → 2.
 
-## 5. Ảnh chụp mới (đã thử trên MÁY ẢO, chưa thử trên điện thoại thật)
+## 5. Ảnh chụp và thời gian mở màn (14/11, MÁY ẢO, đăng nhập qua giao diện; chưa thử trên điện thoại thật)
+
+Ảnh mới: `D:\DLU-LMS\RealData\screens\gon\01..10-*.png`, APK `dfbfe8a3…`, lượt `bc1-14-11` của `tools\Run-E2E.ps1`:
+01 Tổng quan, 02 Vì sao, 03 Điểm cần đạt, 04 Học kỳ, 05 GPA khi chọn B, 06 Cá nhân (sinh viên);
+07 Cần hỗ trợ, 08 chi tiết sinh viên, 09 Nhắc riêng (đã Hủy), 10 Dự báo qua môn (giảng viên, Chế độ trình chiếu bật, không có số
+7 chữ số). Ảnh cũ ở các thư mục con. Thời gian mở màn mới (cận trên, độ phân giải ~2,3 s): `BAO_CAO_TIEN_DO_LAN_2.md` mục 6.2.
+Mục dưới là lần chụp 13/11 (giữ để đối chiếu).
+
+### 5-cũ. Ảnh chụp 13/11 (đã thử trên MÁY ẢO, chưa thử trên điện thoại thật)
 
 Thư mục `D:\DLU-LMS\RealData\screens\gon\`. Máy ảo 1080×2400, khoảng 411×914 dp, APK `eaf36ce3…`.
 
@@ -99,6 +110,6 @@ Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứn
 ## 6. APK
 
 `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, bản gọn, SHA-256
-`3c67e409690dfe754adb8b6bbcdf6f2c980b2e5fd3b0f28567845a3747015f5c` (14/11 sáng, có nhãn "Học kỳ suy từ ngày bắt đầu").
-Các bản trước ở `prev-c0614452\`, `prev-eaf36ce3\`.
+`dfbfe8a3cb1347cd0c21c6d984426524176a0ccefffff69f805b45a06e4892f8` (14/11 trưa, commit abc0aed: các sửa sau khi chạy máy ảo).
+Các bản trước ở `prev-63afdceb\`, `prev-41c29561\`, `prev-3c67e409\`, `prev-c0614452\`, `prev-eaf36ce3\`.
 Ảnh ở mục 5 chụp bằng bản eaf36ce3; bản mới khác ở chữ (thuật ngữ) và nhãn đăng nhập khi bật DEMO_MODE.

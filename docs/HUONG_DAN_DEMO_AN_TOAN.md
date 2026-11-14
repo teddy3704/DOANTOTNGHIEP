@@ -16,6 +16,27 @@ cd D:\DLU-LMS-Group
   Bản đầy đủ: thêm `--dart-define=APP_MODE=day_du`.
 - Người demo tự gõ mật khẩu trên điện thoại. Không đọc mật khẩu lên, không để mật khẩu trong tệp trình chiếu.
 
+## 1b. Máy ảo và tài khoản đang dùng (14/11, đã kiểm chứng)
+
+```powershell
+cd D:\DLU-LMS-Group
+.\tools\Start-Demo.ps1 -Database real          # PostgreSQL + máy chủ + máy ảo DLU_LMS_Pixel + cài APK nếu khác SHA-256
+$env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'   # chỉ trong cửa sổ này; không ghi vào tệp
+.\tools\Run-E2E.ps1 -RunLabel kiem-tra          # tùy chọn: 7 tình huống qua giao diện thật (≈3 phút), bằng chứng ở RealData\e2e
+.\tools\Stop-Demo.ps1 -KeepPostgres             # khi xong (giữ PostgreSQL)
+```
+
+- Đăng nhập hiện dùng khối `AUTH_REAL` trong `.local\backend.json` (BCrypt, git bỏ qua): 4 tài khoản của kịch bản (3 sinh viên
+  bằng MSSV, 1 giảng viên bằng tên đăng nhập LMS), đã xác minh có trong `lms_mobile_group_real`, không bị xóa hay khóa, đúng vai trò.
+  Mật khẩu thử do owner chỉ định; đặt lại bằng `tools\Set-DemoPasswords.ps1 -Database real -Logins ... -PasswordFile <tệp tạm ngoài repo>`.
+- Màn giảng viên: bật **Tài khoản › Chế độ trình chiếu** trước khi chiếu hoặc chụp ảnh.
+- Nếu ảnh chụp màn hình giống hệt nhau (màn máy ảo không vẽ lại, gặp 14/11): `Stop-Demo.ps1 -KeepPostgres` rồi chạy lại Start-Demo.
+  Không dùng `-gpu swiftshader_indirect` (Flutter không vẽ được).
+- Phương án dự phòng: `-Database real` là mặc định. `-Database real_v2` chỉ dùng sau khi owner tạo v2 trên cụm chính và
+  `.\tools\Test-RealV2.ps1` báo 19/19 học kỳ khớp.
+- Các script quản trị (`Apply-UserAccounts`, `Import-RealDataV2`, `Apply-RealViews`) đọc PGPASSFILE, `%APPDATA%\postgresql\pgpass.conf`
+  hoặc PGPASSWORD có sẵn; không có thì hỏi ở ô ẩn (cửa sổ thường) hoặc báo `PG_ADMIN_CREDENTIAL_MISSING` (chạy tự động).
+
 ## 2. Tài khoản thử cho hội đồng (cập nhật 14/11)
 
 **Chỉ bật khi cô hướng dẫn đã đồng ý** cho hội đồng đăng nhập bằng tài khoản thật trong dữ liệu, **chỉ trên máy của nhóm**,

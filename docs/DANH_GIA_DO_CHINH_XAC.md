@@ -14,6 +14,8 @@ Báo cáo đầy đủ (bảng chéo, khóa bị loại, bảng xét ngưỡng) 
   `AccuracyBacktest.java` (phần thuần), `AccuracyBacktestTest.java` (7 trường hợp kiểm thử của phần thuần, chạy trong `mvn test`).
 - Kết nối `setReadOnly(true)` + `SET TRANSACTION READ ONLY`, một giao dịch, rollback khi xong. Không tạo bảng, không ghi CSDL.
 - Số liệu dưới đây: lần chạy 13/11/2026 21:4x trên cụm sao chép 55499 (cùng bản xuất 11/2026 kể cả tệp bài kiểm tra 12/11, cùng script import).
+  **Riêng bảng "Kết quả dự báo qua môn" chạy lại 14/11/2026 11:3x** (cùng cụm, `AccuracyBacktestIT`, báo cáo đầy đủ ngoài repo:
+  `D:\DLU-LMS\RealData\backtest-14-11\danh-gia-do-chinh-xac.md`) sau khi sửa nhóm "Chưa có điểm" (xem dưới). Phần cảnh báo không đổi.
 
 ## Phương pháp
 
@@ -55,13 +57,18 @@ Báo cáo đầy đủ (bảng chéo, khóa bị loại, bảng xét ngưỡng) 
 Từ 13/11 (owner duyệt), dự báo dùng **trọng số Moodle** (`aggregationcoef2`, view `derived.grade_item_weights`). Bảng dưới là
 số của cách mới. Số trong ngoặc là cách cũ (chia đều mọi bài), để so.
 
-| Tập, mốc | Chắc qua: không đạt | An toàn: không đạt | Cần cố gắng hoặc Nguy cơ cao: không đạt | Không còn khả thi: không đạt |
-|---|---:|---:|---:|---:|
-| CHÍNH, 1/3 | 0/6 (cũ 0/34) | 16,3% (18,4%) | không có (2/2) | không có |
-| CHÍNH, 1/2 | 0/8 (0/8) | 16,5% (15,4%) | không có (2/2) | không có |
-| MỞ RỘNG, 1/3 | 38,2% (34,3%) | 21,1% (21,1%) | 72,7% = 56/77 (71,0%) | 82,4% (82,4%) |
-| MỞ RỘNG, 1/2 | 1,1% (1,4%) | 23,9% (23,5%) | 83,7% = 41/49 (83,7%) | 25,0% = 2/8 (33,3%) |
+| Tập, mốc | Chắc qua: không đạt | An toàn: không đạt | Cần cố gắng hoặc Nguy cơ cao: không đạt | Không còn khả thi: không đạt | Chưa có điểm: không đạt |
+|---|---:|---:|---:|---:|---:|
+| CHÍNH, 1/3 | 0/6 (cũ 0/34) | 11,3% = 9/80 (14,0%) | không có (2/2) | không có | 22,7% = 44/194 |
+| CHÍNH, 1/2 | 0/8 (0/8) | 13,3% = 11/83 (11,1%) | không có (2/2) | không có | 22,2% = 42/189 |
+| MỞ RỘNG, 1/3 | 38,2% (34,3%) | 9,3% (9,1%) | 72,7% = 56/77 (71,0%) | 82,4% (82,4%) | 36,8% |
+| MỞ RỘNG, 1/2 | 1,1% (1,4%) | 15,5% (14,8%) | 83,7% = 41/49 (83,7%) | 25,0% = 2/8 (33,3%) | 40,9% |
 
+- **Sửa 14/11 (phát hiện khi chạy trên máy ảo):** trước đây sinh viên chưa có bài nào được chấm vẫn bị xếp "An toàn" (vì 50% của
+  mọi bài vẫn còn đạt được). Trên máy ảo, một lớp chưa chấm bài nào hiện 124/124 em "An toàn", trái với màn Cần hỗ trợ.
+  Nay nhóm này là **"Chưa có điểm"** (không dự báo), đúng định nghĩa ở mục Hạn chế. Kết quả: nhóm An toàn đáng tin hơn
+  (tập CHÍNH 1/3: 16,3% → 11,3% không đạt; MỞ RỘNG 1/3: 21,1% → 9,3%), nhóm Chắc qua không đổi.
+  Nhóm "Chưa có điểm" có tỉ lệ không đạt cao (22–41%): chưa có điểm giữa khóa cũng là một dấu hiệu cần theo dõi.
 - Ở tập CHÍNH, nhóm Chắc qua vẫn đúng 100%. Với trọng số Moodle, ít em được xếp Chắc qua sớm hơn: các bài nặng chưa chấm
   không còn bị coi là nhẹ.
 - Hạn chế: dự báo chỉ thấy các mục điểm đã có trên sổ điểm tại T. Ở mốc 1/3 nhiều khóa mới có vài mục, nên "Chắc qua" ở tập
