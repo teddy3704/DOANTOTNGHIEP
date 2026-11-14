@@ -6,7 +6,9 @@ param(
     [switch]$Recreate,
     # The group cluster is 55432 (owner types the postgres password). Agent runs: the throwaway copy 55499 with -NoPasswordPrompt.
     [int]$Port = 55432,
-    [switch]$NoPasswordPrompt
+    [switch]$NoPasswordPrompt,
+    # Automation on 55432: use a stored credential (PGPASSFILE / pgpass.conf / PGPASSWORD); never prompt.
+    [switch]$NonInteractive
 )
 $ErrorActionPreference = 'Stop'
 # 14/11 — tạo lms_mobile_group_real_v2 = bản sao của lms_mobile_group_real (pg_dump/pg_restore, chỉ ĐỌC bản gốc)
@@ -23,7 +25,7 @@ $pgRestore = Join-Path $pgBin 'pg_restore.exe'
 $workDir = 'D:\DLU-LMS\RealData\work'
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
 $env:TEMP = 'D:\DLU-LMS\Temp'; $env:TMP = $env:TEMP
-$conn = @('-X', '-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=terse', '-v', 'SHOW_CONTEXT=never')
+$conn = @('-X', '-w', '-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-v', 'VERBOSITY=terse', '-v', 'SHOW_CONTEXT=never')
 
 function Step([string]$text) { Write-Host "[$(Get-Date -Format HH:mm:ss)] $text" -ForegroundColor Cyan }
 function Fail([string]$text) { Write-Host "LỖI: $text" -ForegroundColor Red; exit 1 }
@@ -44,9 +46,9 @@ if (((Get-PSDrive C).Free / 1GB) -lt 15) { Fail 'C: has < 15 GiB free.' }
 if (((Get-PSDrive D).Free / 1GB) -lt 3) { Fail 'D: has < 3 GiB free.' }
 New-Item -ItemType Directory -Force $workDir | Out-Null
 
-$secure = $null
-if (-not $NoPasswordPrompt) { $secure = Read-Host -AsSecureString "Mật khẩu role postgres (cụm 127.0.0.1:$Port)" }
-if ($secure) { $env:PGPASSWORD = [Net.NetworkCredential]::new('', $secure).Password }
+. (Join-Path $PSScriptRoot 'PgAdminCredential.ps1')
+$cred = $null
+if (-not $NoPasswordPrompt) { $cred = Enter-PgAdminCredential "Mật khẩu role postgres (cụm 127.0.0.1:$Port)" -NonInteractive:$NonInteractive }
 $dumpFile = Join-Path 'D:\DLU-LMS\Temp' "real-for-v2-$stamp.dump"   # own temp file, outside RealData
 try {
     $logBase = Join-Path $workDir "import-v2-$stamp"
@@ -59,12 +61,12 @@ try {
         if ($code -ne 0) { Fail "DROP lms_mobile_group_real_v2 lỗi; xem $logBase-drop.log." }
     }
     Step "Đọc $source (pg_dump, chỉ đọc)"
-    $code = Invoke-Native $pgDump @('-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-d', $source, '-Fc', '-f', $dumpFile) "$logBase-dump.log"
+    $code = Invoke-Native $pgDump @('-w', '-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-d', $source, '-Fc', '-f', $dumpFile) "$logBase-dump.log"
     if ($code -ne 0) { Fail "pg_dump lỗi; xem $logBase-dump.log." }
     Step "Tạo $database"
     $code = Invoke-Native $psql ($conn + @('-d', 'postgres', '-c', "CREATE DATABASE lms_mobile_group_real_v2 OWNER postgres TEMPLATE template0 ENCODING 'UTF8'")) "$logBase-create.log"
     if ($code -ne 0) { Fail "CREATE DATABASE lỗi; xem $logBase-create.log." }
-    $code = Invoke-Native $pgRestore @('-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-d', $database, '--exit-on-error', $dumpFile) "$logBase-restore.log"
+    $code = Invoke-Native $pgRestore @('-w', '-h', '127.0.0.1', '-p', "$Port", '-U', 'postgres', '-d', $database, '--exit-on-error', $dumpFile) "$logBase-restore.log"
     if ($code -ne 0) { Fail "pg_restore lỗi; xem $logBase-restore.log." }
     $code = Invoke-Native $psql ($conn + @('-d', $database, '-f', (Join-Path $root 'database\grants_lms_group_app.sql'))) "$logBase-grants.log"
     if ($code -ne 0) { Fail "Cấp quyền lms_group_app lỗi; xem $logBase-grants.log." }
@@ -76,7 +78,6 @@ try {
     Get-Content -LiteralPath $report
     Write-Host "XONG: $database. Báo cáo: $report. Ứng dụng vẫn dùng $source (không đổi backend.json)." -ForegroundColor Green
 } finally {
-    Remove-Item Env:PGPASSWORD -ErrorAction SilentlyContinue
-    if ($secure) { $secure.Dispose() }
+    Exit-PgAdminCredential $cred
     if (Test-Path -LiteralPath $dumpFile) { Remove-Item -LiteralPath $dumpFile -Force }
 }

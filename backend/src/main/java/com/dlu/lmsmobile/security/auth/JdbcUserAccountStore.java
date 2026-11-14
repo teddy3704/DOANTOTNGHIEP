@@ -1,5 +1,8 @@
 package com.dlu.lmsmobile.security.auth;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.jdbc.BadSqlGrammarException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
@@ -20,6 +23,7 @@ public class JdbcUserAccountStore implements UserAccountStore {
           AND ((a.role = 'STUDENT' AND u.idnumber = a.login)
             OR (a.role = 'TEACHER' AND lower(u.username) = lower(a.login)))
         LIMIT 2""";
+    private static final Logger log = LoggerFactory.getLogger(JdbcUserAccountStore.class);
     private final JdbcTemplate jdbc;
 
     public JdbcUserAccountStore(JdbcTemplate jdbc) {
@@ -28,8 +32,15 @@ public class JdbcUserAccountStore implements UserAccountStore {
 
     @Override
     public Optional<StoredAccount> findActiveByLogin(String normalizedLogin) {
-        List<StoredAccount> rows = jdbc.query(SQL, (rs, i) -> new StoredAccount(rs.getLong(1), rs.getString(2), rs.getString(3)),
-            normalizedLogin);
+        List<StoredAccount> rows;
+        try {
+            rows = jdbc.query(SQL, (rs, i) -> new StoredAccount(rs.getLong(1), rs.getString(2), rs.getString(3)), normalizedLogin);
+        } catch (BadSqlGrammarException e) {
+            // DEMO_MODE on but app.user_accounts not created yet (tools\Apply-UserAccounts.ps1): no test account matches,
+            // the other sign-in providers keep working. No SQL text or value is logged.
+            log.warn("app.user_accounts is not readable; committee test accounts are unavailable");
+            return Optional.empty();
+        }
         // A login that matches two rows is ambiguous: refuse rather than pick one.
         return rows.size() == 1 ? Optional.of(rows.get(0)) : Optional.empty();
     }

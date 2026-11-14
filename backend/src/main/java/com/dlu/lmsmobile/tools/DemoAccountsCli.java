@@ -34,7 +34,9 @@ public final class DemoAccountsCli {
             DemoAccountsAdmin admin = new DemoAccountsAdmin(new JdbcTemplate(ds), out);
             code = switch (args[0]) {
                 case "init" -> admin.init(System.getenv("DEMO_MODE"), System.getenv("DLU_TEST_PASSWORD"),
-                    args.length > 1 ? Arrays.stream(args[1].split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList() : List.of());
+                    args.length > 1 ? Arrays.stream(args[1].split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList() : List.of(),
+                    // DB_URL is already checked to be loopback (127.0.0.1/localhost) above.
+                    "local-test".equals(System.getenv("DEMO_PASSWORD_POLICY")));
                 case "check" -> admin.check();
                 case "revoke" -> admin.revoke();
                 default -> {

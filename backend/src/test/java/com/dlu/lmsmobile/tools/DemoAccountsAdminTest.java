@@ -60,6 +60,23 @@ class DemoAccountsAdminTest {
     }
 
     @Test
+    void localTestPolicyAcceptsADigitsOnlyPasswordOnlyWithDemoModeOn() {
+        String digits = "87654321";   // fake, test-only
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.init("on", digits, List.of(), false), "normal rule: letters needed");
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.init("off", digits, List.of(), true), "policy never bypasses DEMO_MODE");
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.init("on", "1234567", List.of(), true), "still 8–128 characters");
+        assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.init("on", " 87654321", List.of(), true));
+        verify(jdbc, never()).batchUpdate(anyString(), anyList());
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.init("on", digits, List.of("2312005"), true));
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<Object[]>> rows = ArgumentCaptor.forClass(List.class);
+        verify(jdbc).batchUpdate(eq(DemoAccountsAdmin.UPSERT_SQL), rows.capture());
+        String hash = (String) rows.getValue().get(0)[2];
+        assertTrue(hash.startsWith("$2") && new BCryptPasswordEncoder().matches(digits, hash), "still stored as BCrypt");
+        assertFalse(out().contains(digits));
+    }
+
+    @Test
     void initRefusesDemoDevAndMissingTable() {
         when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn("lms_mobile_group_demo");
         assertEquals(DemoAccountsAdmin.EXIT_REFUSED, admin.init("on", PW, List.of()));

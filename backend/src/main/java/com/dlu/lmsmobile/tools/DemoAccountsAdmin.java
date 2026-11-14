@@ -74,7 +74,20 @@ public class DemoAccountsAdmin {
             && p.chars().anyMatch(Character::isDigit) && p.strip().equals(p);
     }
 
+    /**
+     * Local test policy (owner 14/11, DEMO_PASSWORD_POLICY=local-test, only with DEMO_MODE=on and a loopback database,
+     * which the CLI enforces): 8–128 characters, no surrounding spaces; letters not required, so a simple shared test
+     * password is accepted. Hashing (BCrypt), the active-user filter and every sign-in guard stay the same.
+     */
+    static boolean acceptableLocalTestPassword(String p) {
+        return p != null && p.length() >= 8 && p.length() <= 128 && p.strip().equals(p);
+    }
+
     public int init(String demoMode, String password, List<String> onlyLogins) {
+        return init(demoMode, password, onlyLogins, false);
+    }
+
+    public int init(String demoMode, String password, List<String> onlyLogins, boolean localTestPolicy) {
         if (!"on".equals(demoMode)) {
             out.println("TỪ CHỐI: DEMO_MODE đang tắt. Không thay đổi gì.");
             return EXIT_REFUSED;
@@ -83,8 +96,10 @@ public class DemoAccountsAdmin {
             out.println("TỪ CHỐI: chưa đặt biến môi trường DLU_TEST_PASSWORD. Không thay đổi gì.");
             return EXIT_REFUSED;
         }
-        if (!acceptablePassword(password)) {
-            out.println("TỪ CHỐI: DLU_TEST_PASSWORD cần 8–128 ký tự, có cả chữ và số, không có khoảng trắng ở đầu/cuối.");
+        if (localTestPolicy ? !acceptableLocalTestPassword(password) : !acceptablePassword(password)) {
+            out.println(localTestPolicy
+                ? "TỪ CHỐI: DLU_TEST_PASSWORD cần 8–128 ký tự, không có khoảng trắng ở đầu/cuối."
+                : "TỪ CHỐI: DLU_TEST_PASSWORD cần 8–128 ký tự, có cả chữ và số, không có khoảng trắng ở đầu/cuối.");
             return EXIT_REFUSED;
         }
         int guard = guard();
