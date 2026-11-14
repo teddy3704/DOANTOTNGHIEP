@@ -1,6 +1,6 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-14 03:00 (+07) · Branch tinh-gon-sau-bao-ve (cục bộ, KHÔNG push) · Writer: Claude Code (đêm, tự làm)
+Cập nhật: 2026-11-14 sáng (+07) · Branch tinh-gon-sau-bao-ve (cục bộ, KHÔNG push) · Writer: Claude Code (đêm, tự làm)
 Nguồn việc: "LÀM TIẾP BAN ĐÊM 14/11". Báo cáo đêm: docs/BAO_CAO_DEM_14-11.md.
 Luật: dữ liệu cá nhân chỉ ở D:\DLU-LMS\RealData; không đọc/gõ mật khẩu postgres; không sửa demo/dev; không sửa vùng lms; không gửi nhắc thật.
 
@@ -15,6 +15,12 @@ Luật: dữ liệu cá nhân chỉ ở D:\DLU-LMS\RealData; không đọc/gõ m
   - fc8b1ed rà thuật ngữ bản gọn (+ thuat_ngu_test); 4b52f51 sửa test công tắc cho lần chạy day_du.
 - Test 14/11: mvn 384 (383 đạt, 1 bỏ qua); flutter 416/416 bản gọn và bản đầy đủ; analyze sạch; IT bản sao 16 (13 đạt, 3 bỏ qua).
 - APK D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk SHA-256 c0614452…a8787b (trước: prev-eaf36ce3\).
+- Sáng 14/11 (owner quyết định):
+  - Data_11-2026\ và .rar đã chuyển (không xóa) khỏi repo: D:\DLU-LMS\RealData\Data_11-2026\tu-repo-20261114\ (21 tệp, 20 trùng
+    SHA-256 với bản đang dùng; dlu_quiz_cntt.csv khác ở cột password/subnet: bản này CÒN giá trị, bản đang dùng đã làm trống)
+    và D:\DLU-LMS\RealData\Data_11-2026\Data_11-2026.rar. git status sạch; các script vốn trỏ RealData.
+  - e3885b0: -Database real_v2 cho Start-Demo / Start-LocalBackend / Set-LocalBackendDatabase (mặc định vẫn real);
+    nhãn "Học kỳ suy từ ngày bắt đầu" trên màn Học kỳ. APK mới SHA-256 3c67e409…7015f5c (trước: prev-c0614452\).
 - Cụm chính đã có view 45/46 (173/173 học kỳ, 2.452/2.552 trọng số): Apply-RealViews KHÔNG cần nữa.
 
 ## Đang chặn (cần owner)
@@ -23,7 +29,11 @@ Luật: dữ liệu cá nhân chỉ ở D:\DLU-LMS\RealData; không đọc/gõ m
 2. Vương và Luật thử 6 việc.
 3. Tài khoản thử trên cụm chính (khi cô hướng dẫn đồng ý): Apply-UserAccounts.ps1 (mật khẩu postgres) → Test-Backend -Package →
    DEMO_MODE=on + DLU_TEST_PASSWORD → Demo-Accounts.ps1 -Init → khởi động lại. Xong buổi: -Revoke.
-4. v2 trên cụm chính: Import-RealDataV2.ps1 (mật khẩu postgres). Chuyển app sang v2: cần sửa Start-LocalBackend (chỉ nhận dev/demo/real).
+4. v2 trên cụm chính: `.\tools\Import-RealDataV2.ps1` (mật khẩu postgres). Bật: `.\tools\Start-Demo.ps1 -Database real_v2` (chưa bật).
+
+Kiểm v2 sau khi owner chạy Import-RealDataV2 trên 55432: agent chạy `.\tools\Test-RealV2.ps1` (StudentTermV2RealIT, chỉ đọc,
+role lms_group_app từ backend.json; mong đợi 19/19 học kỳ khớp) rồi báo số liệu để owner quyết định bật.
+Trước khi có v2, Test-RealV2 hỏng ở bước "có view khoa khác" (đúng, đã thử 14/11 sáng).
 
 NEXT_ACTION: chờ owner làm 1–4 (thứ tự trong docs/BAO_CAO_DEM_14-11.md mục 5); sau 1 thì cập nhật SLIDE_SO_LIEU mục 5.
 NEXT_ACTION_IS_MUTATING: no.

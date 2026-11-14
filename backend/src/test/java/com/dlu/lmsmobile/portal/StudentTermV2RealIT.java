@@ -21,7 +21,9 @@ import static org.junit.jupiter.api.Assertions.*;
  * dùng một lần (không phải 55432). Với bảng điểm thật của hai thành viên (tệp ngoài repo): mọi học kỳ vẫn khớp số học phần
  * và tín chỉ; đếm thêm bao nhiêu học phần Portal nay có lớp trên LMS. Không mở Điểm cần đạt cho lớp khoa khác. Chỉ in số tổng.
  */
-@EnabledIfEnvironmentVariable(named = "REAL_V2_TEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:(?!55432)\\d+/lms_mobile_group_real_v2")
+// Read-only (SELECT only). On the group cluster 55432 it must run as the runtime role: REAL_V2_TEST_DB_USER/_PASSWORD
+// (tools\Test-RealV2.ps1 copies them from .local\backend.json into the process, never printed). Elsewhere: postgres + SET ROLE.
+@EnabledIfEnvironmentVariable(named = "REAL_V2_TEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:\\d+/lms_mobile_group_real_v2")
 class StudentTermV2RealIT {
     static final Map<String, Long> MEMBERS = new TreeMap<>(Map.of("2212472", 21721L, "2212496", 21740L));
 
@@ -30,10 +32,15 @@ class StudentTermV2RealIT {
     void termsStillMatchTheTranscriptAndOtherFacultyClassesAppear() throws Exception {
         String dir = System.getenv("REAL_TRANSCRIPT_DIR");
         assertNotNull(dir);
-        SingleConnectionDataSource ds = new SingleConnectionDataSource(System.getenv("REAL_V2_TEST_DB_URL"), "postgres", "", true);
+        String user = System.getenv("REAL_V2_TEST_DB_USER");
+        String url = System.getenv("REAL_V2_TEST_DB_URL");
+        if (url.contains(":55432/")) assertEquals("lms_group_app", user, "on 55432 only the runtime role, never postgres");
+        SingleConnectionDataSource ds = user == null
+            ? new SingleConnectionDataSource(url, "postgres", "", true)
+            : new SingleConnectionDataSource(url, user, System.getenv("REAL_V2_TEST_DB_PASSWORD"), true);
         try {
             JdbcTemplate jdbc = new JdbcTemplate(ds);
-            jdbc.execute("SET ROLE lms_group_app");
+            if (user == null) jdbc.execute("SET ROLE lms_group_app");
             LocalTranscriptService local = new LocalTranscriptService(DataProfile.real(), dir, jdbc, new StudentRepository(jdbc),
                 null, new PortalProperties());
             StudentTermService service = new StudentTermService(local, jdbc,

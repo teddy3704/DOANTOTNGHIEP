@@ -99,5 +99,6 @@ Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứn
 ## 6. APK
 
 `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, bản gọn, SHA-256
-`c061445221d8091ca1a8a37e60f2860ddd1cec97bf4162dafbf96b2ba2a8787b` (14/11). Bản trước (eaf36ce3…) ở `prev-eaf36ce3\`.
+`3c67e409690dfe754adb8b6bbcdf6f2c980b2e5fd3b0f28567845a3747015f5c` (14/11 sáng, có nhãn "Học kỳ suy từ ngày bắt đầu").
+Các bản trước ở `prev-c0614452\`, `prev-eaf36ce3\`.
 Ảnh ở mục 5 chụp bằng bản eaf36ce3; bản mới khác ở chữ (thuật ngữ) và nhãn đăng nhập khi bật DEMO_MODE.
