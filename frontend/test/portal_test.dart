@@ -449,6 +449,7 @@ void main() {
         final v = double.parse(n.substring(4, n.length - 4).replaceAll(',', '.'));
         expect(v, lessThanOrEqualTo(4.0), reason: n);
       }
+      expect(find.textContaining(RegExp(r'^Xếp loại dự kiến: ')), findsOneWidget);
       for (final row in tester.widgetList<ListTile>(find.byType(ListTile))) {
         final sub = row.subtitle;
         if (sub is Text && sub.data == 'Không còn khả thi') expect(row.trailing, isNull);
@@ -485,7 +486,11 @@ void main() {
             )
             .first,
       );
+      await tester.ensureVisible(find.byKey(const Key('pick-TIN2002')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('pick-TIN2002')));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.text('A').last);
       await tester.pumpAndSettle();
       await tester.tap(find.text('A').last);
       await tester.pumpAndSettle();
@@ -494,7 +499,7 @@ void main() {
         tester.widget<Text>(sentence).data,
         startsWith('Với điểm đã chọn, GPA tích lũy dự kiến 3,27'),
       );
-      expect(find.text('Giỏi'), findsWidgets);
+      expect(find.text('Xếp loại dự kiến: Giỏi'), findsOneWidget);
     });
 
     testWidgets('academic warning links to the simulation tab', (tester) async {

@@ -125,7 +125,13 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
                         'Thay đổi',
                         '${r.projectedGpa! - s.gpa4! >= 0 ? '+' : '−'}${vn((r.projectedGpa! - s.gpa4!).abs())}',
                       ),
-                    if (r.band != null) Chip(label: Text(r.band!)),
+                    // 14/11 (emulator review): a bare "Trung bình" chip read like a button; say what it is.
+                    if (r.band != null)
+                      Text(
+                        'Xếp loại dự kiến: ${r.band!}',
+                        key: const Key('gpa-projected-band'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
