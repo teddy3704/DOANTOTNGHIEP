@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../core/app_features.dart';
 import '../core/app_settings.dart';
 
 class _Step {
@@ -8,7 +9,28 @@ class _Step {
   const _Step(this.icon, this.title, this.text);
 }
 
-const _steps = [
+/// GỌN: bản gọn giới thiệu đúng ba điểm nổi bật — "Ứng dụng làm gì mà LMS và Portal chưa có".
+const _gonSteps = [
+  _Step(
+    Icons.monitor_heart_outlined,
+    'Cảnh báo sớm kèm lý do',
+    'Biết học phần nào đang có nguy cơ, vì sao, và nộp bài nào để lên mức Xanh.',
+  ),
+  _Step(
+    Icons.calculate_outlined,
+    'Điểm cần đạt và GPA dự kiến',
+    'Biết cần bao nhiêu điểm ở các bài còn lại, và GPA của bạn sẽ ra sao.',
+  ),
+  _Step(
+    Icons.query_stats_outlined,
+    'Giảng viên: ai cần giúp, ai khó qua môn',
+    'Giảng viên thấy sinh viên nào cần hỗ trợ, vì sao, và gửi lời nhắc soạn sẵn.',
+  ),
+];
+
+List<_Step> get _steps => AppFeatures.compact ? _gonSteps : _fullSteps;
+
+const _fullSteps = [
   _Step(
     Icons.calculate_outlined,
     'Mô phỏng điểm',
@@ -57,13 +79,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Align(
-              alignment: Alignment.centerRight,
-              child: TextButton(
-                key: const Key('onboarding-skip'),
-                onPressed: _finish,
-                child: const Text('Bỏ qua'),
-              ),
+            Row(
+              children: [
+                if (AppFeatures.compact)
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(left: 16),
+                      child: Text(
+                        'Ứng dụng làm gì mà LMS và Portal chưa có',
+                        key: const Key('onboarding-heading'),
+                        style: theme.textTheme.titleSmall,
+                      ),
+                    ),
+                  )
+                else
+                  const Spacer(),
+                TextButton(
+                  key: const Key('onboarding-skip'),
+                  onPressed: _finish,
+                  child: const Text('Bỏ qua'),
+                ),
+              ],
             ),
             Expanded(
               child: PageView(

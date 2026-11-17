@@ -160,7 +160,15 @@ class WrapConstrainedText extends StatelessWidget {
 class CompactMetrics extends StatelessWidget {
   final Map<String, String> values;
   final bool inline;
-  const CompactMetrics(this.values, {super.key, this.inline = false});
+
+  /// Optional: tiles with an entry here open details when tapped and show a chevron.
+  final Map<String, VoidCallback> onTap;
+  const CompactMetrics(
+    this.values, {
+    super.key,
+    this.inline = false,
+    this.onTap = const {},
+  });
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, box) {
@@ -194,14 +202,34 @@ class CompactMetrics extends StatelessWidget {
               labelFirst ? value : label,
             ],
           );
+          final tap = onTap[entry.key];
           return SizedBox(
             width: (box.maxWidth - 12 * (columns - 1)) / columns,
             child: inline
                 ? content
                 : Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: content,
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      key: tap == null ? null : Key('metric-tile-${entry.key}'),
+                      onTap: tap,
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: tap == null
+                            ? content
+                            : Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: content),
+                                  Icon(
+                                    Icons.chevron_right,
+                                    size: 20,
+                                    color: Theme.of(
+                                      context,
+                                    ).textTheme.bodySmall?.color,
+                                  ),
+                                ],
+                              ),
+                      ),
                     ),
                   ),
           );

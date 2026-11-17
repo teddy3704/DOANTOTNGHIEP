@@ -64,7 +64,7 @@ void main() {
     expect(find.textContaining('cao hơn 64,3%'), findsOneWidget);
     expect(find.byType(BarChart), findsOneWidget);
 
-    await tester.tap(find.text('Điểm TB'));
+    await tester.tap(find.text('Điểm trung bình'));
     await tester.pumpAndSettle();
     expect(find.text('Lớp quá nhỏ để so sánh ẩn danh'), findsOneWidget);
     expect(find.textContaining('hiện có 4'), findsOneWidget);

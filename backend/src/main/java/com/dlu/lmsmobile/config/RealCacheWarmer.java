@@ -41,8 +41,10 @@ public class RealCacheWarmer {
 
     public RealCacheWarmer(@Value("${app.data-profile:demo}") String profile, AuthProperties auth, JwtTokenProvider tokens,
                            @Value("${server.port:8081}") int port,
-                           @Value("${app.real-warm.teacher-courses:13698,13429,12534,12918}") List<Long> teacherCourses) {
-        this.on = new DataProfile(profile).handInsOnly();
+                           @Value("${app.real-warm.teacher-courses:13698,13429,12534,12918}") List<Long> teacherCourses,
+                           // TINH-GON 4: tắt làm nóng để đo được thời gian "lần đầu" (Start-LocalBackend -NoCacheWarm).
+                           @Value("${app.real-warm.enabled:true}") boolean enabled) {
+        this.on = new DataProfile(profile).handInsOnly() && enabled;
         this.auth = auth;
         this.tokens = tokens;
         this.port = port;
@@ -87,6 +89,7 @@ public class RealCacheWarmer {
             } else if ("TEACHER".equals(role)) {
                 String t = "/dev/teachers/" + a.getUserId();
                 paths.add(t + "/courses");
+                paths.add(t + "/support");
                 for (Long c : teacherCourses) {
                     for (String p : List.of("class-insights?weeks=8", "grade-forecast", "quiz-insights", "engagement-heatmap")) {
                         paths.add(t + "/courses/" + c + "/" + p);

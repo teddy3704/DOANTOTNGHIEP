@@ -65,7 +65,7 @@ void main() {
   test('Overview parses levels, counts and summary', () {
     final o = LearningHealthOverview.fromJson(overview);
     expect(o.level, HealthLevel.red);
-    expect(o.summary, '1 khóa Đỏ · 1 khóa Xanh');
+    expect(o.summary, '1 học phần Đỏ · 1 học phần Xanh');
     expect(o.courses.first.actions.first.target, HealthTarget.openLms);
     expect(o.courses.first.reasons.map((r) => r.points), [40, 30, 10]);
   });
@@ -94,7 +94,7 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Tình trạng học tập: Đỏ'), findsOneWidget);
-    expect(find.text('1 khóa Đỏ · 1 khóa Xanh'), findsOneWidget);
+    expect(find.text('1 học phần Đỏ · 1 học phần Xanh'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('learning-health-tile')));
     await tester.pumpAndSettle();
@@ -105,7 +105,7 @@ void main() {
     expect(find.text('Hoàn thành 4 bài quá hạn (−30 điểm)'), findsOneWidget);
     expect(find.text('Vào học tiếp: Quiz 3.1 (−50 điểm)'), findsOneWidget);
     expect(
-      find.text('Không có dấu hiệu cần chú ý trong khóa này.'),
+      find.text('Không có lý do cần chú ý ở học phần này.'),
       findsOneWidget,
     );
   });

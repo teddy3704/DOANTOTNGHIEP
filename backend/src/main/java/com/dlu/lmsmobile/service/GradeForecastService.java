@@ -16,7 +16,8 @@ import static com.dlu.lmsmobile.service.Values.*;
  *
  * <p>Model (documented in docs/FEATURES_V2.md): the runtime role reads grades only through
  * derived.student_grade_overview, which exposes each item's category and parent category but not
- * the category aggregation settings. Every category is therefore treated as "Mean of grades"
+ * the category aggregation settings. On real data the item weight comes from derived.grade_item_weights
+ * (Moodle aggregationcoef2, owner-approved 13/11); otherwise every category is treated as "Mean of grades"
  * (Moodle aggregation 0, which is what the course data uses); an item weight ({@code coef}) is
  * honoured when supplied. The tree has at most two levels: root category → sub-category → item.
  */
@@ -231,9 +232,13 @@ public class GradeForecastService {
         return new Need(need, need <= 100 + EPS ? Status.FEASIBLE : Status.NOT_FEASIBLE, false);
     }
 
-    /** Teacher-facing class bands for the pass target. Thresholds are in docs/FEATURES_V2.md. */
+    /**
+     * Teacher-facing class bands for the pass target. Thresholds are in docs/FEATURES_V2.md.
+     * 14/11 (emulator run): a student with no graded item yet is NO_DATA ("Chưa có điểm", no forecast), as defined in
+     * docs/DANH_GIA_DO_CHINH_XAC.md - not "An toàn" just because 50% of everything is still possible.
+     */
     public static String passBand(Forecast f) {
-        if (f.items().isEmpty()) return "NO_DATA";
+        if (f.items().isEmpty() || f.gradedCount() == 0) return "NO_DATA";
         Need n = need(f, f.passPercent());
         if (n.status() == Status.NO_REMAINING) return n.reached() ? "SURE_PASS" : "NOT_FEASIBLE";
         if (n.status() == Status.ACHIEVED) return "SURE_PASS";
@@ -252,13 +257,18 @@ public class GradeForecastService {
                 r.get("source_id") == null ? null : lng(r.get("source_id")),
                 r.get("category_id") == null ? null : lng(r.get("category_id")), str(r.get("category_name")),
                 r.get("parent_category_id") == null ? null : lng(r.get("parent_category_id")),
-                num(r.get("grademax")), num(r.get("gradepass")), null,
+                num(r.get("grademax")), num(r.get("gradepass")), positive(num(r.get("coef"))),
                 !Boolean.TRUE.equals(r.get("module_visible")),
                 r.get("due_time") == null || lng(r.get("due_time")) <= 0 ? null : lng(r.get("due_time")),
                 str(r.get("moodle_path")),
                 r.get("coursemoduleid") == null ? null : lng(r.get("coursemoduleid"))));
         }
         return out;
+    }
+
+    /** Trọng số Moodle chỉ dùng khi &gt; 0; NULL hoặc 0 thì mục đó không có trọng số riêng. */
+    static Double positive(Double v) {
+        return v != null && v > 0 ? v : null;
     }
 
     /** userId → (gradeItemId → %), for graded rows only. */
@@ -278,7 +288,8 @@ public class GradeForecastService {
         out.put("passPercent", round1(f.passPercent()));
         out.put("passSource", f.passSource());
         out.put("approximation", f.approximation());
-        out.put("aggregation", "MEAN_OF_GRADES_ASSUMED");
+        out.put("aggregation", f.items().stream().anyMatch(w -> w.item().coef() != null)
+            ? "MOODLE_WEIGHTS" : "MEAN_OF_GRADES_ASSUMED");
         out.put("gradedContribution", round4(f.gradedContribution()));
         out.put("remainingWeight", round4(f.remainingWeight()));
         out.put("worstCase", round1(f.gradedContribution()));

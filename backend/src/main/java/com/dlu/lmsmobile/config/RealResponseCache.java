@@ -30,9 +30,11 @@ public class RealResponseCache extends OncePerRequestFilter {
         Pattern.compile("^/api/v1/dev/students/\\d+/study-recommendations$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/study-recommendations$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/learning-health$"),
+        Pattern.compile("^/api/v1/dev/students/\\d+/terms$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/grade-forecast$"),
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/peer-comparison$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses$"),
+        Pattern.compile("^/api/v1/dev/teachers/\\d+/support$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses/\\d+/(engagement-heatmap|grade-forecast|quiz-insights|class-insights)$"));
     static final Duration TTL = Duration.ofHours(6);
 
@@ -61,7 +63,7 @@ public class RealResponseCache extends OncePerRequestFilter {
         String method = request.getMethod();
         if (!"GET".equals(method)) {
             chain.doFilter(request, response);
-            if (!"OPTIONS".equals(method) && !"HEAD".equals(method)) cache.clear();
+            if (!"OPTIONS".equals(method) && !"HEAD".equals(method)) invalidate(request.getRequestURI());
             return;
         }
         String path = request.getRequestURI();
@@ -70,6 +72,9 @@ public class RealResponseCache extends OncePerRequestFilter {
             return;
         }
         String key = path + "?" + (request.getQueryString() == null ? "" : request.getQueryString());
+        // TINH-GON C2: MSSV and "SV nn" bodies of the same path never share an entry.
+        String presentation = request.getHeader(com.dlu.lmsmobile.security.TeacherAnonymizer.PRESENTATION_HEADER);
+        if (presentation != null && !presentation.isBlank()) key += "#presentation=" + presentation.trim().toLowerCase();
         Entry hit = cache.get(key);
         if (hit != null && System.currentTimeMillis() - hit.at() < TTL.toMillis()) {
             response.setStatus(200);
@@ -87,5 +92,30 @@ public class RealResponseCache extends OncePerRequestFilter {
         wrapper.copyBodyToResponse();
     }
 
+    private static final Pattern STUDENT_WRITE = Pattern.compile("^(/api/v1/dev/students/\\d+/)");
+
+    /**
+     * Sign-in, sign-out and token refresh change no cached row: nothing is dropped. A write under one
+     * student's path (plan, goals, flashcards, focus, notifications read) only drops that student's
+     * entries: the cached teacher read models use LMS views and teacher notes only, never rows a
+     * student writes through the app. Any other write (teacher notes, reminders, ...) clears everything.
+     */
+    void invalidate(String path) {
+        if (path == null) {
+            cache.clear();
+            return;
+        }
+        if (path.startsWith("/api/v1/auth/")) return;
+        java.util.regex.Matcher m = STUDENT_WRITE.matcher(path);
+        if (m.find()) {
+            String prefix = m.group(1);
+            cache.keySet().removeIf(k -> k.startsWith(prefix));
+            return;
+        }
+        cache.clear();
+    }
+
     int size() { return cache.size(); }
+
+    boolean contains(String key) { return cache.containsKey(key); }
 }

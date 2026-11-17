@@ -568,7 +568,7 @@ class AdvisorClasses {
 }
 
 enum AdvisorFlag {
-  lowGpa('ĐTB < 2,0'),
+  lowGpa('GPA < 2,0'),
   weakRank('Yếu/Kém'),
   lowConduct('Rèn luyện thấp'),
   noScore('Chưa có điểm');

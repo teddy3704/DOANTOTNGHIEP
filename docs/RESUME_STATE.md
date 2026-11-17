@@ -1,30 +1,39 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-13 08:00 (+07) · Branch codex/group-stack-takeover · Writer: Claude Code (phiên duy nhất)
-Nguồn việc: FINAL 13/11 (owner): chốt bản demo dữ liệu thật cho buổi báo cáo 14:00. Không push.
-Luật: dữ liệu cá nhân thật (không commit/không copy vào docs/log/fixture/APK/HANDOFF); không đọc/gõ mật khẩu
-(owner gõ trên emulator); không sửa demo/dev; không gọi lms.dlu.edu.vn; không bịa dữ liệu; không import hôm nay.
+Cập nhật: 2026-11-17 ~12:20 (+07) · Branch tinh-gon-sau-bao-ve (cục bộ, CHƯA push) · Writer: Claude Code
+Nguồn việc: prompt owner 17/11 "kiểm an toàn rồi push, chạy lại toàn bộ, chuẩn bị báo cáo tối nay" (+ "xóa chế độ thử nghiệm cho
+hội đồng ở giao diện"). Luật cũ giữ nguyên; tài liệu Git dùng bí danh SV-A/SV-B/SV-C/GV-A.
 
-## Trạng thái
-- KHÓA CODE từ 10:00 13/11: không sửa code, không build, không import, không đổi cấu hình. Lỗi làm hỏng demo:
-  báo owner (lỗi, cách sửa, rủi ro) và chỉ sửa khi owner đồng ý.
-- Commit cuối có code: 39c7a4e (trang chủ GV chỉ cộng khóa học kỳ hiện tại trên real, nhãn "· Học kỳ hiện tại").
-- APK real đang cài: SHA-256 80e646fc410f189e34e6184526f61dcf9ffe91a85b76392c1a0eea22b6fe4ad0
-  (D:\DLU-LMS\Artifacts\real\, SHA256.txt). Backend chạy bản 39c7a4e (Start-Demo, cửa sổ Backend).
-- Test: mvn 327/0/0/1; flutter 345; analyze sạch.
-- Không quay video (owner bỏ). Dự phòng: Start-Demo + đăng nhập lại; hết cách: ảnh slide.
-- Kịch bản: D:\DLU-LMS\RealData\kich-ban-demo.txt (ngoài repo). Ảnh: D:\DLU-LMS\RealData\screens\slides\.
-- Windows đang chờ khởi động lại: owner khởi động lại máy trước 13:00 rồi Start-Demo.
+## DONE 17/11 (có bằng chứng)
+- Mốc lần trước: dd12bf5 (13/11 12:53). Từ mốc: 39 commit trước 82ff6ff. `docs/THAY_DOI_SO_VOI_LAN_TRUOC.md`, `docs/CHAY_DEMO_TOI_17-11.md`.
+- Gate: `mvn test` 393 (392/0/1 bỏ qua) ở e6d973d; flutter analyze sạch; flutter test 429/429 gọn + 429/429 đầy đủ ở 82ff6ff.
+- 82ff6ff: bỏ băng "Chế độ thử nghiệm cho hội đồng" ở màn Đăng nhập (owner). APK `8a77b60f…` ở Artifacts\real (bản cũ prev-42d651ed;
+  build lại e6d973d ra đúng 42d651ed = tái lập được). Đã cài lên emulator-5554, đã xem ảnh: không còn băng.
+- Kiểm an toàn push: repo GitHub teddy3704/DOANTOTNGHIEP đang PUBLIC (API ẩn danh trả 200) → KHÔNG push. Không có `gh`.
+  Bí mật: sạch (chỉ ${JWT_SECRET}/${DB_PASSWORD}, giá trị giả trong test). Không CSV/XLSX/RAR/ảnh/RealData trong lịch sử HEAD.
+  Không file > 50 MB (lớn nhất 0,76 MB). Cây HEAD: 0 định danh thật (đối chiếu lms.user trong bộ nhớ).
+  LỊCH SỬ còn MSSV/tên đăng nhập thật: commit chưa push 17ae431 (tools/Run-E2E.ps1), cb59fca, 7b0fb05, cdeee0e, dd12bf5, 5b894bd
+  (docs/RESUME_STATE.md), 5b894bd+d3cd5fc (docs/HUONG_DAN_DEMO_AN_TOAN.md), d3cd5fc (docs/BAO_CAO_DEM_14-11.md), a3f8cc0
+  (tools/Demo-Accounts.ps1); và 0cf3bd2 (tools/Set-DemoPasswords.ps1) ĐÃ nằm trên nhánh công khai origin/dlu-lms-group-bao-ve.
 
-## Lịch
-- 10:00–11:30 chạy thử cùng owner theo kịch bản (SV ~3', chuyển vai ~20", GV ~2,5'); chỉ sửa kịch bản.
-- 13:30 owner Start-Demo (SẴN SÀNG), đăng nhập 2212472 ≤ 1 giờ trước giờ; agent kiểm 5 dòng DEMO_DAY_REAL.md §2.
+## BLOCKED
+- DLU_TEST_PASSWORD trong phiên 17/11 dài 1 ký tự → Demo-Accounts -Check: hash khớp 0/2.930; -Init từ chối (cần 8–128 ký tự).
+  Lượt E2E `bc-17-11` = 0/7 (401 ở đăng nhập; đã có 1–2 lần sai trên SV-A/GV-A). Owner chọn "đặt lại mật khẩu mọi tài khoản":
+  cần owner đặt biến đúng (≥ 8 ký tự) trong cửa sổ khởi động Claude. Sao lưu tệp: .local\demo-accounts-lms_mobile_group_real.json.bak-17-11-truoc-dat-lai.
+- Push: owner chuyển repo sang Private + quyết định cách xử lý lịch sử (đề xuất: đẩy 1 commit chứa cây HEAD sạch lên trên
+  origin/dlu-lms-group-bao-ve, không đẩy 39 commit cũ; không viết lại lịch sử). Nhánh công khai cũ có 0cf3bd2: owner quyết định.
+- Quản trị PostgreSQL (v2, app.user_accounts): như trước, `tools\Set-PgAdminCredential.ps1`. PGPASSFILE đang trỏ tệp không tồn tại.
 
-NEXT_ACTION: chạy thử 10:00 cùng owner; không sửa code.
-NEXT_ACTION_IS_MUTATING: no.
+## NEXT_ACTION
+Khi có DLU_TEST_PASSWORD đúng: `$env:DEMO_MODE='on'; $env:DEMO_PASSWORD_POLICY='local-test'; .\tools\Demo-Accounts.ps1 -Init -Store File`
+→ `-Check` = 2.930/2.930 → restart backend nếu đăng nhập vẫn 401 → `.\tools\Run-E2E.ps1 -RunLabel bc2-17-11 -Screens -Student <SV-A> -Teacher <GV-A>`
+→ cập nhật thời gian mở màn + ảnh dự phòng → để emulator ở Tổng quan của SV-A. NEXT_ACTION_IS_MUTATING: yes (tệp .local).
+
+## Trạng thái máy
+PostgreSQL 55432, backend 8081 (DEMO_MODE on, DB real), emulator-5554 (APK 8a77b60f) đang chạy. Máy chạy pin; Windows chờ khởi động lại.
 
 ## DO_NOT_REPEAT
-- Không làm lại REAL-DATA-1/2, không import lại, không chép dữ liệu vào repo, không chạy shift_demo_dates lên real. CẤM push.
-- Không ghi đè D:\DLU-LMS\RealData\portal\2212472_bangdiem.csv / _renluyen.csv.
-- Nhắc riêng / "Nhắc N SV" chỉ bấm Hủy; không tạo ghi chú/dữ liệu cho sinh viên thật.
-- Không quay video.
+- Không dùng `-gpu swiftshader_indirect`. Ảnh trùng/trắng → Stop-Demo -KeepPostgres rồi Start-Demo.
+- Không chạy `dart format .` toàn bộ (Test-Flutter.ps1 có lệnh này). Backend chạy spring-boot:run trên target/classes: dùng `mvn test` không `clean`.
+- Không thử đăng nhập lặp lại khi mật khẩu chưa chắc (5 lần sai = khóa tạm). Kiểm hash bằng `Demo-Accounts -Check` trước.
+- Mỗi lượt Run-E2E ~4 phút: chạy nền, -RunLabel mới.

@@ -3,10 +3,12 @@ package com.dlu.lmsmobile.security.auth;
 import com.dlu.lmsmobile.repository.TeacherRepository;
 import com.dlu.lmsmobile.security.JwtTokenProvider;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.client.RestClient;
 
 import java.time.Clock;
@@ -22,10 +24,30 @@ public class AuthConfig {
         return new LoginAttemptLimiter(clock, props.getMaxFailures(), props.getLockWindow());
     }
 
+    /**
+     * Only exists with DEMO_MODE on; nothing reads app.user_accounts or the accounts file otherwise. With
+     * app.auth.demo-accounts-file set (tools\Start-LocalBackend.ps1 when .local\demo-accounts-<db>.json exists) the file
+     * store is used; otherwise the app.user_accounts table.
+     */
+    @Bean
+    @ConditionalOnProperty(name = "app.auth.demo-mode", havingValue = "true")
+    public UserAccountStore userAccountStore(JdbcTemplate jdbc, AuthProperties props) {
+        String file = props.getDemoAccountsFile();
+        if (file != null && !file.isBlank()) return new FileUserAccountStore(java.nio.file.Path.of(file), jdbc);
+        return new JdbcUserAccountStore(jdbc);
+    }
+
     @Bean
     public LoginService loginService(AuthProperties props, LoginAttemptLimiter limiter, JwtTokenProvider tokens,
-                                     ObjectProvider<TeacherRepository> teachers) {
+                                     ObjectProvider<TeacherRepository> teachers,
+                                     ObjectProvider<UserAccountStore> userAccounts) {
         List<AuthProvider> providers = new ArrayList<>();
+        // DEMO_MODE on: committee test accounts (app.user_accounts) first. Off: exactly as before (backend.json).
+        if (props.isDemoMode()) {
+            UserAccountStore store = userAccounts.getIfAvailable();
+            if (store == null) throw new IllegalStateException("DEMO_MODE needs the app.user_accounts store");
+            providers.add(new UserAccountProvider(store));
+        }
         if (props.getLocal().isEnabled()) {
             providers.add(new LocalCredentialProvider(props.getLocal().getUsers()));
         }

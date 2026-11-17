@@ -155,10 +155,10 @@ class _AdvisorClassScreenState extends State<AdvisorClassScreen> {
               ),
               PortalStatRow([
                 PortalStat('Sĩ số', '${o.size}'),
-                PortalStat('ĐTB lớp (hệ 4)', vn(o.averageGpa4)),
+                PortalStat('GPA trung bình lớp (thang 4)', vn(o.averageGpa4)),
                 if (o.trend != null)
                   PortalStat(
-                    'So với ${o.previousTerm?.label ?? 'kỳ trước'}',
+                    'So với ${o.previousTerm?.label ?? 'học kỳ trước'}',
                     '${o.trend! >= 0 ? '+' : ''}${vn(o.trend)}',
                     color: o.trend! >= 0
                         ? Colors.green.shade700
@@ -172,7 +172,7 @@ class _AdvisorClassScreenState extends State<AdvisorClassScreen> {
                       : null,
                 ),
               ]),
-              const SectionHeader('Phân bố ĐTB hệ 4'),
+              const SectionHeader('Phân bố GPA (thang 4)'),
               _Histogram(o.histogram),
               Wrap(
                 spacing: 8,
@@ -367,8 +367,8 @@ class AdvisorStudentScreen extends StatelessWidget {
                   ],
                 ),
               PortalStatRow([
-                PortalStat('ĐTB học kỳ', vn(s.gpa4)),
-                PortalStat('TB tích lũy', vn(s.cumulativeGpa4)),
+                PortalStat('GPA học kỳ', vn(s.gpa4)),
+                PortalStat('GPA tích lũy', vn(s.cumulativeGpa4)),
                 PortalStat('Tín chỉ', vn(s.credits, 0)),
                 if (s.rank != null) PortalStat('Xếp loại', s.rank!),
                 PortalStat('Rèn luyện', vn(s.conduct, 0)),
@@ -383,7 +383,7 @@ class AdvisorStudentScreen extends StatelessWidget {
                         title: Text(h.term.label),
                         subtitle: Text('Rèn luyện ${vn(h.conduct, 0)}'),
                         trailing: Text(
-                          '${vn(h.gpa4)} · TL ${vn(h.cumulativeGpa4)}',
+                          '${vn(h.gpa4)} · tích lũy ${vn(h.cumulativeGpa4)}',
                         ),
                       ),
                   ],
@@ -396,7 +396,7 @@ class AdvisorStudentScreen extends StatelessWidget {
                   icon: Icons.link_off,
                 )
               else if (d.lmsCourses.isEmpty)
-                const EmptyState('Sinh viên không học khóa nào của bạn')
+                const EmptyState('Sinh viên không có học phần nào do bạn dạy')
               else
                 for (final c in d.lmsCourses)
                   HealthSummaryTile(

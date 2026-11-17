@@ -8,6 +8,9 @@ import '../core/constants/api_constants.dart';
 import 'api_exception.dart';
 import 'api_session.dart';
 import 'offline_cache.dart';
+import '../core/app_settings.dart';
+import '../models/student_terms.dart';
+import '../models/teacher_support.dart';
 import '../models/student_dashboard.dart';
 import '../models/student_course.dart';
 import '../models/student_analytics.dart';
@@ -48,6 +51,11 @@ class ApiService {
   );
   Future<void> markNotificationRead(int id) =>
       _postJson('/dev/students/${_studentId(null)}/notifications/$id/read');
+
+  /// TINH-GON C2: header xin ẩn danh (chế độ trình chiếu), chỉ trên API giảng viên.
+  static const presentationHeader = 'X-Presentation-Mode';
+  static bool _presentation(String path) =>
+      AppSettings.presentationMode.value && path.startsWith('/dev/teachers/');
 
   Future<List<T>> _list<T>(
     String path,
@@ -236,6 +244,28 @@ class ApiService {
     }
   }
 
+  /// GET /auth/mode (public): true only while the server runs the committee test accounts (DEMO_MODE).
+  /// Any error or an older server counts as off.
+  Future<bool> serverDemoMode() async {
+    try {
+      final base = ApiConstants.validateBaseUrl(
+        baseUrl,
+        localDevelopment: localDevelopment,
+      );
+      final r = await _client
+          .get(
+            Uri.parse('$base/auth/mode'),
+            headers: const {'Accept': 'application/json'},
+          )
+          .timeout(const Duration(seconds: 5));
+      if (r.statusCode != 200) return false;
+      final j = jsonDecode(utf8.decode(r.bodyBytes));
+      return j is Map && j['demoMode'] == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<String> login(String login, String password) async {
     session.clear();
     clearPortalCache();
@@ -343,13 +373,17 @@ class ApiService {
       'Accept': rawText ? 'text/csv, */*' : 'application/json',
       'Content-Type': 'application/json; charset=utf-8',
       if (authenticated) 'Authorization': 'Bearer $token',
+      if (_presentation(path)) presentationHeader: 'on',
     });
     if (body != null) request.body = jsonEncode(body);
     if (method != 'GET' && offlineSince.value != null) {
       throw const ApiException(offlineWriteMessage);
     }
     final cacheable = method == 'GET' && !rawText && isOfflineCacheable(path);
-    final key = _offlineKey(base, path);
+    final key = _offlineKey(
+      base,
+      _presentation(path) ? '$path#presentation' : path,
+    );
     final identity = _identity;
     try {
       final response = await (() async {
@@ -567,6 +601,17 @@ class ApiService {
     ];
   }
 
+  /// TINH-GON 2.3: sinh viên cần theo dõi ở mọi khóa đang dạy (một lần gọi).
+  Future<TeacherSupport> getTeacherSupport({int? teacherId}) async {
+    final data = await _getJson(
+      '/dev/teachers/${_teacherId(teacherId)}/support',
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected teacher support object');
+    }
+    return TeacherSupport.fromJson(data);
+  }
+
   Future<ClassForecast> getClassForecast({
     int? teacherId,
     required int courseId,
@@ -673,6 +718,15 @@ class ApiService {
       throw const FormatException('Expected peer comparison object');
     }
     return PeerComparison.fromJson(data);
+  }
+
+  /// HỌC KỲ: học kỳ và học phần đã ghép Portal + LMS ở máy chủ.
+  Future<StudentTerms> getStudentTerms({int? studentId}) async {
+    final data = await _getJson('/dev/students/${_studentId(studentId)}/terms');
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected student terms object');
+    }
+    return StudentTerms.fromJson(data);
   }
 
   Future<LearningHealthOverview> getLearningHealth({int? studentId}) async {

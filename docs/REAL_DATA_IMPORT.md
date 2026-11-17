@@ -110,7 +110,7 @@ lấy trọng số từ aggregationcoef2 (không khóa nào phải chia theo gra
 ## Portal
 
 `tools\Test-PortalStudents.ps1` (chỉ nhận 3 MSSV nhóm): Portal trả lời bình thường (lớp đã cấu hình OK),
-nhưng **không có dữ liệu** cho 2212472, 2212496, 2212412 (không thuộc lớp nào, không có bảng điểm với CTĐT
+nhưng **không có dữ liệu** cho SV-A, SV-B, SV-C (không thuộc lớp nào, không có bảng điểm với CTĐT
 đã cấu hình, quyết định 404). Trên real các màn Học vụ/GPA hiện "Chưa có dữ liệu Portal cho MSSV này".
 
 ## Kiểm thử

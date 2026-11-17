@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../core/app_features.dart';
 import '../../../core/data_profile.dart';
 
 import '../../../core/gpa_simulator.dart';
@@ -10,21 +11,25 @@ import '../../../widgets/portal_widgets.dart';
 /// V3-P3: cumulative GPA projection and graduation-band targets, bridging N1 forecasts.
 class GpaSimulationTab extends StatelessWidget {
   final ApiService api;
-  const GpaSimulationTab({super.key, required this.api});
+
+  /// Nằm trong tab GPA dự kiến, dưới phần Học kỳ (cùng một danh sách cuộn).
+  final bool embedded;
+  const GpaSimulationTab({super.key, required this.api, this.embedded = false});
 
   @override
   Widget build(BuildContext context) => PortalView<GpaSimulation>(
+    embedded: embedded,
     load: (refresh) => api.getGpaSimulation(refresh: refresh),
-    builder: (context, s, refresh) => RefreshIndicator(
-      onRefresh: refresh,
-      child: GpaSimulationView(sim: s),
-    ),
+    builder: (context, s, refresh) => embedded
+        ? GpaSimulationView(sim: s, embedded: true)
+        : RefreshIndicator(onRefresh: refresh, child: GpaSimulationView(sim: s)),
   );
 }
 
 class GpaSimulationView extends StatefulWidget {
   final GpaSimulation sim;
-  const GpaSimulationView({super.key, required this.sim});
+  final bool embedded;
+  const GpaSimulationView({super.key, required this.sim, this.embedded = false});
 
   @override
   State<GpaSimulationView> createState() => _GpaSimulationViewState();
@@ -62,7 +67,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
       buffer.write('GPA tích lũy hiện tại ${vn(s.gpa4)}');
     } else if (lms == _chosen.length) {
       buffer.write(
-        'Nếu giữ phong độ hiện tại ở $lms môn đang học trên LMS, GPA tích lũy dự kiến ${vn(r.projectedGpa)}',
+        'Nếu giữ phong độ hiện tại ở $lms học phần đang học trên LMS, GPA tích lũy dự kiến ${vn(r.projectedGpa)}',
       );
     } else {
       buffer.write(
@@ -100,9 +105,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
       ],
     );
     final t = Theme.of(context).textTheme;
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
+    final children = <Widget>[
         Card(
           color: Theme.of(context).colorScheme.primaryContainer,
           child: Padding(
@@ -115,9 +118,20 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
                   runSpacing: 8,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    PortalStat('GPA hiện tại', vn(s.gpa4)),
-                    PortalStat('GPA dự kiến', vn(r.projectedGpa)),
-                    if (r.band != null) Chip(label: Text(r.band!)),
+                    PortalStat('GPA hiện tại', '${vn(s.gpa4)} / 4'),
+                    PortalStat('GPA dự kiến', '${vn(r.projectedGpa)} / 4'),
+                    if (s.gpa4 != null && r.projectedGpa != null)
+                      PortalStat(
+                        'Thay đổi',
+                        '${r.projectedGpa! - s.gpa4! >= 0 ? '+' : '−'}${vn((r.projectedGpa! - s.gpa4!).abs())}',
+                      ),
+                    // 14/11 (emulator review): a bare "Trung bình" chip read like a button; say what it is.
+                    if (r.band != null)
+                      Text(
+                        'Xếp loại dự kiến: ${r.band!}',
+                        key: const Key('gpa-projected-band'),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -137,7 +151,11 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
             children: [for (final target in r.targets) _TargetRow(target)],
           ),
         ),
-        SectionHeader('Nếu tôi được… (${s.courses.length} học phần)'),
+        SectionHeader(
+          'Nếu tôi được… (${s.courses.length} học phần)',
+          action: _chosen.isEmpty ? null : 'Xóa giả định',
+          onAction: _chosen.isEmpty ? null : () => setState(_chosen.clear),
+        ),
         if (s.courses.isEmpty) const EmptyState('Không còn học phần nào'),
         for (var i = 0; i < s.courses.length; i++)
           _CoursePicker(
@@ -152,7 +170,78 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
               }
             }),
           ),
-      ],
+        _method(s, r),
+      ];
+    return widget.embedded
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+        : ListView(padding: const EdgeInsets.all(16), children: children);
+  }
+
+  /// TINH-GON 3.2: từng bước của GPA dự kiến với chính số đang chọn.
+  Widget _method(GpaSimulation s, SimulationResult r) {
+    final gpa = s.gpa4;
+    final lines = <String>[];
+    if (gpa != null && s.credits > 0) {
+      final points = gpa * s.credits;
+      lines.add(
+        '1. Hiện tại: GPA ${vn(gpa)} × ${s.credits} tín chỉ tích lũy = ${vn(points)} điểm tín chỉ.',
+      );
+      var sum = points;
+      var credits = s.credits;
+      var step = 2;
+      for (final e in _chosen.entries) {
+        final c = s.courses[e.key];
+        final s4 = _engine.score4(e.value);
+        if (s4 == null) continue;
+        if (c.improvement) {
+          final old = c.previousScore4 ?? 0;
+          if (s4 > old) {
+            sum += c.credits * (s4 - old);
+            lines.add(
+              '$step. ${c.name} (học cải thiện, ${c.credits} tín chỉ): điểm ${e.value} = ${vn(s4)} cao hơn điểm cũ ${vn(old)} nên thay điểm cũ, cộng ${c.credits} × (${vn(s4)} − ${vn(old)}) = ${vn(c.credits * (s4 - old))}, không cộng thêm tín chỉ.',
+            );
+          } else {
+            lines.add(
+              '$step. ${c.name} (học cải thiện): điểm ${e.value} không cao hơn điểm cũ ${vn(old)} nên giữ điểm cũ.',
+            );
+          }
+        } else if (c.credits > 0 && s4 > 0) {
+          sum += c.credits * s4;
+          credits += c.credits;
+          lines.add(
+            '$step. ${c.name}: ${c.credits} tín chỉ × ${vn(s4)} (${e.value}) = ${vn(c.credits * s4)}.',
+          );
+        } else if (c.credits > 0) {
+          lines.add(
+            '$step. ${c.name}: điểm ${e.value} không đạt nên không vào GPA tích lũy (như Portal).',
+          );
+        }
+        step++;
+      }
+      lines.add(
+        '$step. GPA dự kiến = ${vn(sum)} ÷ $credits tín chỉ = ${vn(r.projectedGpa)}.',
+      );
+    } else {
+      lines.add('Chưa có GPA tích lũy để tính.');
+    }
+    lines.add(
+      'Học phần không tính GPA (giáo dục thể chất, quốc phòng) không vào cả tử số lẫn mẫu số. '
+      'Học nhiều lần thì lấy lần có điểm cao nhất.',
+    );
+    return Card(
+      key: const Key('gpa-method'),
+      child: ExpansionTile(
+        title: const Text('Cách tính GPA dự kiến'),
+        childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final l in lines)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: Text(l),
+            ),
+        ],
+      ),
     );
   }
 }
@@ -181,10 +270,11 @@ class _TargetRow extends StatelessWidget {
       leading: Icon(icon, color: color),
       title: Text('${t.band.name} (≥ ${vn(t.band.min, 1)})'),
       subtitle: Text(label, style: TextStyle(color: color)),
-      trailing: t.needed == null || t.status == TargetStatus.achieved
+      // 14/11: a target that is no longer feasible shows no number (it was "cần 13,32", above the 4-point scale).
+      trailing: t.needed == null || t.status != TargetStatus.feasible
           ? null
           : Text(
-              'cần ${vn(t.needed)}',
+              'cần ${vn(t.needed)} / 4',
               style: const TextStyle(fontWeight: FontWeight.w600),
             ),
     );
@@ -209,13 +299,43 @@ class _CoursePicker extends StatelessWidget {
     final lms = course.lmsCourseName != null;
     final details = [
       course.improvement
-          ? 'Học cải thiện ${course.credits} TC (thay điểm cũ ${vn(course.previousScore4)} nếu cao hơn)'
-          : '${course.credits} TC',
+          ? 'Học cải thiện ${course.credits} tín chỉ (thay điểm cũ ${vn(course.previousScore4)} / 4 nếu cao hơn)'
+          : '${course.credits} tín chỉ',
       if (lms) 'LMS: ${course.lmsCourseName}',
       if (course.forecastPercent != null)
-        'hiện ${vn(course.forecastPercent, 1)}%',
+        'điểm hiện có ${vn(course.forecastPercent, 1)}%',
       if (!lms && course.status == ProgramStatus.inProgress) 'Đang học',
     ].join(' · ');
+    // GỌN 5: bản gọn chọn điểm bằng nút (một lần bấm), bản đầy đủ giữ danh sách thả xuống.
+    if (AppFeatures.compact) {
+      return Card(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(course.name, style: Theme.of(context).textTheme.titleSmall),
+              Text(details, style: Theme.of(context).textTheme.bodySmall),
+              const SizedBox(height: 6),
+              Wrap(
+                key: Key('pick-${course.code}'),
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final l in letters)
+                    ChoiceChip(
+                      key: Key('pick-${course.code}-$l'),
+                      label: Text(l),
+                      selected: value == l,
+                      onSelected: (on) => onChanged(on ? l : null),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      );
+    }
     return Card(
       child: ListTile(
         leading: Icon(

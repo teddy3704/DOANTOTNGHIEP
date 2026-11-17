@@ -96,7 +96,7 @@ try {
 
     $dataArg = $full -replace '\\', '/'
     $userArg = $userFile -replace '\\', '/'
-    foreach ($stage in '10_stage', '20_load_lms', '30_substitutes', '40_views') {
+    foreach ($stage in '10_stage', '20_load_lms', '30_substitutes', '40_views', '45_grade_weights', '46_course_terms') {
         Step "SQL $stage"
         $code = Invoke-Native $psql ($conn + @('-d', $database, '-v', "datadir=$dataArg", '-v', "userfile=$userArg", '-f', (Join-Path $sqlDir "$stage.sql"))) "$logBase-$stage.log"
         if ($code -ne 0) { Show-Errors "$logBase-$stage.log"; Fail "$stage lỗi (exit $code). Sửa rồi chạy lại với -Recreate." }

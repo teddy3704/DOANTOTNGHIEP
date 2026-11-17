@@ -93,8 +93,8 @@ LEFT JOIN lms.course_completions cc ON cc.userid = se.userid AND cc.course = se.
 -- ------------------------------------------------------------------ tasks
 -- Like Moodle's Timeline: only visible activities of courses in the current term; group-restricted
 -- activities only with evidence of access (a submission row of any status, an attempt or a grade). "completed" = submitted
--- (quiz: finished attempt) OR already graded. Quizzes have no known close time (timeclose = 0),
--- so they are never overdue and never appear among dated deadlines.
+-- (quiz: finished attempt) OR already graded. Quizzes: since the 12/11 file dlu_quiz_cntt.csv, 116/150 have a close
+-- time; a quiz is overdue like an assignment (close time passed, no finished attempt, no grade). timeclose = 0 never is.
 CREATE OR REPLACE VIEW derived.unified_tasks AS
 WITH student_enrolments AS (
     SELECT se.userid, se.courseid FROM derived.real_student_enrolments se

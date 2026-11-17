@@ -18,12 +18,14 @@ class LogoutButton extends StatelessWidget {
 void signOut(BuildContext context) =>
     Navigator.of(context).popUntil((r) => r.isFirst);
 
-enum _AccountAction { system, light, dark, logout }
+enum _AccountAction { system, light, dark, reminders, logout }
 
 /// POLISH-2: account menu on both home screens — light / dark / follow the phone, and sign out.
 /// One icon instead of two keeps the app bar readable at 320 dp and large text.
 class AccountMenu extends StatelessWidget {
-  const AccountMenu({super.key});
+  /// TINH-GON: "Cài đặt nhắc nhở" nằm trong trang tài khoản (không còn ở Trang chủ).
+  final VoidCallback? onReminderSettings;
+  const AccountMenu({super.key, this.onReminderSettings});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<ThemeMode>(
@@ -36,6 +38,7 @@ class AccountMenu extends StatelessWidget {
         _AccountAction.system => AppSettings.setThemeMode(ThemeMode.system),
         _AccountAction.light => AppSettings.setThemeMode(ThemeMode.light),
         _AccountAction.dark => AppSettings.setThemeMode(ThemeMode.dark),
+        _AccountAction.reminders => onReminderSettings?.call(),
         _AccountAction.logout => signOut(context),
       },
       itemBuilder: (_) => [
@@ -55,6 +58,16 @@ class AccountMenu extends StatelessWidget {
             child: Text(label),
           ),
         const PopupMenuDivider(),
+        if (onReminderSettings != null)
+          const PopupMenuItem<_AccountAction>(
+            key: Key('reminder-settings'),
+            value: _AccountAction.reminders,
+            child: ListTile(
+              contentPadding: EdgeInsets.zero,
+              leading: Icon(Icons.notifications_active_outlined),
+              title: Text('Cài đặt nhắc nhở'),
+            ),
+          ),
         const PopupMenuItem<_AccountAction>(
           key: Key('logout'),
           value: _AccountAction.logout,

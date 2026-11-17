@@ -1,5 +1,6 @@
 import '../core/theme/app_colors.dart';
 import '../core/display_text.dart';
+import '../core/app_features.dart';
 
 import 'package:flutter/material.dart';
 
@@ -63,7 +64,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: const Text('Thông báo'),
-      automaticallyImplyLeading: false,
+      // Bản gọn mở Thông báo từ biểu tượng chuông nên cần nút quay lại.
+      automaticallyImplyLeading: AppFeatures.compact,
     ),
     body: AsyncTab<List<LearningNotification>>(
       load: () => widget.api.getNotifications(teacher: widget.teacher),
@@ -83,9 +85,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         final unread = fromTeacher.where(_unread).length;
         return [
           if (items.isEmpty)
-            const EmptyState(
+            EmptyState(
               'Bạn chưa có thông báo mới',
-              subtitle: 'Kiểm tra Việc cần làm để theo dõi hạn nộp.',
+              subtitle: AppFeatures.compact
+                  ? 'Nhắc nhở của giảng viên sẽ xuất hiện ở đây.'
+                  : 'Kiểm tra Việc cần làm để theo dõi hạn nộp.',
             ),
           if (fromTeacher.isNotEmpty) ...[
             _SectionTitle(
@@ -98,7 +102,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 item: n,
                 unread: _unread(n),
                 onRead: n.id == null ? null : () => _markRead(n),
-                onOpen: n.studentCourseTab == null
+                onOpen: n.studentCourseTab == null || AppFeatures.compact
                     ? null
                     : () {
                         if (_unread(n)) _markRead(n);
@@ -371,8 +375,11 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final openCourse = teacher && item.course != null;
-    final studentTab = teacher ? null : item.studentCourseTab;
+    // Bản gọn: chi tiết khóa kiểu LMS bị ẩn, chỉ còn nút mở trên LMS.
+    final openCourse = teacher && item.course != null && !AppFeatures.compact;
+    final studentTab = teacher || AppFeatures.compact
+        ? null
+        : item.studentCourseTab;
     final link =
         moodleActivityUri(item.moodlePath, item.courseModuleId) != null;
     final card = DetailCard(
@@ -440,7 +447,9 @@ class _NotificationCard extends StatelessWidget {
             courseModuleId: item.courseModuleId,
             compact: true,
           )
-        else if (!teacher && (item.courseId != null || item.sourceId != null))
+        else if (!teacher &&
+            !AppFeatures.compact &&
+            (item.courseId != null || item.sourceId != null))
           TextButton.icon(
             onPressed:
                 onTasks ??

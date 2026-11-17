@@ -2,6 +2,7 @@ package com.dlu.lmsmobile.controller;
 
 import com.dlu.lmsmobile.config.DataProfile;
 import com.dlu.lmsmobile.exception.InvalidRequestException;
+import com.dlu.lmsmobile.security.auth.AuthProperties;
 import com.dlu.lmsmobile.security.auth.AuthProvider;
 import com.dlu.lmsmobile.security.auth.LoginService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,10 +27,21 @@ public class LoginController {
     private static final Set<String> FIELDS = Set.of("login", "password");
     private final LoginService logins;
     private final DataProfile profile;
+    private final AuthProperties auth;
 
-    public LoginController(LoginService logins, DataProfile profile) {
+    public LoginController(LoginService logins, DataProfile profile, AuthProperties auth) {
         this.logins = logins;
         this.profile = profile;
+        this.auth = auth;
+    }
+
+    /**
+     * Public, before sign-in: whether the committee test accounts are on (DEMO_MODE), so the sign-in screen can say
+     * "Chế độ thử nghiệm cho hội đồng". No data, no identity, no account count.
+     */
+    @GetMapping("/mode")
+    public Map<String, Object> mode() {
+        return Map.of("demoMode", auth.isDemoMode());
     }
 
     @PostMapping("/login")

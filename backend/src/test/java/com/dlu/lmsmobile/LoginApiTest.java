@@ -167,6 +167,13 @@ class LoginApiTest {
     }
 
     @Test
+    void demoModeIsOffByDefaultAndTheTableIsNotUsed() throws Exception {
+        mvc.perform(get("/api/v1/auth/mode")).andExpect(status().isOk()).andExpect(jsonPath("$.demoMode").value(false));
+        // Without DEMO_MODE the only accounts are the backend.json ones (no app.user_accounts store bean exists).
+        login("2312005", STUDENT_PW).andExpect(status().isOk());
+    }
+
+    @Test
     void demoLoginDoesNotExistWithoutTheLocalFlag() throws Exception {
         mvc.perform(post("/api/v1/auth/demo-login").contentType(MediaType.APPLICATION_JSON).content("{\"role\":\"STUDENT\"}"))
             .andExpect(status().isUnauthorized());

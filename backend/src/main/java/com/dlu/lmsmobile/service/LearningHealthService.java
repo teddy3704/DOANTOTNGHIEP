@@ -97,7 +97,13 @@ public class LearningHealthService {
         metrics.put("overdueTasks", overdue);
         metrics.put("progress", round1(progress));
         metrics.put("eventsLast7Days", events);
+        metrics.put("completedActivities", lng(row.get("completed_activities")));
+        metrics.put("totalActivities", lng(row.get("total_tracked_activities")));
         out.put("metrics", metrics);
+        // TINH-GON 3.1: ngưỡng lấy từ code và kịch bản lên mức tốt hơn, tính bằng chính RiskScore.
+        out.put("thresholds", RiskImprovement.thresholds());
+        out.put("improvements", RiskImprovement.improvements(inactive, overdue, progress, events,
+            lng(row.get("completed_activities")), lng(row.get("total_tracked_activities")), handInsOnly));
         return out;
     }
 

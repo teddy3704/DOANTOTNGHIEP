@@ -90,11 +90,26 @@ class RealDatabaseQueriesIT {
         assertNotNull(new LearningHealthRepository(jdbc).findRiskRows(student, null));
     }
 
+    /**
+     * Từ 12/11 bản xuất có dlu_quiz_cntt.csv: 116/150 bài kiểm tra có hạn đóng. Quy tắc quá hạn giống bài tập:
+     * không có hạn đóng thì không bao giờ quá hạn; quá hạn chỉ khi hạn đã qua và chưa có lượt làm hoàn thành hay điểm.
+     */
     @Test
-    void quizzesHaveNoCloseTimeAndAreNeverOverdue() {
+    void quizzesWithoutCloseTimeAreNeverOverdueAndClosedOnesFollowTheAssignmentRule() {
         assertEquals(0L, jdbc.queryForObject("""
-            SELECT count(*) FROM derived.unified_tasks WHERE task_type = 'quiz' AND (due_time <> 0 OR task_status = 'overdue')""",
+            SELECT count(*) FROM derived.unified_tasks
+            WHERE task_type = 'quiz' AND task_status = 'overdue' AND due_time = 0""", Long.class));
+        assertEquals(0L, jdbc.queryForObject("""
+            SELECT count(*) FROM derived.unified_tasks
+            WHERE task_type = 'quiz' AND task_status = 'overdue' AND due_time >= EXTRACT(epoch FROM CURRENT_TIMESTAMP)::bigint""",
             Long.class));
+        assertEquals(0L, jdbc.queryForObject("""
+            SELECT count(*) FROM derived.unified_tasks ut
+            WHERE ut.task_type = 'quiz' AND ut.task_status = 'overdue'
+              AND EXISTS (SELECT 1 FROM lms.quiz_attempts qa WHERE qa.quiz = ut.source_id AND qa.userid = ut.userid
+                          AND qa.state = 'finished' AND qa.preview = 0)""", Long.class));
+        assertTrue(jdbc.queryForObject("SELECT count(*) FROM lms.quiz WHERE timeclose > 0", Long.class) > 0,
+            "bản xuất từ 12/11 có hạn đóng của bài kiểm tra");
     }
 
     @Test

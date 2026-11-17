@@ -68,6 +68,79 @@ class HealthAction {
   );
 }
 
+/// TINH-GON 3.1: một kịch bản lên mức tốt hơn, tính trên server bằng chính RiskScore.
+class HealthImprovement {
+  final String code, title, levelTo;
+  final int count, scoreFrom, scoreTo;
+  const HealthImprovement({
+    required this.code,
+    required this.title,
+    required this.levelTo,
+    required this.count,
+    required this.scoreFrom,
+    required this.scoreTo,
+  });
+  factory HealthImprovement.fromJson(Map<String, dynamic> j) =>
+      HealthImprovement(
+        code: j['code']?.toString() ?? '',
+        title: j['title']?.toString() ?? '',
+        levelTo: j['levelTo']?.toString() ?? '',
+        count: _i(j['count']),
+        scoreFrom: _i(j['scoreFrom']),
+        scoreTo: _i(j['scoreTo']),
+      );
+}
+
+/// Ngưỡng của điểm theo dõi, gửi từ server (RiskScore.WATCH / NEEDS_SUPPORT).
+class HealthThresholds {
+  final int watch, needsSupport, max;
+  const HealthThresholds({
+    this.watch = 30,
+    this.needsSupport = 60,
+    this.max = 100,
+  });
+  factory HealthThresholds.fromJson(Object? v) {
+    if (v is! Map) return const HealthThresholds();
+    return HealthThresholds(
+      watch: v['watch'] is num ? (v['watch'] as num).toInt() : 30,
+      needsSupport: v['needsSupport'] is num
+          ? (v['needsSupport'] as num).toInt()
+          : 60,
+      max: v['max'] is num ? (v['max'] as num).toInt() : 100,
+    );
+  }
+}
+
+/// Giá trị thật của từng dấu hiệu (bảng "Vì sao ở mức này").
+class HealthMetrics {
+  final int? daysSinceLast;
+  final int overdue, eventsLast7Days, completed, total;
+  final double? progress;
+  final double? averageGrade;
+  const HealthMetrics({
+    this.daysSinceLast,
+    this.overdue = 0,
+    this.eventsLast7Days = 0,
+    this.completed = 0,
+    this.total = 0,
+    this.progress,
+    this.averageGrade,
+  });
+  factory HealthMetrics.fromJson(Object? v) {
+    if (v is! Map) return const HealthMetrics();
+    num? n(String k) => v[k] is num ? v[k] as num : null;
+    return HealthMetrics(
+      daysSinceLast: n('daysSinceLastActivity')?.toInt(),
+      overdue: n('overdueTasks')?.toInt() ?? 0,
+      eventsLast7Days: n('eventsLast7Days')?.toInt() ?? 0,
+      completed: n('completedActivities')?.toInt() ?? 0,
+      total: n('totalActivities')?.toInt() ?? 0,
+      progress: n('progress')?.toDouble(),
+      averageGrade: n('averageGrade')?.toDouble(),
+    );
+  }
+}
+
 class CourseHealth {
   final int courseId;
   final String courseName;
@@ -75,6 +148,9 @@ class CourseHealth {
   final HealthLevel? level;
   final List<HealthReason> reasons;
   final List<HealthAction> actions;
+  final List<HealthImprovement> improvements;
+  final HealthThresholds thresholds;
+  final HealthMetrics metrics;
 
   const CourseHealth({
     required this.courseId,
@@ -83,15 +159,23 @@ class CourseHealth {
     required this.level,
     required this.reasons,
     required this.actions,
+    this.improvements = const [],
+    this.thresholds = const HealthThresholds(),
+    this.metrics = const HealthMetrics(),
   });
 
   factory CourseHealth.fromJson(Map<String, dynamic> j) => CourseHealth(
     courseId: _i(j['courseId']),
-    courseName: j['courseName']?.toString() ?? 'Khóa học',
+    courseName: j['courseName']?.toString() ?? 'Học phần',
     score: _i(j['score']),
     level: HealthLevel.parse(j['level']),
     reasons: _maps(j['reasons']).map(HealthReason.fromJson).toList(),
     actions: _maps(j['actions']).map(HealthAction.fromJson).toList(),
+    improvements: _maps(
+      j['improvements'],
+    ).map(HealthImprovement.fromJson).toList(),
+    thresholds: HealthThresholds.fromJson(j['thresholds']),
+    metrics: HealthMetrics.fromJson(j['metrics']),
   );
 }
 
@@ -119,12 +203,12 @@ class LearningHealthOverview {
     );
   }
 
-  /// "1 khóa Đỏ · 1 khóa Vàng · 1 khóa Xanh", skipping zero counts.
+  /// "1 học phần Đỏ · 1 học phần Vàng · 1 học phần Xanh", skipping zero counts.
   String get summary {
     final parts = [
       for (final l in HealthLevel.values)
-        if ((counts[l] ?? 0) > 0) '${counts[l]} khóa ${l.label}',
+        if ((counts[l] ?? 0) > 0) '${counts[l]} học phần ${l.label}',
     ];
-    return parts.isEmpty ? 'Chưa có khóa học' : parts.join(' · ');
+    return parts.isEmpty ? 'Chưa có học phần' : parts.join(' · ');
   }
 }

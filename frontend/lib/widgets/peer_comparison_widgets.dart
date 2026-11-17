@@ -3,6 +3,7 @@ import '../core/data_profile.dart';
 import 'package:flutter/material.dart';
 
 import '../core/display_text.dart';
+import 'chart_axis.dart';
 import '../models/peer_comparison.dart';
 import '../models/student_course.dart';
 import '../services/api_service.dart';
@@ -61,7 +62,7 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
               SegmentedButton<bool>(
                 segments: const [
                   ButtonSegment(value: false, label: Text('Tiến độ')),
-                  ButtonSegment(value: true, label: Text('Điểm TB')),
+                  ButtonSegment(value: true, label: Text('Điểm trung bình')),
                 ],
                 selected: {_grade},
                 onSelectionChanged: (s) => setState(() => _grade = s.first),
@@ -109,13 +110,9 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
           titlesData: FlTitlesData(
             topTitles: const AxisTitles(),
             rightTitles: const AxisTitles(),
-            leftTitles: const AxisTitles(
-              sideTitles: SideTitles(
-                showTitles: true,
-                reservedSize: 24,
-                interval: 1,
-              ),
-            ),
+            // One label per student stacked dozens of numbers into a black stripe on real
+            // classes; fl_chart picks a readable step instead.
+            leftTitles: countAxisTitles(context, maxCount.toDouble()),
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,

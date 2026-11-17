@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/app_features.dart';
 import '../../core/display_text.dart';
 import '../../models/grade_forecast.dart';
 import '../../services/api_exception.dart';
@@ -14,11 +15,15 @@ class GradeForecastScreen extends StatefulWidget {
   final int courseId;
   final String courseName;
 
+  /// TINH-GON: true = chỉ phần thân (nhúng trong tab "Điểm cần đạt"), không có Scaffold riêng.
+  final bool embedded;
+
   const GradeForecastScreen({
     super.key,
     required this.api,
     required this.courseId,
     required this.courseName,
+    this.embedded = false,
   });
 
   @override
@@ -102,7 +107,7 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'Đã lưu mục tiêu điểm ${formatPercentageVi(target)} cho khóa học.',
+              'Đã lưu mục tiêu điểm ${formatPercentageVi(target)} cho học phần.',
             ),
           ),
         );
@@ -119,10 +124,14 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Mô phỏng điểm')),
-    body: SafeArea(
-      child: FutureBuilder<GradeForecast>(
+  Widget build(BuildContext context) => widget.embedded
+      ? _body()
+      : Scaffold(
+          appBar: AppBar(title: const Text('Mô phỏng điểm')),
+          body: SafeArea(child: _body()),
+        );
+
+  Widget _body() => FutureBuilder<GradeForecast>(
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -141,19 +150,17 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
           }
           return CourseTabList(children: _content(snapshot.data!));
         },
-      ),
-    ),
-  );
+      );
 
   List<Widget> _content(GradeForecast data) {
     final theme = Theme.of(context);
     if (data.items.isEmpty) {
       return const [
         EmptyState(
-          'Khóa học chưa có hoạt động tính điểm',
+          'Học phần chưa có bài tính điểm',
           subtitle:
               'Khi giảng viên tạo bài tập hoặc bài kiểm tra có điểm, '
-              'mô phỏng sẽ xuất hiện ở đây.',
+              'điểm cần đạt sẽ hiện ở đây.',
         ),
       ];
     }
@@ -183,7 +190,7 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
           DetailLine(
             'Ngưỡng qua môn',
             '${formatPercentageVi(data.passPercent)}'
-                '${data.passFromDefault ? ' (mặc định, khóa chưa đặt ngưỡng)' : ''}',
+                '${data.passFromDefault ? ' (mặc định, học phần chưa đặt ngưỡng)' : ''}',
           ),
           DetailLine(
             'Khoảng có thể đạt',
@@ -260,18 +267,16 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
           ),
       ],
       const SizedBox(height: 12),
-      FilledButton.icon(
-        onPressed: _saving ? null : () => _saveGoal(target),
-        icon: const Icon(Icons.flag_outlined),
-        label: Text('Lưu làm mục tiêu (${formatPercentageVi(target)})'),
-      ),
-      const SizedBox(height: 8),
-      Text(
-        'Cách tính: mỗi nhóm điểm lấy trung bình các bài trong nhóm '
-        '(Mean of grades), tỷ trọng ghi ở từng bài.'
-        '${data.approximation ? ' Cấu trúc điểm của khóa phức tạp hơn mô hình này nên kết quả là ước lượng.' : ''}',
-        style: theme.textTheme.bodySmall,
-      ),
+      // Bản gọn: mục tiêu học tập (Mục tiêu) bị ẩn nên không lưu mục tiêu.
+      if (!AppFeatures.compact) ...[
+        FilledButton.icon(
+          onPressed: _saving ? null : () => _saveGoal(target),
+          icon: const Icon(Icons.flag_outlined),
+          label: Text('Lưu làm mục tiêu (${formatPercentageVi(target)})'),
+        ),
+        const SizedBox(height: 8),
+      ],
+      ForecastMethodCard(data: data),
     ];
   }
 
@@ -323,4 +328,89 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
         ForecastOutcome.notFeasible => theme.colorScheme.errorContainer,
         ForecastOutcome.noRemaining => null,
       };
+}
+
+
+/// TINH-GON 3.2: "Cách tính" mở ra được, từng bước với số thật của chính người dùng.
+class ForecastMethodCard extends StatelessWidget {
+  final GradeForecast data;
+  const ForecastMethodCard({super.key, required this.data});
+
+  static String _p(double? v) => formatPercentageVi(v);
+
+  List<String> steps() {
+    final out = <String>[];
+    final graded = data.graded;
+    final equal =
+        data.items.isNotEmpty &&
+        data.items.every((i) => (i.weight - data.items.first.weight).abs() < 1e-6);
+    out.add(
+      equal
+          ? 'Học phần chưa đặt trọng số riêng: ${data.items.length} bài tính đều nhau, mỗi bài ${_p(data.items.first.weight * 100)}.'
+          : 'Mỗi nhóm điểm lấy trung bình các bài trong nhóm; tỷ trọng của từng bài ghi bên dưới.',
+    );
+    if (graded.isEmpty) {
+      out.add('1. Chưa có bài nào được chấm: điểm đã có bằng 0.');
+    } else {
+      final parts = [
+        for (final g in graded)
+          '${_p(g.scorePercent)} × ${_p(g.weight * 100)}',
+      ];
+      out.add(
+        '1. Điểm đã có nhân trọng số: ${parts.join(' + ')} = ${_p(data.gradedContribution)}.',
+      );
+    }
+    if (!data.hasRemaining) {
+      out.add(
+        '2. Đã chấm hết các bài: điểm cuối cùng là ${_p(data.gradedContribution)}, không còn gì để tính thêm.',
+      );
+    } else {
+      out.add(
+        '2. Phần còn lại: ${data.remaining.length} bài chưa chấm, chiếm ${_p(data.remainingWeight * 100)} tổng điểm.',
+      );
+      out.add(
+        '3. Điểm cần đạt = (mục tiêu − ${_p(data.gradedContribution)}) ÷ ${_p(data.remainingWeight * 100)}:',
+      );
+      for (final (label, t) in [
+        ('Qua môn', data.passPercent),
+        ('70%', 70.0),
+        ('80%', 80.0),
+        ('90%', 90.0),
+      ]) {
+        final need = data.needFor(t)!;
+        out.add(switch (data.outcomeFor(t)) {
+          ForecastOutcome.achieved =>
+            '   • $label: đã chắc chắn đạt, kể cả khi các bài còn lại được 0.',
+          ForecastOutcome.feasible =>
+            '   • $label: cần trung bình ${_p(need)} ở các bài còn lại.',
+          _ =>
+            '   • $label: không còn khả thi (cần ${_p(need)}); điểm cao nhất có thể đạt là ${_p(data.bestCase)}.',
+        });
+      }
+    }
+    out.add(
+      'Ngưỡng qua môn ${_p(data.passPercent)}'
+      '${data.passFromDefault ? ' (học phần chưa đặt ngưỡng nên dùng mặc định)' : ' (theo ngưỡng của lớp trên LMS)'}.',
+    );
+    if (data.approximation) {
+      out.add(
+        'Cấu trúc điểm của học phần phức tạp hơn mô hình này nên kết quả là ước lượng.',
+      );
+    }
+    return out;
+  }
+
+  @override
+  Widget build(BuildContext context) => Card(
+    key: const Key('forecast-method'),
+    child: ExpansionTile(
+      title: const Text('Cách tính'),
+      childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      expandedCrossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final l in steps())
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(l)),
+      ],
+    ),
+  );
 }

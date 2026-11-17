@@ -14,6 +14,10 @@ import java.util.List;
 public class AuthProperties {
     private int maxFailures = 5;
     private Duration lockWindow = Duration.ofMinutes(15);
+    /** DEMO_MODE=on (tools\Start-LocalBackend.ps1): also sign in with app.user_accounts (committee test accounts). */
+    private boolean demoMode;
+    /** Optional (DEMO_MODE only): local file of test accounts used instead of app.user_accounts (FileUserAccountStore). */
+    private String demoAccountsFile;
     private final Local local = new Local();
     private final Moodle moodle = new Moodle();
 
@@ -21,6 +25,10 @@ public class AuthProperties {
     public void setMaxFailures(int maxFailures) { this.maxFailures = maxFailures; }
     public Duration getLockWindow() { return lockWindow; }
     public void setLockWindow(Duration lockWindow) { this.lockWindow = lockWindow; }
+    public boolean isDemoMode() { return demoMode; }
+    public void setDemoMode(boolean demoMode) { this.demoMode = demoMode; }
+    public String getDemoAccountsFile() { return demoAccountsFile; }
+    public void setDemoAccountsFile(String demoAccountsFile) { this.demoAccountsFile = demoAccountsFile; }
     public Local getLocal() { return local; }
     public Moodle getMoodle() { return moodle; }
 

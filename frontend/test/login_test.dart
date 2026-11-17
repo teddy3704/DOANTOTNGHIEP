@@ -40,7 +40,11 @@ http.Response _json(
 class _Server {
   final logins = <Map<String, dynamic>>[];
   String? profile;
+  bool? demoMode;
   late final MockClient client = MockClient((r) async {
+    if (r.url.path.endsWith('/auth/mode') && demoMode != null) {
+      return _json({'demoMode': demoMode});
+    }
     if (r.url.path.endsWith('/health') && profile != null) {
       return _json({'status': 'UP', 'dataProfile': profile});
     }
@@ -110,6 +114,44 @@ void main() {
     await tester.tap(find.byKey(const Key('login-submit')));
     await tester.pumpAndSettle();
   }
+
+  group(
+    'DEMO_MODE: no test-mode banner on the sign-in screen (owner 17/11)',
+    () {
+      testWidgets('banner never shown; sign-in unchanged', (tester) async {
+        server.demoMode = true;
+        await tester.pumpWidget(app());
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('login-committee-mode')), findsNothing);
+        expect(find.textContaining('thử nghiệm'), findsNothing);
+        expect(find.textContaining('hội đồng'), findsNothing);
+        // Sign-in itself is unchanged: the role still comes from the server.
+        await signIn(tester, '2312005', 'right-pw');
+        expect(find.byType(StudentMainScreen), findsOneWidget);
+      });
+
+      for (final scale in [1.0, 1.3]) {
+        testWidgets('no overflow at 384 dp, font scale $scale', (tester) async {
+          server.demoMode = true;
+          tester.view.physicalSize = const Size(384, 760);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          await tester.pumpWidget(
+            MediaQuery(
+              data: MediaQueryData(
+                size: const Size(384, 760),
+                textScaler: TextScaler.linear(scale),
+              ),
+              child: app(),
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.textContaining('hội đồng'), findsNothing);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    },
+  );
 
   testWidgets('empty form is validated and sends nothing', (tester) async {
     await tester.pumpWidget(app());
@@ -239,7 +281,9 @@ void main() {
   testWidgets('demo mode is a small extra button in local builds only', (
     tester,
   ) async {
+    server.profile = 'demo';
     await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('login-demo-mode')));
     await tester.pumpAndSettle();
     expect(find.byType(RoleSelectionScreen), findsOneWidget);
@@ -290,6 +334,15 @@ void main() {
     tester,
   ) async {
     server.profile = 'real';
+    await tester.pumpWidget(app());
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('login-demo-mode')), findsNothing);
+  });
+
+  testWidgets('no answer from /health: the demo mode stays hidden (14/11)', (
+    tester,
+  ) async {
+    server.profile = null; // /health -> 404
     await tester.pumpWidget(app());
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('login-demo-mode')), findsNothing);

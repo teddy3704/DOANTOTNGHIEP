@@ -41,6 +41,8 @@ public class SecurityConfig {
                 // re-authorized anonymously and every 403 surfaces to clients as 401.
                 auth.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll();
                 auth.requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll();
+                // Sign-in screen: only {"demoMode": true|false}.
+                auth.requestMatchers(HttpMethod.GET, "/api/v1/auth/mode").permitAll();
                 // REAL-DATA-2: status only (UP/DOWN, database, Portal, data profile); no data, no identity.
                 auth.requestMatchers(HttpMethod.GET, "/api/v1/health").permitAll();
                 if (localSettings.demoEnabled()) {

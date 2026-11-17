@@ -14,12 +14,17 @@ class ClassForecastSection extends StatefulWidget {
   /// Optional "Nhắc riêng" action for one student (V2-N8).
   final void Function(StudentPassForecast student)? onRemindOne;
 
+  /// TINH-GON 3.3: "Nhắc cả nhóm" khi đang xem một nhóm cần nhắc.
+  final void Function(PassBand band, List<StudentPassForecast> students)?
+  onRemindGroup;
+
   const ClassForecastSection({
     super.key,
     required this.api,
     required this.courseId,
     required this.onOpenStudent,
     this.onRemindOne,
+    this.onRemindGroup,
   });
 
   @override
@@ -83,6 +88,8 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
     final shown = _filter == null
         ? data.students
         : data.students.where((s) => s.band == _filter).toList();
+    final total = data.students.length;
+    final noData = data.counts[PassBand.noData] ?? 0;
     return Card(
       key: const Key('class-forecast'),
       child: Padding(
@@ -92,9 +99,8 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
           children: [
             Text(
               'Dựa trên điểm thật đã chấm và tỷ trọng từng bài; ngưỡng qua '
-              '${formatPercentageVi(data.passPercent)}. Nhóm theo điểm trung bình '
-              'còn cần ở các bài chưa chấm: An toàn ≤60%, Cần cố gắng ≤85%, '
-              'Nguy cơ cao ≤100%.',
+              '${formatPercentageVi(data.passPercent)}. Chạm vào một nhóm để xem '
+              'danh sách và điểm cần ở các bài còn lại.',
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: 8),
@@ -114,6 +120,55 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
                       onSelected: (on) =>
                           setState(() => _filter = on ? band : null),
                     ),
+              ],
+            ),
+            if (noData == total)
+              Padding(
+                key: const Key('forecast-limit'),
+                padding: const EdgeInsets.symmetric(vertical: 8),
+                child: Text(
+                  'Chưa đủ dữ liệu để dự báo: học phần chưa có bài nào có điểm trên sổ điểm. '
+                  'Dự báo sẽ có khi giảng viên chấm bài đầu tiên.',
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+            if (_filter != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                data.definition(_filter!),
+                key: const Key('forecast-band-definition'),
+                style: theme.textTheme.bodyMedium,
+              ),
+              if (widget.onRemindGroup != null &&
+                  _filter != PassBand.surePass &&
+                  _filter != PassBand.noData &&
+                  shown.isNotEmpty)
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.tonalIcon(
+                    key: const Key('forecast-remind-group'),
+                    onPressed: () => widget.onRemindGroup!(_filter!, shown),
+                    icon: const Icon(Icons.campaign_outlined, size: 18),
+                    label: Text('Nhắc cả nhóm (${shown.length})'),
+                  ),
+                ),
+            ],
+            ExpansionTile(
+              key: const Key('forecast-definitions'),
+              tilePadding: EdgeInsets.zero,
+              title: const Text('Định nghĩa các nhóm'),
+              children: [
+                for (final b in PassBand.values)
+                  ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: CircleAvatar(
+                      backgroundColor: bandColor(context, b),
+                      radius: 6,
+                    ),
+                    title: Text(b.label),
+                    subtitle: Text(data.definition(b)),
+                  ),
               ],
             ),
             const SizedBox(height: 4),
@@ -155,9 +210,11 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
                         style: theme.textTheme.bodySmall,
                       ),
                       Text(
-                        'Hiện tại ${formatPercentageVi(s.current)} · đã chấm '
-                        '${s.gradedCount}, còn ${s.remainingCount} bài · tối đa '
-                        '${formatPercentageVi(s.bestCase)}',
+                        s.gradedCount == 0
+                            ? 'Chưa có bài nào được chấm · còn ${s.remainingCount} bài'
+                            : 'Hiện tại ${formatPercentageVi(s.current)} · đã chấm '
+                                  '${s.gradedCount}, còn ${s.remainingCount} bài · tối đa '
+                                  '${formatPercentageVi(s.bestCase)}',
                         style: theme.textTheme.bodySmall,
                       ),
                     ],

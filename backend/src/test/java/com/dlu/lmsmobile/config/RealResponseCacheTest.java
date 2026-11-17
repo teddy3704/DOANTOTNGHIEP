@@ -27,8 +27,20 @@ class RealResponseCacheTest {
         @GetMapping("/api/v1/dev/students/7/dashboard")
         public Map<String, Object> dashboard() { return Map.of("n", calls.incrementAndGet()); }
 
+        @GetMapping("/api/v1/dev/students/7/learning-health")
+        public Map<String, Object> health7() { return Map.of("n", calls.incrementAndGet()); }
+
+        @GetMapping("/api/v1/dev/students/8/learning-health")
+        public Map<String, Object> health8() { return Map.of("n", calls.incrementAndGet()); }
+
         @PostMapping("/api/v1/dev/students/7/flashcards")
         public Map<String, Object> write() { return Map.of("ok", true); }
+
+        @PostMapping("/api/v1/dev/teachers/9/courses/1/reminders")
+        public Map<String, Object> remind() { return Map.of("ok", true); }
+
+        @PostMapping("/api/v1/auth/login")
+        public Map<String, Object> login() { return Map.of("ok", true); }
     }
 
     static MockMvc mvc(Api api, String profile) {
@@ -40,7 +52,7 @@ class RealResponseCacheTest {
     }
 
     @Test
-    void realServesTheSecondReadFromMemoryAndAWriteClearsIt() throws Exception {
+    void realServesTheSecondReadFromMemoryAndATeacherWriteClearsIt() throws Exception {
         Api api = new Api();
         MockMvc m = mvc(api, "real");
         String path = "/api/v1/dev/teachers/9/courses/1/engagement-heatmap";
@@ -48,8 +60,38 @@ class RealResponseCacheTest {
         assertEquals("HIT", m.perform(get(path)).andReturn().getResponse().getHeader("X-Real-Cache"));
         assertEquals("{\"n\":1}", body(m, path));
         assertEquals(1, api.calls.get());
-        m.perform(post("/api/v1/dev/students/7/flashcards"));
+        m.perform(post("/api/v1/dev/teachers/9/courses/1/reminders"));
         assertEquals("{\"n\":2}", body(m, path));
+    }
+
+    @Test
+    void signInDoesNotClearAndAStudentWriteOnlyDropsThatStudent() throws Exception {
+        Api api = new Api();
+        MockMvc m = mvc(api, "real");
+        String teacher = "/api/v1/dev/teachers/9/courses/1/engagement-heatmap";
+        String s7 = "/api/v1/dev/students/7/learning-health";
+        String s8 = "/api/v1/dev/students/8/learning-health";
+        assertEquals("{\"n\":1}", body(m, teacher));
+        assertEquals("{\"n\":2}", body(m, s7));
+        assertEquals("{\"n\":3}", body(m, s8));
+
+        m.perform(post("/api/v1/auth/login"));
+        assertEquals("{\"n\":1}", body(m, teacher));
+        assertEquals("{\"n\":2}", body(m, s7));
+        assertEquals(3, api.calls.get());
+
+        m.perform(post("/api/v1/dev/students/7/flashcards"));
+        assertEquals("{\"n\":1}", body(m, teacher), "a student write keeps teacher read models");
+        assertEquals("{\"n\":3}", body(m, s8), "and other students");
+        assertEquals("{\"n\":4}", body(m, s7), "but drops this student");
+    }
+
+    @Test
+    void writesOutsideAStudentPathClearEverything() {
+        RealResponseCache c = new RealResponseCache("real");
+        c.invalidate("/api/v1/students/me/reflections");
+        c.invalidate(null);
+        assertEquals(0, c.size());
     }
 
     @Test

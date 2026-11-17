@@ -37,11 +37,11 @@ void main() {
     expect(f.projected({3: 100, 4: 0}), closeTo(55, 1e-9));
     expect(
       f.conclusion(50),
-      'Bạn cần trung bình 40,0% ở 2 bài còn lại để đạt 50,0%.',
+      'Bạn cần trung bình 40,0% (4,0 / 10) ở 2 bài còn lại để đạt 50,0%.',
     );
     expect(
       f.conclusion(90),
-      'Không thể đạt 90,0%: kể cả được 100% ở 2 bài còn lại, tổng tối đa là 80,0%.',
+      'Không thể đạt 90,0%: kể cả được 100% ở 2 bài còn lại, tổng tối đa là 80,0% (8,0 / 10).',
     );
   });
 
@@ -93,7 +93,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('60,0%'), findsOneWidget);
     expect(
-      find.text('Bạn cần trung bình 40,0% ở 2 bài còn lại để đạt 50,0%.'),
+      find.text('Bạn cần trung bình 40,0% (4,0 / 10) ở 2 bài còn lại để đạt 50,0%.'),
       findsOneWidget,
     );
     // Sliders start at the average still needed, so the projection equals the target.
@@ -132,7 +132,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       tester.widget<Text>(find.byKey(const Key('forecast-conclusion'))).data,
-      'Bạn cần trung bình 100,0% ở 2 bài còn lại để đạt 80,0%.',
+      'Bạn cần trung bình 100,0% (10,0 / 10) ở 2 bài còn lại để đạt 80,0%.',
     );
 
     final save = find.textContaining('Lưu làm mục tiêu');
@@ -164,6 +164,6 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.text('Khóa học chưa có hoạt động tính điểm'), findsOneWidget);
+    expect(find.text('Học phần chưa có bài tính điểm'), findsOneWidget);
   });
 }

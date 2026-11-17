@@ -1,6 +1,9 @@
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
+import '../../core/app_features.dart';
+import '../gon/student_gon.dart';
+
 import '../../models/learning_notification.dart';
 import '../../services/api_service.dart';
 import 'student_dashboard_screen.dart';
@@ -32,6 +35,8 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
   @override
   void initState() {
     super.initState();
+    // Bản gọn tự lo số thông báo chưa đọc; nhắc trên điện thoại chỉ làm mới từ Cài đặt nhắc nhở.
+    if (AppFeatures.compact) return;
     _refreshUnread();
     // V2-N7: keep phone reminders in step with the latest deadlines, cards and plan.
     _reminders.refreshQuietly(_api);
@@ -65,8 +70,22 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
     super.dispose();
   }
 
+  /// System Back or an app-bar ← on a tab root must never leave this screen: leaving it signs out.
+  /// Another tab goes back to Home; Home stays put. Sign-out uses its own menu entry.
+  void _onBack(bool didPop, Object? _) {
+    if (!didPop && _index != 0) _select(0);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AppFeatures.compact
+      ? StudentGonShell(api: _api, reminders: _reminders)
+      : PopScope(
+          canPop: false,
+          onPopInvokedWithResult: _onBack,
+          child: _scaffold(context),
+        );
+
+  Widget _scaffold(BuildContext context) {
     final unread = _teacherUnread.length;
     return Scaffold(
       body: Column(

@@ -1419,11 +1419,42 @@ Chỉ số tổng hợp; chi tiết cách tính: docs/REAL_DATA_IMPORT.md. Khôn
   điểm danh trên LMS)", "Việc cần làm · Học kỳ hiện tại", "Chưa có dữ liệu Portal cho MSSV này"). Demo không đổi nhãn.
   mvn test 299/0/0/1; RealDatabaseQueriesIT 6/6 (cụm thử); flutter analyze sạch, flutter test 338 đạt.
   APK real: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk` (SHA-256 trong SHA256.txt cạnh file).
-- Portal (`tools\Test-PortalStudents.ps1`, chỉ 3 MSSV nhóm): Portal hoạt động nhưng KHÔNG có dữ liệu cho 2212472, 2212496, 2212412.
-- Emulator trên real (cụm thử, mật khẩu thử ngẫu nhiên đã xóa): 2212472 đi hết Trang chủ, Việc cần làm, Khóa học, Điểm, Mô phỏng điểm,
-  Tình trạng học tập, Kế hoạch tuần, Lịch, Tìm kiếm, Ôn thẻ, Phân tích, Học vụ/Mô phỏng GPA (trạng thái trống); 2212496 Trang chủ +
+- Portal (`tools\Test-PortalStudents.ps1`, chỉ 3 MSSV nhóm): Portal hoạt động nhưng KHÔNG có dữ liệu cho SV-A, SV-B, SV-C.
+- Emulator trên real (cụm thử, mật khẩu thử ngẫu nhiên đã xóa): SV-A đi hết Trang chủ, Việc cần làm, Khóa học, Điểm, Mô phỏng điểm,
+  Tình trạng học tập, Kế hoạch tuần, Lịch, Tìm kiếm, Ôn thẻ, Phân tích, Học vụ/Mô phỏng GPA (trạng thái trống); SV-B Trang chủ +
   Việc cần làm. Không lỗi app. Ảnh `D:\DLU-LMS\RealData\screens\real-*.png`. Phần giảng viên: chưa làm (chưa có đồng ý của GVHD).
 - Sửa trong lúc đi màn: phạm vi việc/cảnh báo = học kỳ hiện tại; hoạt động giới hạn theo nhóm chỉ tính khi có bằng chứng; khóa không
   có hoạt động chấm điểm không hiện "0%"; gợi ý ôn không gọi tài liệu chưa theo dõi là "chưa hoàn thành"; tìm kiếm 6,4 s → 0,6 s.
 - Đã biết: avatar hiện chữ số đầu của MSSV (không có tên); Lịch có chú giải "Buổi học" nhưng real không có buổi điểm danh.
 - Việc cho owner (theo thứ tự): xem tin nhắn báo cáo REAL-DATA-1.
+
+## 2026-11-14 đêm (Claude Code, tự làm) — xem docs/BAO_CAO_DEM_14-11.md và docs/RESUME_STATE.md
+
+- Commit cục bộ: f3e90d0 (tài khoản thử DEMO_MODE, app.user_accounts), 86e8d6c (khoa khác vào lms_mobile_group_real_v2, chỉ bản sao 55499),
+  fc8b1ed (rà thuật ngữ bản gọn), 4b52f51 (test công tắc), commit tài liệu. Không push.
+- Test: mvn 384/383 đạt/1 bỏ qua; flutter 416/416 (gọn và đầy đủ); analyze sạch; IT bản sao 16 lượt, 13 đạt, 3 bỏ qua.
+- APK SHA-256 c061445221d8091ca1a8a37e60f2860ddd1cec97bf4162dafbf96b2ba2a8787b; cũ ở prev-eaf36ce3\.
+- Cụm 55432: không thay đổi gì; đang chạy. NOT_RUN trên cụm chính: Apply-UserAccounts, Demo-Accounts -Init, Import-RealDataV2.
+
+## 2026-11-14 trưa (Claude Code) — hoàn thiện cho báo cáo 17/11; xem docs/BAO_CAO_HOAN_THIEN_THU3.md
+
+- Máy ảo + đăng nhập qua giao diện (AUTH_REAL, mật khẩu thử của owner); runner tools\Run-E2E.ps1 (7 tình huống, ADB/uiautomator).
+- Sửa: dự báo "Chưa có điểm", GPA ≤ thang 4, ẩn "Chế độ demo" trên real, Tổng quan 3 thẻ, tên học phần đầy đủ,
+  "Xếp loại dự kiến", setState trả Future (4 chỗ). Script quản trị đọc pgpass, -NonInteractive không treo.
+- Gate: mvn 387 (1 bỏ qua); flutter 426/426 ×2; E2E bc1–3 7/7 ×3; APK dfbfe8a3 (commit abc0aed).
+- NOT_RUN trên 55432: Import-RealDataV2, Test-RealV2, Apply-UserAccounts (thiếu credential quản trị). Không push.
+
+## 2026-11-14 chiều (Claude Code) — nghiệm thu trọn đợt; xem docs/BAO_CAO_HOAN_THIEN_THU3.md
+
+- Tài khoản thử cho 2.930/2.930 người dùng hợp lệ bằng tệp local (DEMO_MODE), DB kiểm lại mỗi lần đăng nhập; API 2.930/2.930.
+- Runner e2e-3 đối chiếu độc lập; DbCheck chặt (10/10 test). E2E nt1–3: 7/7 ×3 trên APK 42d651ed (commit 286c78c).
+- Gate: mvn 393 (1 bỏ qua), flutter 430/430 ×2, analyze sạch. Bỏ định danh thật khỏi Git (lịch sử cũ giữ nguyên).
+- BLOCKED (credential quản trị PostgreSQL): v2 và app.user_accounts trên 55432; gỡ bằng tools\Set-PgAdminCredential.ps1. Không push.
+
+## 2026-11-15 (Claude Code) — 6 việc của người dùng trên máy ảo
+
+- Owner 15/11: không cần Vương/Luật thử trên điện thoại; cần kết quả cụ thể trên máy ảo.
+- `tools\Run-SixTasks.ps1`: 6 việc qua giao diện thật, đếm bấm/cuộn, đọc câu trả lời, ảnh, đối chiếu độc lập; `-IncludeOthers`
+  (1 SV + 1 GV ngoài AUTH_REAL), `-GradedTargetScan N` (tìm qua API SV có học phần đã chấm một phần).
+- Kết quả: lượt 1 có 2 KHÔNG ĐẠT do runner (đã sửa, giữ lịch sử); lượt 2–4: 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG.
+  Bằng chứng `D:\DLU-LMS\RealData\sau-viec\`. Không đổi ứng dụng/APK. BLOCKED quản trị PostgreSQL giữ nguyên. Không push.
