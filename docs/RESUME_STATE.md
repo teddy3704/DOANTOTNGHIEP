@@ -1,39 +1,39 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-15 (+07) · Branch tinh-gon-sau-bao-ve (cục bộ, KHÔNG push) · Writer: Claude Code
-Nguồn việc: owner 15/11 "thử trực tiếp trên emulator cũng được, cái tôi cần kết quả, cụ thể" (không cần Vương/Luật thử trên
-điện thoại). Báo cáo: docs/BAO_CAO_CAI_TIEN_HOI_DONG.md mục "Thử 6 việc trên máy ảo", docs/BAO_CAO_KIEM_THU.md mục 12.
-Luật: dữ liệu cá nhân chỉ ở D:\DLU-LMS\RealData; không gõ/đọc mật khẩu postgres; không sửa demo/dev; không sửa vùng lms; không
-gửi nhắc thật; tài liệu Git dùng bí danh SV-A/SV-B/SV-C/GV-A.
+Cập nhật: 2026-11-17 ~12:20 (+07) · Branch tinh-gon-sau-bao-ve (cục bộ, CHƯA push) · Writer: Claude Code
+Nguồn việc: prompt owner 17/11 "kiểm an toàn rồi push, chạy lại toàn bộ, chuẩn bị báo cáo tối nay" (+ "xóa chế độ thử nghiệm cho
+hội đồng ở giao diện"). Luật cũ giữ nguyên; tài liệu Git dùng bí danh SV-A/SV-B/SV-C/GV-A.
 
-## DONE (VERIFIED_DONE, có bằng chứng)
-- 6 việc trên máy ảo (tools\Run-SixTasks.ps1, APK 42d651ed, DEMO_MODE): lượt 2–4 = 21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG
-  (5 SV, 2 GV); số bấm = thiết kế; điểm cần đạt có bài đã chấm đã kiểm (45,8%, tính lại 45,85%). Lượt 1 hỏng do runner, giữ lịch sử.
-  Bằng chứng: D:\DLU-LMS\RealData\sau-viec\sau-viec-{1,2}-15-11, -3-15-11-co-diem, -4-15-11-co-diem-duong.
-- 14/11: runner e2e-3, Test-DbCheck 10/10; tài khoản 2.930/2.930 (tệp local, DEMO_MODE), API 2.930/2.930; gate mvn 393
-  (392/0/1 bỏ qua), flutter 430/430 ×2, analyze sạch; E2E nt1/nt2/nt3 7/7 ×3 trên APK 42d651ed (commit 286c78c).
-
-## IN_PROGRESS
-- Không có.
+## DONE 17/11 (có bằng chứng)
+- Mốc lần trước: dd12bf5 (13/11 12:53). Từ mốc: 39 commit trước 82ff6ff. `docs/THAY_DOI_SO_VOI_LAN_TRUOC.md`, `docs/CHAY_DEMO_TOI_17-11.md`.
+- Gate: `mvn test` 393 (392/0/1 bỏ qua) ở e6d973d; flutter analyze sạch; flutter test 429/429 gọn + 429/429 đầy đủ ở 82ff6ff.
+- 82ff6ff: bỏ băng "Chế độ thử nghiệm cho hội đồng" ở màn Đăng nhập (owner). APK `8a77b60f…` ở Artifacts\real (bản cũ prev-42d651ed;
+  build lại e6d973d ra đúng 42d651ed = tái lập được). Đã cài lên emulator-5554, đã xem ảnh: không còn băng.
+- Kiểm an toàn push: repo GitHub teddy3704/DOANTOTNGHIEP đang PUBLIC (API ẩn danh trả 200) → KHÔNG push. Không có `gh`.
+  Bí mật: sạch (chỉ ${JWT_SECRET}/${DB_PASSWORD}, giá trị giả trong test). Không CSV/XLSX/RAR/ảnh/RealData trong lịch sử HEAD.
+  Không file > 50 MB (lớn nhất 0,76 MB). Cây HEAD: 0 định danh thật (đối chiếu lms.user trong bộ nhớ).
+  LỊCH SỬ còn MSSV/tên đăng nhập thật: commit chưa push 17ae431 (tools/Run-E2E.ps1), cb59fca, 7b0fb05, cdeee0e, dd12bf5, 5b894bd
+  (docs/RESUME_STATE.md), 5b894bd+d3cd5fc (docs/HUONG_DAN_DEMO_AN_TOAN.md), d3cd5fc (docs/BAO_CAO_DEM_14-11.md), a3f8cc0
+  (tools/Demo-Accounts.ps1); và 0cf3bd2 (tools/Set-DemoPasswords.ps1) ĐÃ nằm trên nhánh công khai origin/dlu-lms-group-bao-ve.
 
 ## BLOCKED
-- BLOCKED: thiếu credential quản trị PostgreSQL cho thao tác tạo lms_mobile_group_real_v2 và bảng app.user_accounts trên 55432.
-  Gỡ: owner chạy `.\tools\Set-PgAdminCredential.ps1` (một lần, ô ẩn). Sau đó agent chạy `.\tools\Complete-AdminSteps.ps1 -NonInteractive`.
-- Thử với người dùng mới (chỗ khựng lại, chữ khó hiểu): cần người; điện thoại thật: owner bỏ yêu cầu 15/11.
+- DLU_TEST_PASSWORD trong phiên 17/11 dài 1 ký tự → Demo-Accounts -Check: hash khớp 0/2.930; -Init từ chối (cần 8–128 ký tự).
+  Lượt E2E `bc-17-11` = 0/7 (401 ở đăng nhập; đã có 1–2 lần sai trên SV-A/GV-A). Owner chọn "đặt lại mật khẩu mọi tài khoản":
+  cần owner đặt biến đúng (≥ 8 ký tự) trong cửa sổ khởi động Claude. Sao lưu tệp: .local\demo-accounts-lms_mobile_group_real.json.bak-17-11-truoc-dat-lai.
+- Push: owner chuyển repo sang Private + quyết định cách xử lý lịch sử (đề xuất: đẩy 1 commit chứa cây HEAD sạch lên trên
+  origin/dlu-lms-group-bao-ve, không đẩy 39 commit cũ; không viết lại lịch sử). Nhánh công khai cũ có 0cf3bd2: owner quyết định.
+- Quản trị PostgreSQL (v2, app.user_accounts): như trước, `tools\Set-PgAdminCredential.ps1`. PGPASSFILE đang trỏ tệp không tồn tại.
 
 ## NEXT_ACTION
-Khi có %APPDATA%\postgresql\pgpass.conf: `.\tools\Complete-AdminSteps.ps1 -NonInteractive` → nếu Test-RealV2 đạt 19/19:
-`.\tools\Demo-Accounts.ps1 -Init -Store Table` (DEMO_MODE=on, DLU_TEST_PASSWORD, DEMO_PASSWORD_POLICY=local-test) trên DB chọn,
-`$env:DEMO_MODE='on'; .\tools\Start-Demo.ps1 -Database real_v2`, chạy 3 lượt Run-E2E -Screens và Run-SixTasks, cập nhật tài liệu.
-NEXT_ACTION_IS_MUTATING: yes (chỉ khi có credential).
+Khi có DLU_TEST_PASSWORD đúng: `$env:DEMO_MODE='on'; $env:DEMO_PASSWORD_POLICY='local-test'; .\tools\Demo-Accounts.ps1 -Init -Store File`
+→ `-Check` = 2.930/2.930 → restart backend nếu đăng nhập vẫn 401 → `.\tools\Run-E2E.ps1 -RunLabel bc2-17-11 -Screens -Student <SV-A> -Teacher <GV-A>`
+→ cập nhật thời gian mở màn + ảnh dự phòng → để emulator ở Tổng quan của SV-A. NEXT_ACTION_IS_MUTATING: yes (tệp .local).
 
 ## Trạng thái máy
-PostgreSQL 55432 chạy (cửa sổ "DLU Demo - PostgreSQL"); backend, máy ảo, daemon build, cụm sao chép 55499: tắt.
+PostgreSQL 55432, backend 8081 (DEMO_MODE on, DB real), emulator-5554 (APK 8a77b60f) đang chạy. Máy chạy pin; Windows chờ khởi động lại.
 
 ## DO_NOT_REPEAT
 - Không dùng `-gpu swiftshader_indirect`. Ảnh trùng/trắng → Stop-Demo -KeepPostgres rồi Start-Demo.
-- Biến môi trường không giữ giữa các lần gọi shell: đặt DLU_TEST_PASSWORD (và DEMO_MODE trước Start-Demo) trong cùng lệnh.
-- Mỗi lượt Run-E2E ~4 phút, Run-SixTasks -IncludeOthers ~8 phút: chạy nền, -RunLabel mới (runner từ chối thư mục trùng).
-- SV không có bảng điểm Portal: dòng tổng học kỳ chung nút với ghi chú (đừng neo `^` khi tìm). GPA giả định chỉ có cho SV có bảng điểm.
-- Không chạy `dart format .` toàn bộ. `mvn clean test` xóa JAR: dùng Test-Backend -Package trước Demo-Accounts.
-- Demo-Accounts -Init lần 2 chỉ thêm người thiếu (giữ hash đúng); không cần chạy lại khi Check báo 2.930/2.930.
+- Không chạy `dart format .` toàn bộ (Test-Flutter.ps1 có lệnh này). Backend chạy spring-boot:run trên target/classes: dùng `mvn test` không `clean`.
+- Không thử đăng nhập lặp lại khi mật khẩu chưa chắc (5 lần sai = khóa tạm). Kiểm hash bằng `Demo-Accounts -Check` trước.
+- Mỗi lượt Run-E2E ~4 phút: chạy nền, -RunLabel mới.

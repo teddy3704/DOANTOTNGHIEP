@@ -38,7 +38,7 @@ $env:DLU_TEST_PASSWORD = Read-Host 'Mật khẩu thử'   # chỉ trong cửa s�
   `app.user_accounts`; `-Store File|Table` để chọn rõ). `-Init` cần `DEMO_MODE=on`, `DLU_TEST_PASSWORD` và
   `DEMO_PASSWORD_POLICY=local-test` cho mật khẩu chỉ có số; chạy lại chỉ thêm người thiếu, giữ hash đã đúng.
 - Kiểm chứng đăng nhập mọi tài khoản qua API: `.\tools\Verify-DemoAccounts.ps1` (14/11: 2.930/2.930).
-- Màn đăng nhập ghi "Chế độ thử nghiệm cho hội đồng" khi `DEMO_MODE` bật.
+- Màn đăng nhập không ghi gì về chế độ thử (17/11, owner bỏ băng "Chế độ thử nghiệm cho hội đồng"), kể cả khi `DEMO_MODE` bật.
 - Màn giảng viên: bật **Tài khoản › Chế độ trình chiếu** trước khi chiếu hoặc chụp ảnh.
 - Nếu ảnh chụp giống hệt nhau hoặc trắng (màn máy ảo không vẽ, gặp 14/11; runner báo `SCREENSHOT_STALE`/`SCREENSHOT_BLANK`):
   `Stop-Demo.ps1 -KeepPostgres` rồi chạy lại Start-Demo. Không dùng `-gpu swiftshader_indirect` (Flutter không vẽ được).

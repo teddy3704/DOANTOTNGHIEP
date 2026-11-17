@@ -73,8 +73,8 @@ tra, chấm điểm vẫn trên LMS; ứng dụng chỉ mở đúng bài trên L
 
 | Số liệu | Giá trị | Nguồn, phạm vi |
 |---|---|---|
-| Kiểm thử backend | 393 lượt chạy: 392 đạt, 0 không đạt, 1 bỏ qua | `.\tools\Test-Backend.ps1 -Package` (mvn clean package), 14/11 chiều |
-| Kiểm thử ứng dụng | 430/430 bản gọn, 430/430 bản đầy đủ; `flutter analyze` không có vấn đề | `flutter test --machine --coverage`, `--dart-define=APP_MODE=day_du`, commit 286c78c |
+| Kiểm thử backend | 393 lượt chạy: 392 đạt, 0 không đạt, 1 bỏ qua | `mvn test` chạy lại 17/11 (14/11: `Test-Backend.ps1 -Package`, cùng số) |
+| Kiểm thử ứng dụng | 429/429 bản gọn, 429/429 bản đầy đủ; `flutter analyze` không có vấn đề | `flutter test`, `--dart-define=APP_MODE=day_du`, chạy lại 17/11 ở commit 82ff6ff (14/11: 430/430 ×2 ở 286c78c) |
 | Kiểm thử công cụ DB của runner | 10/10 | `tools\e2e\Test-DbCheck.ps1` (psql giả, không đụng DB) |
 | E2E trên máy ảo, 7 tình huống | 3 lượt nghiệm thu nt1–3 trên APK cuối: mỗi lượt 7/7 PASS, 0 chạm/gõ lại | `tools\Run-E2E.ps1` (e2e-3), `D:\DLU-LMS\RealData\e2e\nt1..3-14-11\result.json`; lịch sử đầy đủ (cả lượt hỏng) ở `BAO_CAO_KIEM_THU.md` mục 9 |
 | Độ bao phủ dòng | `teacher_gon.dart` 96,3% (trước 59,5%); `student_gon.dart` 80,8% (trước 76,8%) | lcov của lần chạy 430/430 |

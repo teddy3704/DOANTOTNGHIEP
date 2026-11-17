@@ -128,7 +128,7 @@ Kèm kiểm chế độ tối ở 384 dp (chữ 1,0 và 1,3), 3 trang giới thi
 | TK-08 | -Init từ chối khi DEMO_MODE tắt, thiếu hoặc yếu mật khẩu, CSDL demo/dev, chưa có bảng | | không ghi gì | Đạt | `tools/DemoAccountsAdminTest` (3) |
 | TK-09 | -Init: một hash BCrypt mỗi dòng, chỉ in số tổng; -Logins; -Check; -Revoke | | | Đạt | `DemoAccountsAdminTest` (5) |
 | TK-10 | Trên SQL thật (bản sao): người dùng hợp lệ, đăng nhập, đổi MSSV thì không vào được, thu hồi | | 2.930 dòng → 0 | Đạt | `tools/UserAccountsRealIT` |
-| TK-11 | Ứng dụng: nhãn "Chế độ thử nghiệm cho hội đồng" khi bật; ẩn khi tắt hoặc máy chủ cũ; 384 dp chữ 1,0 và 1,3 | | | Đạt | `test/login_test.dart` nhóm "Chế độ thử nghiệm cho hội đồng" (4) |
+| TK-11 | Ứng dụng (17/11): màn đăng nhập **không** có băng "thử nghiệm"/"hội đồng" kể cả khi `DEMO_MODE` bật; đăng nhập không đổi; 384 dp chữ 1,0 và 1,3 không tràn | máy chủ báo DEMO_MODE bật | không có băng, vào đúng giao diện SV | Đạt | `test/login_test.dart` nhóm "DEMO_MODE: no test-mode banner" (3) |
 
 ## 7. Lớp của khoa khác (lms_mobile_group_real_v2, 14/11)
 

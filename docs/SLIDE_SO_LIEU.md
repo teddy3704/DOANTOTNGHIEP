@@ -45,8 +45,8 @@ Phương pháp: đặt mình ở mốc 1/3 và 1/2 thời lượng khóa, chỉ 
 ## 4. Kiểm thử (`docs/BAO_CAO_KIEM_THU.md`)
 
 - Lượt chạy, lấy từ log thật (14/11):
-  - backend 393 (392 đạt, 1 bỏ qua), 14/11 chiều;
-  - ứng dụng 430 (430 đạt), cả bản gọn và bản đầy đủ;
+  - backend 393 (392 đạt, 1 bỏ qua), chạy lại 17/11;
+  - ứng dụng 429 (429 đạt), cả bản gọn và bản đầy đủ, 17/11 (14/11: 430; 4 test băng "thử nghiệm" đổi thành 3 test kiểm băng không hiện);
   - E2E trên máy ảo qua giao diện thật, 7 tình huống có đối chiếu độc lập (DB, dữ liệu thô tính lại): 3 lượt nghiệm thu 7/7;
   - tài khoản thử: 2.930 người dùng hợp lệ đều đăng nhập được qua API (2.906 SV, 24 GV); giao diện đã thử 4 tài khoản;
   - `flutter analyze` không có vấn đề.
@@ -116,6 +116,6 @@ Thời gian mở màn trên máy ảo (chụp liên tục đến khi màn đứn
 ## 6. APK
 
 `D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk`, bản gọn, SHA-256
-`42d651edd29b14d1f504cd10cb67e2147810885e9ea18a778311ef10b1d8b3c2` (14/11 chiều, build từ commit 286c78c, cây sạch).
+`8a77b60feaac1313bc96a233ae8f9afa759fbb97793f7e8c06d10a5a5d1f4f87` (17/11, commit 82ff6ff: bỏ băng "Chế độ thử nghiệm cho hội đồng" ở màn Đăng nhập). Bản 14/11 `42d651ed…` (commit 286c78c) ở `prev-42d651ed\`; build lại 17/11 từ e6d973d cho đúng hash 42d651ed (build tái lập được).
 Các bản trước ở `prev-dfbfe8a3\`, `prev-63afdceb\`, `prev-41c29561\`, `prev-3c67e409\`, `prev-c0614452\`, `prev-eaf36ce3\`.
 Ảnh ở mục 5 chụp bằng bản eaf36ce3; bản mới khác ở chữ (thuật ngữ) và nhãn đăng nhập khi bật DEMO_MODE.
