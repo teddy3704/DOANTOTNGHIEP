@@ -16,7 +16,7 @@ Số liệu cụ thể trên dữ liệu thật nằm trong `D:\DLU-LMS\RealData
 | 85–90 | Bấm **Xóa giả định** | "Xóa giả định là quay về GPA hiện tại." |
 | 90–100 | Kéo lên đầu tab **GPA dự kiến**: học kỳ hiện tại; chạm một học phần có lớp trên LMS | "Mở tab là thấy đủ học phần của học kỳ này, ghép từ Portal và LMS, mỗi dòng có nhãn nguồn. Chạm một học phần là sang Điểm cần đạt của nó." |
 
-## Giảng viên: khoảng 60 giây
+## Giảng viên: khoảng 80 giây
 
 | Giây | Thao tác | Câu nói |
 |---|---|---|
@@ -24,6 +24,7 @@ Số liệu cụ thể trên dữ liệu thật nằm trong `D:\DLU-LMS\RealData
 | 15–40 | Chạm một sinh viên mức Đỏ | "Vì sao ở mức này, bài nào đang ảnh hưởng và quá hạn bao nhiêu ngày, đề xuất hỗ trợ theo quy tắc." |
 | 40–50 | Chạm **Nhắc riêng** (đầu màn), đọc nội dung soạn sẵn, bấm **Hủy** | "Lời nhắc soạn sẵn đúng lý do. Khi demo chúng em không gửi." |
 | 50–60 | Tab **Dự báo qua môn**, chạm một nhóm (trên dữ liệu thật hiện có An toàn và Chưa có điểm) | "Lớp được chia theo khả năng qua môn, dựa trên điểm đã chấm và trọng số. Em nào chưa có bài nào được chấm thì ghi 'Chưa có điểm', ứng dụng không đoán." |
+| 60–80 | Tab **Phân tích**, chạm dòng mức Đỏ | "Cả lớp trên một màn: bao nhiêu em ở mỗi mức, tiến độ và điểm trung bình, bao nhiêu bài quá hạn, hoạt động nào ít em làm, bài kiểm tra nào nhiều em bỏ. Chạm một dòng là ra đúng các em đó. LMS chỉ có nhật ký và điểm từng bài." |
 
 Khi trình chiếu cho nhiều người: bật **Tài khoản › Chế độ trình chiếu** để thay MSSV bằng "SV nn",
 hoặc khởi động bằng `-ForceAnonymize`.

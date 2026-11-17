@@ -7,7 +7,7 @@
 4. Sinh viên: Tổng quan → chạm thẻ cảnh báo cao nhất ("Vì sao", "Làm gì") → tab Điểm cần đạt → tab GPA dự kiến (học kỳ hiện tại,
    chọn B cho học phần Desktop, Xóa giả định) → Cá nhân › Đăng xuất.
 5. Giảng viên: đăng nhập → Cá nhân/Tài khoản › bật **Chế độ trình chiếu** → Cần hỗ trợ → chạm một em mức Đỏ → Nhắc riêng → **Hủy**
-   → tab Dự báo qua môn. Không bấm Gửi, Nhắc N SV hay Xuất CSV.
+   → tab Dự báo qua môn → tab Phân tích (chạm dòng mức Đỏ). Không bấm Gửi, Nhắc N SV hay Xuất CSV.
 6. Màn trắng / ảnh đứng: `.\tools\Stop-Demo.ps1 -KeepPostgres` rồi chạy lại bước 2. Không dùng `-gpu swiftshader_indirect`.
 7. Đăng nhập báo lỗi máy chủ: chạy lại bước 2 (dùng lại phần đang chạy, báo phần hỏng kèm "Cách xử lý").
 8. Máy ảo không lên trong 5 phút: trình bày bằng ảnh `D:\DLU-LMS\RealData\screens\gon\nt1-14-11\` (01–10 theo đúng thứ tự trên; ảnh 14/11, các màn trong ứng dụng không đổi).

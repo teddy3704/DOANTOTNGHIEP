@@ -10,6 +10,7 @@ Chỉ ghi điều có bằng chứng. Không có dữ liệu cá nhân; SV-A, GV
 |---|---|---|
 | Quá nhiều chức năng | Công tắc `APP_MODE`, mặc định **bản gọn**: SV 4 tab (Tổng quan, Điểm cần đạt, GPA dự kiến, Cá nhân), GV Cần hỗ trợ, Dự báo qua môn, Lớp cố vấn (chỉ cố vấn). Chức năng phụ chuyển vào Cá nhân, không xóa code | `fee98c8`, `8c5da47`; `frontend/lib/core/app_features.dart`; `test/gon_mode_test.dart` |
 | Chưa rõ khác Moodle | Bảng "Việc / LMS hoặc Portal đã làm / Ứng dụng làm thêm"; mỗi màn chính có câu hỏi + dòng ⓘ "Khác LMS"; 3 trang giới thiệu lần đầu | `5b894bd` `docs/DIEM_MOI_SO_VOI_MOODLE.md`; `8c5da47`, `fc8b1ed` |
+| Phân tích lớp của giảng viên (17/11, owner: không để ẩn) | Tab **Phân tích** trong bản gọn: lớp chia theo mức Đỏ/Vàng/Xanh (chạm để xem sinh viên), tiến độ và điểm trung bình có đơn vị, bài nộp/quá hạn (chạm để xem em quá hạn), hoạt động ít người làm, so với tuần trước, bài kiểm tra; nút mở biểu đồ chi tiết cũ | `lib/screens/gon/teacher_analytics_gon.dart`; `test/teacher_analytics_gon_test.dart` (5) |
 | Đào sâu chức năng làm tốt | "Vì sao ở mức này" (dấu hiệu, giá trị, điểm cộng, ngưỡng từ máy chủ), "Làm gì để lên mức tốt hơn" (tính bằng RiskScore); "Cách tính" cho Điểm cần đạt/GPA; dự báo dùng **trọng số Moodle**; GPA dự kiến theo cách Portal tính (F không vào mẫu số); đánh giá độ chính xác trên dữ liệu thật | `b6dc19f`, `8ddf605`, `4946bdf`, `cfdeb7e`; `docs/DANH_GIA_DO_CHINH_XAC.md` |
 | Cách ghi "ca kiểm thử" | Tách **trường hợp kiểm thử** (đầu vào, mong đợi, thực tế, tên test) và **lượt chạy**; 27 trường hợp tiêu biểu cho 3 điểm nổi bật; độ bao phủ; E2E trên máy ảo có đối chiếu độc lập; ghi cả lượt hỏng | `a3f8cc0`, `17ae431`, `36123a9`; `docs/BAO_CAO_KIEM_THU.md` |
 | MSSV và tài khoản | GV thấy MSSV thay họ tên; "Chế độ trình chiếu"/`-ForceAnonymize` đổi thành "SV nn". Tài khoản thử (`DEMO_MODE`) cho 2.930/2.930 người dùng hợp lệ, SV đăng nhập bằng MSSV, GV bằng tên đăng nhập LMS; đăng nhập API kiểm 2.930/2.930. Bỏ định danh thật khỏi các tệp trong Git | `fee98c8`, `f3e90d0`, `71094c9`, `4d4a9a5`; `tools\Verify-DemoAccounts.ps1` |
@@ -20,7 +21,7 @@ Chỉ ghi điều có bằng chứng. Không có dữ liệu cá nhân; SV-A, GV
 | Số liệu | Trước (13/11, `dd12bf5`) | Sau (17/11) | Bằng chứng |
 |---|---|---|---|
 | Tab sinh viên | 5 | 4 | `gon_mode_test.dart` |
-| Tab giảng viên | 3 (chi tiết khóa thêm 5 tab) | 2, hoặc 3 nếu là cố vấn | `gon_mode_test.dart` |
+| Tab giảng viên | 3 (chi tiết khóa thêm 5 tab) | 3 (Cần hỗ trợ, Dự báo qua môn, Phân tích), thêm Lớp cố vấn nếu là cố vấn | `gon_mode_test.dart`, `teacher_analytics_gon_test.dart` |
 | Trang chủ sinh viên | khoảng 10 khối | 3 thẻ trước khi cuộn | `e3c4953` |
 | Lớp `*Screen` còn lối vào (đếm tĩnh theo tham chiếu, cận trên) | 30 | 26: 3 điểm nổi bật trên tab chính, phần còn lại chỉ vào được qua Cá nhân › tiện ích | quét mã `frontend/lib` 17/11 |
 | Số lần bấm, 6 việc chính | 1 / 4 / 6 / 1 (SV), 3 / 3 (GV) | 0 / 2 / 3 / 1, 0 / 2; đo trên máy ảo đúng bằng thiết kế (21 ĐẠT, 0 KHÔNG ĐẠT, 3 KHÔNG ÁP DỤNG) | `gon_mode_test.dart` "Số lần bấm"; `tools\Run-SixTasks.ps1` (15/11) |

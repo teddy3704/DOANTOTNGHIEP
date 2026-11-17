@@ -111,7 +111,7 @@ void main() {
       expect(hard.dy, lessThan(ok.dy));
       expect(find.text('Quá khó'), findsOneWidget);
       expect(find.text('Nhiều sinh viên bỏ'), findsOneWidget);
-      expect(find.text('Điểm TB 22,5%'), findsNWidgets(2));
+      expect(find.text('Điểm trung bình 22,5%'), findsNWidgets(2));
       expect(
         find.textContaining('Thời gian trung vị 12 phút 30 giây / 30 phút'),
         findsNWidgets(2),
@@ -146,6 +146,6 @@ void main() {
     fail = false;
     await tester.tap(find.text('Thử lại'));
     await tester.pumpAndSettle();
-    expect(find.text('Khóa học chưa có bài kiểm tra'), findsOneWidget);
+    expect(find.text('Học phần chưa có bài kiểm tra'), findsOneWidget);
   });
 }
