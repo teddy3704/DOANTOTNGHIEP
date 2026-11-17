@@ -138,7 +138,8 @@ void main() {
     await _phone(tester);
     await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: backend.client))));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Dự báo qua môn').last);
+    // Nhãn chỉ hiện ở tab đang chọn (17/11 thêm tab Phân tích): chạm theo biểu tượng.
+    await tester.tap(find.byIcon(Icons.query_stats_outlined));
     await tester.pumpAndSettle();
   }
 

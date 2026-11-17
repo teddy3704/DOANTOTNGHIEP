@@ -11,6 +11,8 @@ void main() {
   const files = [
     'lib/screens/gon/student_gon.dart',
     'lib/screens/gon/teacher_gon.dart',
+    'lib/screens/gon/teacher_analytics_gon.dart',
+    'lib/screens/teacher/quiz_insights_section.dart',
     'lib/screens/gon/term_section.dart',
     'lib/screens/gon/notification_bell.dart',
     'lib/screens/student/grade_forecast_screen.dart',

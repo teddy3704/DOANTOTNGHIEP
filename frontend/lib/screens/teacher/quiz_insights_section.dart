@@ -63,7 +63,7 @@ class _QuizInsightsSectionState extends State<QuizInsightsSection> {
         ..sort((a, b) => b.flags.length.compareTo(a.flags.length));
       if (quizzes.isEmpty) {
         return const Card(
-          child: ListTile(title: Text('Khóa học chưa có bài kiểm tra')),
+          child: ListTile(title: Text('Học phần chưa có bài kiểm tra')),
         );
       }
       return Column(
@@ -131,7 +131,7 @@ class _QuizCard extends StatelessWidget {
                 Text(
                   quiz.meanPercent == null
                       ? 'Chưa có điểm'
-                      : 'Điểm TB ${_pct(quiz.meanPercent!)}%',
+                      : 'Điểm trung bình ${_pct(quiz.meanPercent!)}%',
                 ),
                 Text('Đã làm ${quiz.finished}/${quiz.rosterSize}'),
                 Text(

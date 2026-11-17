@@ -6,7 +6,9 @@ hội đồng ở giao diện"). Luật cũ giữ nguyên; tài liệu Git dùng
 
 ## DONE 17/11 (có bằng chứng)
 - Mốc lần trước: dd12bf5 (13/11 12:53). Từ mốc: 39 commit trước 82ff6ff. `docs/THAY_DOI_SO_VOI_LAN_TRUOC.md`, `docs/CHAY_DEMO_TOI_17-11.md`.
-- Gate: `mvn test` 393 (392/0/1 bỏ qua) ở e6d973d; flutter analyze sạch; flutter test 429/429 gọn + 429/429 đầy đủ ở 82ff6ff.
+- Gate: `mvn test` 393 (392/0/1 bỏ qua) ở e6d973d; flutter analyze sạch; flutter test 436/436 gọn + 436/436 đầy đủ ở 9ad3edf.
+- 9ad3edf (owner: "phải mở phần phân tích ra, gọn như sinh viên"): tab Phân tích cho GV trong bản gọn
+  (`lib/screens/gon/teacher_analytics_gon.dart`, test 5); APK `abc4608e…` đã cài emulator-5554, CHƯA xem trên máy ảo (cần đăng nhập GV).
 - 82ff6ff: bỏ băng "Chế độ thử nghiệm cho hội đồng" ở màn Đăng nhập (owner). APK `8a77b60f…` ở Artifacts\real (bản cũ prev-42d651ed;
   build lại e6d973d ra đúng 42d651ed = tái lập được). Đã cài lên emulator-5554, đã xem ảnh: không còn băng.
 - Kiểm an toàn push: repo GitHub teddy3704/DOANTOTNGHIEP đang PUBLIC (API ẩn danh trả 200) → KHÔNG push. Không có `gh`.
@@ -20,8 +22,9 @@ hội đồng ở giao diện"). Luật cũ giữ nguyên; tài liệu Git dùng
 - DLU_TEST_PASSWORD trong phiên 17/11 dài 1 ký tự → Demo-Accounts -Check: hash khớp 0/2.930; -Init từ chối (cần 8–128 ký tự).
   Lượt E2E `bc-17-11` = 0/7 (401 ở đăng nhập; đã có 1–2 lần sai trên SV-A/GV-A). Owner chọn "đặt lại mật khẩu mọi tài khoản":
   cần owner đặt biến đúng (≥ 8 ký tự) trong cửa sổ khởi động Claude. Sao lưu tệp: .local\demo-accounts-lms_mobile_group_real.json.bak-17-11-truoc-dat-lai.
-- Push: owner chuyển repo sang Private + quyết định cách xử lý lịch sử (đề xuất: đẩy 1 commit chứa cây HEAD sạch lên trên
-  origin/dlu-lms-group-bao-ve, không đẩy 39 commit cũ; không viết lại lịch sử). Nhánh công khai cũ có 0cf3bd2: owner quyết định.
+- Push (owner 17/11: giữ repo public để Luật, Vương tải): ĐÃ đẩy 1 commit ảnh chụp cây 83e0797 (7f9864c, cha 0cf3bd2) lên
+  origin/tinh-gon-sau-bao-ve; 39 commit cũ có định danh thật KHÔNG đẩy. main không đổi. Lần sau: đẩy ảnh chụp mới bằng
+  `git commit-tree HEAD^{tree} -p origin/tinh-gon-sau-bao-ve` (không đẩy nhánh cục bộ trực tiếp). 0cf3bd2 vẫn công khai: owner quyết định.
 - Quản trị PostgreSQL (v2, app.user_accounts): như trước, `tools\Set-PgAdminCredential.ps1`. PGPASSFILE đang trỏ tệp không tồn tại.
 
 ## NEXT_ACTION
@@ -30,7 +33,7 @@ Khi có DLU_TEST_PASSWORD đúng: `$env:DEMO_MODE='on'; $env:DEMO_PASSWORD_POLIC
 → cập nhật thời gian mở màn + ảnh dự phòng → để emulator ở Tổng quan của SV-A. NEXT_ACTION_IS_MUTATING: yes (tệp .local).
 
 ## Trạng thái máy
-PostgreSQL 55432, backend 8081 (DEMO_MODE on, DB real), emulator-5554 (APK 8a77b60f) đang chạy. Máy chạy pin; Windows chờ khởi động lại.
+PostgreSQL 55432, backend 8081 (DEMO_MODE on, DB real), emulator-5554 (APK abc4608e) đang chạy. Máy chạy pin; Windows chờ khởi động lại.
 
 ## DO_NOT_REPEAT
 - Không dùng `-gpu swiftshader_indirect`. Ảnh trùng/trắng → Stop-Demo -KeepPostgres rồi Start-Demo.

@@ -22,8 +22,9 @@ import '../teacher/remind_one.dart';
 import '../teacher/teacher_analytics_widgets.dart';
 import '../teacher/teacher_notes_screen.dart';
 import 'notification_bell.dart';
+import 'teacher_analytics_gon.dart';
 
-/// TINH-GON A2: bản gọn của giảng viên. Cần hỗ trợ (màn mở đầu), Dự báo qua môn, Lớp cố vấn (chỉ cố vấn).
+/// TINH-GON A2: bản gọn của giảng viên. Cần hỗ trợ (màn mở đầu), Dự báo qua môn, Phân tích (17/11), Lớp cố vấn (chỉ cố vấn).
 class TeacherGonShell extends StatefulWidget {
   final ApiService api;
   const TeacherGonShell({super.key, required this.api});
@@ -78,7 +79,11 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
             ForecastTab(api: widget.api, unread: _unread)
           else
             const SizedBox.shrink(),
-          if (_advisor != null && _visited.contains(2))
+          if (_visited.contains(2))
+            AnalyticsTab(api: widget.api, unread: _unread)
+          else
+            const SizedBox.shrink(),
+          if (_advisor != null && _visited.contains(3))
             AdvisorTab(api: widget.api, unread: _unread, classes: _advisor!)
           else
             const SizedBox.shrink(),
@@ -103,6 +108,11 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
             icon: Icon(Icons.query_stats_outlined),
             selectedIcon: Icon(Icons.query_stats),
             label: 'Dự báo qua môn',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            selectedIcon: Icon(Icons.insights),
+            label: 'Phân tích',
           ),
           if (_advisor != null)
             const NavigationDestination(
@@ -156,7 +166,10 @@ class TeacherAccountButton extends StatelessWidget {
                 child: SegmentedButton<ThemeMode>(
                   showSelectedIcon: false,
                   segments: const [
-                    ButtonSegment(value: ThemeMode.system, label: Text('Theo máy')),
+                    ButtonSegment(
+                      value: ThemeMode.system,
+                      label: Text('Theo máy'),
+                    ),
                     ButtonSegment(value: ThemeMode.light, label: Text('Sáng')),
                     ButtonSegment(value: ThemeMode.dark, label: Text('Tối')),
                   ],
@@ -268,9 +281,8 @@ class _SupportTabState extends State<SupportTab> {
           return CourseTabList(
             children: [
               CourseLoadError(
-                onRetry: () => setState(
-                  () => _future = widget.api.getTeacherSupport(),
-                ),
+                onRetry: () =>
+                    setState(() => _future = widget.api.getTeacherSupport()),
               ),
             ],
           );
@@ -366,7 +378,10 @@ class _SupportTabState extends State<SupportTab> {
               isDense: true,
             ),
             items: [
-              const DropdownMenuItem<int?>(value: null, child: Text('Tất cả học phần')),
+              const DropdownMenuItem<int?>(
+                value: null,
+                child: Text('Tất cả học phần'),
+              ),
               for (final c in flaggedCourses)
                 DropdownMenuItem<int?>(
                   value: c.courseId,
@@ -400,8 +415,7 @@ class _SupportTabState extends State<SupportTab> {
         if (rows.length > shown.length)
           OutlinedButton(
             key: const Key('support-more'),
-            onPressed: () =>
-                setState(() => _shown += SupportTab.pageSize),
+            onPressed: () => setState(() => _shown += SupportTab.pageSize),
             child: Text('Xem thêm (${rows.length - shown.length})'),
           ),
       ],
@@ -470,7 +484,8 @@ class SupportRow extends StatelessWidget {
                     Text(
                       [
                         DemoDisplayNames.course(s.courseLabel),
-                        if (s.metrics.overdue > 0) '${s.metrics.overdue} bài quá hạn',
+                        if (s.metrics.overdue > 0)
+                          '${s.metrics.overdue} bài quá hạn',
                         if (s.courseCount > 1) '${s.courseCount} học phần',
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
@@ -572,7 +587,10 @@ class SupportStudentScreen extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Đề xuất hỗ trợ', style: theme.textTheme.titleMedium),
+                        Text(
+                          'Đề xuất hỗ trợ',
+                          style: theme.textTheme.titleMedium,
+                        ),
                         Text(
                           'Gợi ý theo quy tắc từ lý do ở trên, không phải kết luận.',
                           style: theme.textTheme.bodySmall,
@@ -594,18 +612,18 @@ class SupportStudentScreen extends StatelessWidget {
                   ),
                 ),
               if (c != courses.first)
-              FilledButton.icon(
-                key: Key('support-remind-${c.courseId}'),
-                onPressed: () => remindOne(
-                  context,
-                  api: api,
-                  courseId: c.courseId,
-                  userId: student.userId,
-                  facts: _facts(c),
+                FilledButton.icon(
+                  key: Key('support-remind-${c.courseId}'),
+                  onPressed: () => remindOne(
+                    context,
+                    api: api,
+                    courseId: c.courseId,
+                    userId: student.userId,
+                    facts: _facts(c),
+                  ),
+                  icon: const Icon(Icons.notifications_active_outlined),
+                  label: const Text('Nhắc riêng'),
                 ),
-                icon: const Icon(Icons.notifications_active_outlined),
-                label: const Text('Nhắc riêng'),
-              ),
             ],
             const SectionHeader('Ghi chú của giảng viên'),
             _NotesPreview(
@@ -741,7 +759,9 @@ class _NotesPreviewState extends State<_NotesPreview> {
                     },
                     icon: const Icon(Icons.edit_note),
                     label: Text(
-                      notes.isEmpty ? 'Thêm ghi chú' : 'Xem tất cả và thêm ghi chú',
+                      notes.isEmpty
+                          ? 'Thêm ghi chú'
+                          : 'Xem tất cả và thêm ghi chú',
                     ),
                   ),
                 ],
