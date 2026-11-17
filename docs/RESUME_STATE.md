@@ -20,8 +20,9 @@ hội đồng ở giao diện"). Luật cũ giữ nguyên; tài liệu Git dùng
 - DLU_TEST_PASSWORD trong phiên 17/11 dài 1 ký tự → Demo-Accounts -Check: hash khớp 0/2.930; -Init từ chối (cần 8–128 ký tự).
   Lượt E2E `bc-17-11` = 0/7 (401 ở đăng nhập; đã có 1–2 lần sai trên SV-A/GV-A). Owner chọn "đặt lại mật khẩu mọi tài khoản":
   cần owner đặt biến đúng (≥ 8 ký tự) trong cửa sổ khởi động Claude. Sao lưu tệp: .local\demo-accounts-lms_mobile_group_real.json.bak-17-11-truoc-dat-lai.
-- Push: owner chuyển repo sang Private + quyết định cách xử lý lịch sử (đề xuất: đẩy 1 commit chứa cây HEAD sạch lên trên
-  origin/dlu-lms-group-bao-ve, không đẩy 39 commit cũ; không viết lại lịch sử). Nhánh công khai cũ có 0cf3bd2: owner quyết định.
+- Push (owner 17/11: giữ repo public để Luật, Vương tải): ĐÃ đẩy 1 commit ảnh chụp cây 83e0797 (7f9864c, cha 0cf3bd2) lên
+  origin/tinh-gon-sau-bao-ve; 39 commit cũ có định danh thật KHÔNG đẩy. main không đổi. Lần sau: đẩy ảnh chụp mới bằng
+  `git commit-tree HEAD^{tree} -p origin/tinh-gon-sau-bao-ve` (không đẩy nhánh cục bộ trực tiếp). 0cf3bd2 vẫn công khai: owner quyết định.
 - Quản trị PostgreSQL (v2, app.user_accounts): như trước, `tools\Set-PgAdminCredential.ps1`. PGPASSFILE đang trỏ tệp không tồn tại.
 
 ## NEXT_ACTION
