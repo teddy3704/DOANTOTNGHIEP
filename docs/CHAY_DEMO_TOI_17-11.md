@@ -1,8 +1,8 @@
-# Chạy demo tối 17/11 (máy ảo, CSDL `lms_mobile_group_real`, APK `8a77b60f…`, commit 82ff6ff)
+# Chạy demo tối 17/11 (máy ảo, CSDL `lms_mobile_group_real`, APK `abc4608e…`, commit 9ad3edf)
 
 1. Cắm sạc. Không khởi động lại Windows giữa buổi (máy đang chờ cập nhật: khởi động lại TRƯỚC buổi, rồi làm bước 2).
 2. Máy tắt hoặc đã khởi động lại: mở PowerShell, `cd D:\DLU-LMS-Group; $env:DEMO_MODE='on'; .\tools\Start-Demo.ps1 -Database real`
-   rồi chờ bảng "SẴN SÀNG?" ghi `APK : 8A77B60FEAAC (= bản real)`, `/health UP`, `emulator-5554` (khoảng 3–5 phút).
+   rồi chờ bảng "SẴN SÀNG?" ghi `APK : ABC4608E20F7 (= bản real)`, `/health UP`, `emulator-5554` (khoảng 3–5 phút).
 3. Tài khoản: SV-A (MSSV của thành viên nhóm) và GV-A (tên đăng nhập trong `D:\DLU-LMS\RealData\kich-ban-demo-gon.txt`); mật khẩu thử tự gõ.
 4. Sinh viên: Tổng quan → chạm thẻ cảnh báo cao nhất ("Vì sao", "Làm gì") → tab Điểm cần đạt → tab GPA dự kiến (học kỳ hiện tại,
    chọn B cho học phần Desktop, Xóa giả định) → Cá nhân › Đăng xuất.
