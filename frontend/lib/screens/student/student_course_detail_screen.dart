@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../models/student_course.dart';
 import '../../models/student_course_detail.dart';
 import '../../services/api_service.dart';
+import '../gon/attendance_gon.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 import 'student_reflection_screen.dart';
@@ -370,7 +371,17 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
     ];
   }
 
-  List<Widget> _attendance(StudentAttendance? data) => data == null
+  /// 21/11: hai nguồn tách biệt: LMS (chỉ đọc, như trước) rồi điểm danh trên ứng dụng (buổi đã chốt của chính mình).
+  List<Widget> _attendance(StudentAttendance? data) => [
+    ..._lmsAttendance(data),
+    MyCourseAttendanceView(
+      api: _api,
+      courseId: course.courseId,
+      showLms: false,
+    ),
+  ];
+
+  List<Widget> _lmsAttendance(StudentAttendance? data) => data == null
       ? [DetailCard(title: DataProfile.noAttendanceForCourse)]
       : [
           DetailCard(

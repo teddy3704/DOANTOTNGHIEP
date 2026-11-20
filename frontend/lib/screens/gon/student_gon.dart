@@ -34,16 +34,27 @@ import '../student/student_goals_screen.dart';
 import '../student/student_task_center_screen.dart';
 import '../student/study_plan_screen.dart';
 import 'notification_bell.dart';
+import 'student_courses_gon.dart';
 import 'term_section.dart';
 
-/// TINH-GON A1: bản gọn của sinh viên, 4 tab. Mỗi tab trả lời một câu mà LMS và Portal không trả lời:
-/// Tổng quan (nguy cơ gì, làm gì), Điểm cần đạt, GPA dự kiến; tiện ích phụ nằm ở Cá nhân.
+/// TINH-GON A1 + 21/11: bản gọn của sinh viên, 5 tab: Tổng quan (nguy cơ gì, làm gì), Học phần (theo học kỳ),
+/// Việc cần làm, Điểm cần đạt, GPA dự kiến. Cá nhân (tài khoản, tiện ích phụ) ở nút trên thanh tiêu đề.
 class StudentGonShell extends StatefulWidget {
   final ApiService api;
   final ReminderService reminders;
-  const StudentGonShell({super.key, required this.api, required this.reminders});
+  const StudentGonShell({
+    super.key,
+    required this.api,
+    required this.reminders,
+  });
 
-  static const tabs = ['Tổng quan', 'Điểm cần đạt', 'GPA dự kiến', 'Cá nhân'];
+  static const tabs = [
+    'Tổng quan',
+    'Học phần',
+    'Việc cần làm',
+    'Điểm cần đạt',
+    'GPA dự kiến',
+  ];
 
   @override
   State<StudentGonShell> createState() => _StudentGonShellState();
@@ -87,46 +98,58 @@ class _StudentGonShellState extends State<StudentGonShell> {
                 removeTop: offline != null,
                 child: child!,
               ),
-              child: IndexedStack(
-                index: _index,
-                children: [
-                  StudentOverviewTab(
-                    api: widget.api,
-                    unread: _unread,
-                    onGpa: () => _select(2),
-                    onForecast: (courseId) {
-                      _forecastCourse.value = courseId;
-                      _select(1);
-                    },
-                  ),
-                  if (_visited.contains(1))
-                    GradeTargetTab(
-                      api: widget.api,
-                      unread: _unread,
-                      selected: _forecastCourse,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  if (_visited.contains(2))
-                    GpaTab(
-                      api: widget.api,
-                      unread: _unread,
-                      onForecast: (courseId) {
-                        _forecastCourse.value = courseId;
-                        _select(1);
-                      },
-                    )
-                  else
-                    const SizedBox.shrink(),
-                  if (_visited.contains(3))
-                    PersonalTab(
+              child: StudentAccountScope(
+                openPersonal: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => PersonalTab(
                       api: widget.api,
                       unread: _unread,
                       reminders: widget.reminders,
-                    )
-                  else
-                    const SizedBox.shrink(),
-                ],
+                    ),
+                  ),
+                ),
+                child: IndexedStack(
+                  index: _index,
+                  children: [
+                    StudentOverviewTab(
+                      api: widget.api,
+                      unread: _unread,
+                      onGpa: () => _select(4),
+                      onForecast: (courseId) {
+                        _forecastCourse.value = courseId;
+                        _select(3);
+                      },
+                    ),
+                    if (_visited.contains(1))
+                      CoursesGonTab(api: widget.api, unread: _unread)
+                    else
+                      const SizedBox.shrink(),
+                    if (_visited.contains(2))
+                      TasksGonTab(api: widget.api, unread: _unread)
+                    else
+                      const SizedBox.shrink(),
+                    if (_visited.contains(3))
+                      GradeTargetTab(
+                        api: widget.api,
+                        unread: _unread,
+                        selected: _forecastCourse,
+                      )
+                    else
+                      const SizedBox.shrink(),
+                    if (_visited.contains(4))
+                      GpaTab(
+                        api: widget.api,
+                        unread: _unread,
+                        onForecast: (courseId) {
+                          _forecastCourse.value = courseId;
+                          _select(3);
+                        },
+                      )
+                    else
+                      const SizedBox.shrink(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -148,6 +171,18 @@ class _StudentGonShellState extends State<StudentGonShell> {
             label: 'Tổng quan',
           ),
           NavigationDestination(
+            key: Key('nav-courses'),
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: 'Học phần',
+          ),
+          NavigationDestination(
+            key: Key('nav-tasks'),
+            icon: Icon(Icons.checklist_outlined),
+            selectedIcon: Icon(Icons.checklist),
+            label: 'Việc cần làm',
+          ),
+          NavigationDestination(
             icon: Icon(Icons.calculate_outlined),
             selectedIcon: Icon(Icons.calculate),
             label: 'Điểm cần đạt',
@@ -156,11 +191,6 @@ class _StudentGonShellState extends State<StudentGonShell> {
             icon: Icon(Icons.school_outlined),
             selectedIcon: Icon(Icons.school),
             label: 'GPA dự kiến',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
-            label: 'Cá nhân',
           ),
         ],
       ),
@@ -249,6 +279,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: StudentAccountScope.button(context),
       title: const Text('Tổng quan'),
       actions: [NotificationBell(counter: widget.unread)],
     ),
@@ -291,11 +322,14 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
     if (data.courses.isEmpty) {
       return const EmptyState(
         'Chưa có học phần nào trên LMS trong học kỳ này',
-        subtitle: 'Cảnh báo sẽ xuất hiện khi học phần có bài được giao trên LMS.',
+        subtitle:
+            'Cảnh báo sẽ xuất hiện khi học phần có bài được giao trên LMS.',
       );
     }
     final warned = data.courses
-        .where((c) => c.level == HealthLevel.red || c.level == HealthLevel.yellow)
+        .where(
+          (c) => c.level == HealthLevel.red || c.level == HealthLevel.yellow,
+        )
         .toList();
     final theme = Theme.of(context);
     if (warned.isEmpty) {
@@ -328,7 +362,11 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
                       style: theme.textTheme.labelLarge?.copyWith(color: fg),
                     ),
                   ),
-                  Icon(Icons.chevron_right, color: fg, semanticLabel: 'Xem vì sao'),
+                  Icon(
+                    Icons.chevron_right,
+                    color: fg,
+                    semanticLabel: 'Xem vì sao',
+                  ),
                 ],
               ),
               const SizedBox(height: 4),
@@ -402,29 +440,32 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
     );
   }
 
-  void _others(List<CourseHealth> others, List<StudentTask> tasks) =>
-      showModalBottomSheet<void>(
-        context: context,
-        showDragHandle: true,
-        isScrollControlled: true,
-        useSafeArea: true,
-        builder: (sheet) => ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-          children: [
-            for (final h in others)
-              HealthSummaryTile(
-                level: h.level,
-                title: '${DemoDisplayNames.course(h.courseName)} · ${h.level?.label ?? ''}',
-                summary: healthCause(h),
-                onTap: () {
-                  Navigator.pop(sheet);
-                  _open(h, tasks);
-                },
-              ),
-          ],
-        ),
-      );
+  void _others(
+    List<CourseHealth> others,
+    List<StudentTask> tasks,
+  ) => showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheet) => ListView(
+      shrinkWrap: true,
+      padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+      children: [
+        for (final h in others)
+          HealthSummaryTile(
+            level: h.level,
+            title:
+                '${DemoDisplayNames.course(h.courseName)} · ${h.level?.label ?? ''}',
+            summary: healthCause(h),
+            onTap: () {
+              Navigator.pop(sheet);
+              _open(h, tasks);
+            },
+          ),
+      ],
+    ),
+  );
 
   List<Widget> _priority(List<StudentTask> tasks) {
     final now = DateTime.now();
@@ -551,7 +592,8 @@ class CourseStatusScreen extends StatelessWidget {
           children: [
             HealthSummaryTile(
               level: health.level,
-              title: 'Mức ${health.level?.label ?? 'chưa rõ'} · ${health.level?.meaning ?? ''}',
+              title:
+                  'Mức ${health.level?.label ?? 'chưa rõ'} · ${health.level?.meaning ?? ''}',
               summary: healthCause(health),
             ),
             WhyLevelTable(
@@ -653,12 +695,16 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
       /* dùng danh sách khóa bên dưới */
     }
     final all = await widget.api.getStudentCourses();
-    return [for (final c in all) (id: c.courseId, name: c.courseName, term: 'Học phần trên LMS')];
+    return [
+      for (final c in all)
+        (id: c.courseId, name: c.courseName, term: 'Học phần trên LMS'),
+    ];
   }
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: StudentAccountScope.button(context),
       title: const Text('Điểm cần đạt'),
       actions: [NotificationBell(counter: widget.unread)],
     ),
@@ -771,11 +817,17 @@ class GpaTab extends StatelessWidget {
   final ApiService api;
   final UnreadCounter unread;
   final void Function(int courseId)? onForecast;
-  const GpaTab({super.key, required this.api, required this.unread, this.onForecast});
+  const GpaTab({
+    super.key,
+    required this.api,
+    required this.unread,
+    this.onForecast,
+  });
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: StudentAccountScope.button(context),
       title: const Text('GPA dự kiến'),
       actions: [
         IconButton(
@@ -829,8 +881,6 @@ class PersonalTab extends StatelessWidget {
     'Thành tích',
     'Kế hoạch tuần',
     'Lịch học',
-    'Tất cả việc cần làm',
-    'Danh sách học phần',
   ];
 
   Widget _page(String title) => switch (title) {
@@ -889,10 +939,7 @@ class PersonalTab extends StatelessWidget {
         ),
         const _ThemeTile(),
         const Divider(),
-        const ListTile(
-          dense: true,
-          title: Text('Cài đặt'),
-        ),
+        const ListTile(dense: true, title: Text('Cài đặt')),
         ValueListenableBuilder<bool>(
           valueListenable: AppSettings.showLmsDiff,
           builder: (context, on, _) => SwitchListTile(
@@ -986,7 +1033,8 @@ class CompactTaskTile extends StatelessWidget {
         : soon
         ? (Icons.schedule, muted, 'Sắp đến hạn')
         : (Icons.radio_button_unchecked, muted, 'Chưa đến hạn');
-    final link = moodleActivityUri(task.moodlePath, task.courseModuleId) != null;
+    final link =
+        moodleActivityUri(task.moodlePath, task.courseModuleId) != null;
     return KeyedSubtree(
       key: Key('compact-task-${task.sourceId ?? task.title}'),
       child: Padding(

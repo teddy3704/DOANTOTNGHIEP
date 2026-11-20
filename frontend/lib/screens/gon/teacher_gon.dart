@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../core/app_settings.dart';
@@ -22,9 +24,11 @@ import '../teacher/remind_one.dart';
 import '../teacher/teacher_analytics_widgets.dart';
 import '../teacher/teacher_notes_screen.dart';
 import 'notification_bell.dart';
+import 'teacher_classes_gon.dart';
 import 'teacher_analytics_gon.dart';
 
-/// TINH-GON A2: bản gọn của giảng viên. Cần hỗ trợ (màn mở đầu), Dự báo qua môn, Phân tích (17/11), Lớp cố vấn (chỉ cố vấn).
+/// TINH-GON A2: bản gọn của giảng viên. 21/11: Lớp tôi dạy (màn mở đầu), Cần hỗ trợ, Dự báo qua môn, Phân tích,
+/// Lớp cố vấn (chỉ cố vấn; quan hệ cố vấn khác quan hệ giảng dạy, không mở điểm danh). Tối đa 5 mục.
 class TeacherGonShell extends StatefulWidget {
   final ApiService api;
   const TeacherGonShell({super.key, required this.api});
@@ -39,6 +43,10 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
   late final UnreadCounter _unread = UnreadCounter(widget.api, teacher: true)
     ..refresh();
   AdvisorClasses? _advisor;
+
+  /// Lớp đang chọn chung giữa Lớp tôi dạy / Cần hỗ trợ / Phân tích. Thuộc shell này: đăng xuất/đổi tài khoản tạo
+  /// shell mới, nên không mang lớp của giảng viên trước sang.
+  final ValueNotifier<int?> _scope = ValueNotifier(null);
 
   @override
   void initState() {
@@ -56,6 +64,7 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
   @override
   void dispose() {
     _unread.dispose();
+    _scope.dispose();
     super.dispose();
   }
 
@@ -74,16 +83,20 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          SupportTab(api: widget.api, unread: _unread),
+          ClassesTab(api: widget.api, unread: _unread, scope: _scope),
           if (_visited.contains(1))
-            ForecastTab(api: widget.api, unread: _unread)
+            SupportTab(api: widget.api, unread: _unread, scope: _scope)
           else
             const SizedBox.shrink(),
           if (_visited.contains(2))
-            AnalyticsTab(api: widget.api, unread: _unread)
+            ForecastTab(api: widget.api, unread: _unread)
           else
             const SizedBox.shrink(),
-          if (_advisor != null && _visited.contains(3))
+          if (_visited.contains(3))
+            AnalyticsTab(api: widget.api, unread: _unread, scope: _scope)
+          else
+            const SizedBox.shrink(),
+          if (_advisor != null && _visited.contains(4))
             AdvisorTab(api: widget.api, unread: _unread, classes: _advisor!)
           else
             const SizedBox.shrink(),
@@ -99,6 +112,12 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
                 (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
         labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
         destinations: [
+          const NavigationDestination(
+            key: Key('nav-classes'),
+            icon: Icon(Icons.class_outlined),
+            selectedIcon: Icon(Icons.class_),
+            label: 'Lớp tôi dạy',
+          ),
           const NavigationDestination(
             icon: Icon(Icons.support_agent_outlined),
             selectedIcon: Icon(Icons.support_agent),
@@ -199,6 +218,8 @@ class TeacherAccountButton extends StatelessWidget {
 enum LevelFilter { all, red, yellow }
 
 /// Lọc thuần, có test: mức, khóa, MSSV khớp phần đầu (tắt ở chế độ trình chiếu).
+/// 21/11: khi lọc một học phần, mỗi dòng là dòng của ĐÚNG học phần đó (mức, lý do, số liệu, bài) lấy từ courseDetails,
+/// không giữ mức của học phần nặng nhất; mức được lọc trên dòng đã chiếu.
 List<SupportStudent> filterSupport(
   List<SupportStudent> all, {
   LevelFilter level = LevelFilter.all,
@@ -206,25 +227,45 @@ List<SupportStudent> filterSupport(
   String query = '',
 }) {
   final q = query.trim();
-  return all.where((s) {
-    if (level == LevelFilter.red && s.level != HealthLevel.red) return false;
-    if (level == LevelFilter.yellow && s.level != HealthLevel.yellow) {
-      return false;
+  final out = <SupportStudent>[];
+  for (final s in all) {
+    SupportStudent row = s;
+    if (courseId != null) {
+      final match = s.courseDetails.where((d) => d.courseId == courseId);
+      if (match.isNotEmpty) {
+        row = match.first;
+      } else if (s.courseId != courseId) {
+        continue;
+      }
     }
-    if (courseId != null &&
-        !(s.courseId == courseId ||
-            s.courseDetails.any((d) => d.courseId == courseId))) {
-      return false;
+    if (level == LevelFilter.red && row.level != HealthLevel.red) continue;
+    if (level == LevelFilter.yellow && row.level != HealthLevel.yellow) {
+      continue;
     }
-    if (q.isNotEmpty && !s.label.startsWith(q)) return false;
-    return true;
-  }).toList();
+    if (q.isNotEmpty && !row.label.startsWith(q)) continue;
+    out.add(row);
+  }
+  return out;
 }
+
+String? _levelCode(LevelFilter f) => switch (f) {
+  LevelFilter.red => 'RED',
+  LevelFilter.yellow => 'YELLOW',
+  LevelFilter.all => null,
+};
 
 class SupportTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
-  const SupportTab({super.key, required this.api, required this.unread});
+
+  /// 21/11: lớp đang chọn chung (từ "Lớp tôi dạy"); null = mọi học phần.
+  final ValueNotifier<int?>? scope;
+  const SupportTab({
+    super.key,
+    required this.api,
+    required this.unread,
+    this.scope,
+  });
 
   static const pageSize = 30;
 
@@ -233,33 +274,105 @@ class SupportTab extends StatefulWidget {
 }
 
 class _SupportTabState extends State<SupportTab> {
-  late Future<TeacherSupport> _future = widget.api.getTeacherSupport();
   LevelFilter _level = LevelFilter.all;
   int? _course;
   String _query = '';
   int _shown = SupportTab.pageSize;
   final _search = TextEditingController();
+  Timer? _debounce;
+
+  /// Phản hồi mới nhất; _rows = các dòng đã tải (trang máy chủ nối tiếp) khi máy chủ phân trang.
+  TeacherSupport? _data;
+  List<SupportCourse> _courses = const [];
+  final List<SupportStudent> _rows = [];
+  bool _loading = true, _loadingMore = false;
+  Object? _error;
+  int _seq = 0;
 
   @override
   void initState() {
     super.initState();
     AppSettings.presentationMode.addListener(_reload);
+    widget.scope?.addListener(_scopeChanged);
+    final s = widget.scope?.value;
+    if (s != null) _course = s;
+    _fetch(reset: true);
   }
 
   @override
   void dispose() {
     AppSettings.presentationMode.removeListener(_reload);
+    widget.scope?.removeListener(_scopeChanged);
+    _debounce?.cancel();
     _search.dispose();
     super.dispose();
   }
 
+  /// Lớp chọn ở "Lớp tôi dạy": chỉ áp dụng khi lớp đó có trong danh sách học phần của tab này.
+  void _scopeChanged() {
+    final s = widget.scope?.value;
+    if (!mounted || s == _course) return;
+    if (s != null &&
+        _courses.isNotEmpty &&
+        !_courses.any((c) => c.courseId == s)) {
+      return;
+    }
+    _course = s;
+    _shown = SupportTab.pageSize;
+    _fetch(reset: true);
+  }
+
   void _reload() {
     if (!mounted) return;
+    _search.clear();
+    _query = '';
+    _fetch(reset: true);
+  }
+
+  bool get _serverPaged => _data?.total != null;
+
+  Future<void> _fetch({bool reset = false}) async {
+    final seq = ++_seq;
     setState(() {
-      _search.clear();
-      _query = '';
-      _future = widget.api.getTeacherSupport();
+      if (reset) {
+        _loading = true;
+        _rows.clear();
+      } else {
+        _loadingMore = true;
+      }
+      _error = null;
     });
+    try {
+      final presenting = AppSettings.presentationMode.value;
+      final d = await widget.api.getTeacherSupportScoped(
+        courseId: _course,
+        level: _levelCode(_level),
+        query: presenting ? null : _query,
+        offset: reset ? 0 : _rows.length,
+        limit: SupportTab.pageSize,
+      );
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _data = d;
+        if (d.scope != 'COURSE' && d.courses.isNotEmpty) _courses = d.courses;
+        if (_courses.isEmpty) _courses = d.courses;
+        _rows.addAll(d.students);
+        _loading = false;
+        _loadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted || seq != _seq) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+        _loadingMore = false;
+      });
+    }
+  }
+
+  void _changed({bool resetQuery = false}) {
+    _shown = SupportTab.pageSize;
+    _fetch(reset: true);
   }
 
   @override
@@ -269,60 +382,70 @@ class _SupportTabState extends State<SupportTab> {
       title: const Text('Cần hỗ trợ'),
       actions: [NotificationBell(counter: widget.unread)],
     ),
-    body: FutureBuilder<TeacherSupport>(
-      future: _future,
-      builder: (context, snap) {
-        if (snap.connectionState != ConnectionState.done) {
-          return const Center(
+    body: _loading
+        ? const Center(
             child: CircularProgressIndicator(key: Key('support-loading')),
-          );
-        }
-        if (snap.hasError) {
-          return CourseTabList(
-            children: [
-              CourseLoadError(
-                onRetry: () =>
-                    setState(() => _future = widget.api.getTeacherSupport()),
-              ),
-            ],
-          );
-        }
-        return RefreshIndicator(
-          onRefresh: () async {
-            _reload();
-            await _future;
-          },
-          child: _content(snap.data!),
-        );
-      },
-    ),
+          )
+        : _error != null && _data == null
+        ? CourseTabList(
+            children: [CourseLoadError(onRetry: () => _fetch(reset: true))],
+          )
+        : RefreshIndicator(
+            onRefresh: () async {
+              _reload();
+            },
+            child: _content(_data!),
+          ),
   );
 
   Widget _content(TeacherSupport data) {
     final theme = Theme.of(context);
     final presenting = AppSettings.presentationMode.value;
-    final rows = filterSupport(
-      data.students,
-      level: _level,
-      courseId: _course,
-      query: presenting ? '' : _query,
-    );
-    final red = data.students.where((s) => s.level == HealthLevel.red).length;
-    final flaggedCourses = data.courses.where((c) => c.flagged > 0).toList();
-    final shown = rows.take(_shown).toList();
+    // Máy chủ mới: đã lọc và phân trang; máy chủ cũ: lọc ở máy (đã chiếu theo học phần).
+    final List<SupportStudent> rows = _serverPaged
+        ? _rows
+        : filterSupport(
+            data.students,
+            level: _level,
+            courseId: _course,
+            query: presenting ? '' : _query,
+          );
+    final scoped = _serverPaged
+        ? data.students
+        : filterSupport(data.students, courseId: _course);
+    final totalStudents = _serverPaged ? data.totals!.students : scoped.length;
+    final red = _serverPaged
+        ? data.totals!.red
+        : scoped.where((s) => s.level == HealthLevel.red).length;
+    final flaggedCourses = _courses.where((c) => c.flagged > 0).toList();
+    final courseName = _course == null
+        ? null
+        : _courses
+              .where((c) => c.courseId == _course)
+              .map((c) => c.courseName)
+              .firstOrNull;
+    final total = _serverPaged ? data.total! : rows.length;
+    final shown = _serverPaged ? rows : rows.take(_shown).toList();
     return CourseTabList(
       children: [
         Intros.support,
         Text(
-          data.students.isEmpty
-              ? 'Không có sinh viên cần hỗ trợ'
-              : '${data.students.length} sinh viên cần hỗ trợ ở ${flaggedCourses.length} học phần',
+          totalStudents == 0
+              ? (courseName == null
+                    ? 'Không có sinh viên cần hỗ trợ'
+                    : 'Không có sinh viên cần hỗ trợ ở học phần này')
+              : courseName == null
+              ? '$totalStudents sinh viên cần hỗ trợ ở ${_serverPaged ? data.totals!.courses : flaggedCourses.length} học phần'
+              : '$totalStudents sinh viên cần hỗ trợ ở ${DemoDisplayNames.course(courseName)}',
           key: const Key('support-headline'),
           style: theme.textTheme.titleSmall,
         ),
-        if (data.students.isNotEmpty)
+        if (totalStudents > 0)
           Text(
-            'Mức Đỏ $red · mức Vàng ${data.students.length - red}',
+            courseName == null
+                ? 'Mức Đỏ $red · mức Vàng ${totalStudents - red} · mức tổng hợp xuyên học phần (lấy học phần nặng nhất)'
+                : 'Mức Đỏ $red · mức Vàng ${totalStudents - red} · mức của riêng học phần này',
+            key: const Key('support-scope'),
             style: theme.textTheme.bodySmall,
           ),
         const SizedBox(height: 8),
@@ -340,10 +463,15 @@ class _SupportTabState extends State<SupportTab> {
             border: const OutlineInputBorder(),
             isDense: true,
           ),
-          onChanged: (v) => setState(() {
+          onChanged: (v) {
             _query = v;
-            _shown = SupportTab.pageSize;
-          }),
+            if (_serverPaged) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 350), _changed);
+            } else {
+              setState(() => _shown = SupportTab.pageSize);
+            }
+          },
         ),
         const SizedBox(height: 8),
         Wrap(
@@ -359,14 +487,18 @@ class _SupportTabState extends State<SupportTab> {
                 key: Key('support-level-${f.name}'),
                 label: Text(label),
                 selected: _level == f,
-                onSelected: (_) => setState(() {
+                onSelected: (_) {
                   _level = f;
-                  _shown = SupportTab.pageSize;
-                }),
+                  if (_serverPaged) {
+                    _changed();
+                  } else {
+                    setState(() => _shown = SupportTab.pageSize);
+                  }
+                },
               ),
           ],
         ),
-        if (flaggedCourses.length > 1) ...[
+        if (flaggedCourses.length > 1 || _course != null) ...[
           const SizedBox(height: 8),
           DropdownButtonFormField<int?>(
             key: const Key('support-course'),
@@ -391,32 +523,56 @@ class _SupportTabState extends State<SupportTab> {
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+              if (_course != null &&
+                  !flaggedCourses.any((c) => c.courseId == _course))
+                DropdownMenuItem<int?>(
+                  value: _course,
+                  child: Text(
+                    DemoDisplayNames.course(courseName ?? 'Học phần đã chọn'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
             ],
-            onChanged: (v) => setState(() {
+            onChanged: (v) {
               _course = v;
-              _shown = SupportTab.pageSize;
-            }),
+              if (widget.scope != null && widget.scope!.value != v) {
+                widget.scope!.value = v;
+              }
+              _changed();
+            },
           ),
         ],
         const SizedBox(height: 8),
-        if (data.students.isEmpty)
+        if (totalStudents == 0)
           EmptyState(
             'Không có sinh viên cần hỗ trợ',
             subtitle:
                 'Danh sách gồm sinh viên mức Vàng (từ ${data.thresholds.watch} điểm) và Đỏ ở các học phần của học kỳ hiện tại.',
           )
-        else if (rows.isEmpty)
+        else if (total == 0)
           const EmptyState(
             'Không có sinh viên khớp bộ lọc',
             subtitle: 'Thử bỏ bớt điều kiện lọc hoặc kiểm tra lại MSSV.',
           ),
         for (final s in shown)
           SupportRow(student: s, api: widget.api, thresholds: data.thresholds),
-        if (rows.length > shown.length)
+        if (_loadingMore)
+          const Padding(
+            padding: EdgeInsets.all(12),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (!_loadingMore && total > shown.length)
           OutlinedButton(
             key: const Key('support-more'),
-            onPressed: () => setState(() => _shown += SupportTab.pageSize),
-            child: Text('Xem thêm (${rows.length - shown.length})'),
+            onPressed: () {
+              if (_serverPaged) {
+                _fetch();
+              } else {
+                setState(() => _shown += SupportTab.pageSize);
+              }
+            },
+            child: Text('Xem thêm (${total - shown.length})'),
           ),
       ],
     );

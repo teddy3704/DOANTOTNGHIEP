@@ -36,6 +36,7 @@ import '../models/calendar_event.dart';
 import '../models/search_hit.dart';
 import '../models/weekly_report.dart';
 import '../models/achievement.dart';
+import '../models/teaching.dart';
 
 class ApiService {
   /// Bumped after every study plan / focus session write so dashboard cards can refresh
@@ -180,6 +181,15 @@ class ApiService {
     if (hit == null || identity != _identity) return null;
     offlineSince.value = hit.at;
     return jsonDecode(hit.body);
+  }
+
+  static Map<String, dynamic> _errorDetails(http.Response response) {
+    try {
+      final body = jsonDecode(utf8.decode(response.bodyBytes));
+      return body is Map<String, dynamic> ? body : const {};
+    } catch (_) {
+      return const {};
+    }
   }
 
   static String? _errorCode(http.Response response) {
@@ -395,6 +405,7 @@ class ApiService {
         throw ApiException.http(
           response.statusCode,
           code: _errorCode(response),
+          details: _errorDetails(response),
         );
       }
       final decoded = utf8.decode(response.bodyBytes);
@@ -611,6 +622,257 @@ class ApiService {
     }
     return TeacherSupport.fromJson(data);
   }
+
+  /// 21/11: "Cần hỗ trợ" lọc ở máy chủ. courseId: mức/lý do của đúng lớp đó; không có: tổng hợp xuyên lớp.
+  Future<TeacherSupport> getTeacherSupportScoped({
+    int? courseId,
+    String? level,
+    String? query,
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    final q = <String, String>{
+      if (courseId != null) 'courseId': '$courseId',
+      'level': ?level,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      'offset': '$offset',
+      'limit': '$limit',
+    };
+    final data = await _getJson(
+      '/dev/teachers/${_teacherId(null)}/support?${Uri(queryParameters: q).query}',
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected teacher support object');
+    }
+    return TeacherSupport.fromJson(data);
+  }
+
+  // ------------------------------------------------------------ 21/11 Lớp tôi dạy
+
+  String _teacherBase() => '/dev/teachers/${_teacherId(null)}';
+
+  Map<String, dynamic> _map(Object? data) {
+    if (data is Map<String, dynamic>) return data;
+    throw const FormatException('Phản hồi không hợp lệ.');
+  }
+
+  Future<ClassSummary> getClassSummary({
+    String? term,
+    String? query,
+    String groupBy = 'term',
+  }) async {
+    final q = <String, String>{
+      'groupBy': groupBy,
+      'term': ?term,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+    };
+    return ClassSummary.fromJson(
+      _map(
+        await _getJson(
+          '${_teacherBase()}/classes/summary?${Uri(queryParameters: q).query}',
+        ),
+      ),
+    );
+  }
+
+  Future<ClassPage> getClasses({
+    String? term,
+    String? query,
+    String groupBy = 'term',
+    String? group,
+    int offset = 0,
+    int limit = 30,
+  }) async {
+    final q = <String, String>{
+      'groupBy': groupBy,
+      'term': ?term,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      'group': ?group,
+      'offset': '$offset',
+      'limit': '$limit',
+    };
+    return ClassPage.fromJson(
+      _map(
+        await _getJson(
+          '${_teacherBase()}/classes?${Uri(queryParameters: q).query}',
+        ),
+      ),
+    );
+  }
+
+  Future<(TeachingClass, LmsAttendance)> getClassDetail(int courseId) async {
+    final j = _map(await _getJson('${_teacherBase()}/classes/$courseId'));
+    return (
+      TeachingClass.fromJson(j),
+      LmsAttendance.fromJson(j['lmsAttendance']),
+    );
+  }
+
+  Future<RosterPage> getClassStudents(
+    int courseId, {
+    String? query,
+    String groupBy = 'cohort',
+    String? group,
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final q = <String, String>{
+      'groupBy': groupBy,
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      'group': ?group,
+      'offset': '$offset',
+      'limit': '$limit',
+    };
+    return RosterPage.fromJson(
+      _map(
+        await _getJson(
+          '${_teacherBase()}/classes/$courseId/students?${Uri(queryParameters: q).query}',
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------ 21/11 Điểm danh
+
+  Future<ClassAttendance> getClassAttendance(int courseId) async =>
+      ClassAttendance.fromJson(
+        _map(await _getJson('${_teacherBase()}/classes/$courseId/attendance')),
+      );
+
+  Future<AppAttendanceSession> createAttendanceSession(
+    int courseId, {
+    required String requestId,
+    required String date,
+    String? startTime,
+    String? title,
+  }) async => AppAttendanceSession.fromJson(
+    _map(
+      await _postJson(
+        '${_teacherBase()}/classes/$courseId/attendance/sessions',
+        body: {
+          'requestId': requestId,
+          'date': date,
+          'startTime': ?startTime,
+          'title': ?title,
+        },
+      ),
+    ),
+  );
+
+  Future<SessionPage> getAttendanceSession(
+    int sessionId, {
+    String? query,
+    String? status,
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final q = <String, String>{
+      if (query != null && query.trim().isNotEmpty) 'q': query.trim(),
+      'status': ?status,
+      'offset': '$offset',
+      'limit': '$limit',
+    };
+    return SessionPage.fromJson(
+      _map(
+        await _getJson(
+          '${_teacherBase()}/attendance/sessions/$sessionId?${Uri(queryParameters: q).query}',
+        ),
+      ),
+    );
+  }
+
+  Future<AttendanceWrite> saveAttendanceMarks(
+    int sessionId, {
+    required String requestId,
+    required int version,
+    required Map<int, AttendanceStatus?> marks,
+    String? reason,
+  }) async => AttendanceWrite.fromJson(
+    _map(
+      await _requestJson(
+        'PUT',
+        '${_teacherBase()}/attendance/sessions/$sessionId/marks',
+        body: {
+          'requestId': requestId,
+          'version': version,
+          'marks': [
+            for (final e in marks.entries)
+              {'userId': e.key, 'status': e.value?.code},
+          ],
+          'reason': ?reason,
+        },
+      ),
+    ),
+  );
+
+  Future<AttendanceWrite> bulkMarkUnmarked(
+    int sessionId, {
+    required String requestId,
+    required int version,
+    required AttendanceStatus status,
+  }) async => AttendanceWrite.fromJson(
+    _map(
+      await _postJson(
+        '${_teacherBase()}/attendance/sessions/$sessionId/bulk',
+        body: {
+          'requestId': requestId,
+          'version': version,
+          'status': status.code,
+        },
+      ),
+    ),
+  );
+
+  Future<AttendanceWrite> finalizeAttendance(
+    int sessionId, {
+    required String requestId,
+    required int version,
+    bool allowUnmarked = false,
+  }) async => AttendanceWrite.fromJson(
+    _map(
+      await _postJson(
+        '${_teacherBase()}/attendance/sessions/$sessionId/finalize',
+        body: {
+          'requestId': requestId,
+          'version': version,
+          'allowUnmarked': allowUnmarked,
+        },
+      ),
+    ),
+  );
+
+  Future<AttendanceWrite> cancelAttendance(
+    int sessionId, {
+    required String requestId,
+    required int version,
+    required String reason,
+  }) async => AttendanceWrite.fromJson(
+    _map(
+      await _postJson(
+        '${_teacherBase()}/attendance/sessions/$sessionId/cancel',
+        body: {'requestId': requestId, 'version': version, 'reason': reason},
+      ),
+    ),
+  );
+
+  Future<List<AuditEntry>> getAttendanceAudit(int sessionId) async {
+    final data = await _getJson(
+      '${_teacherBase()}/attendance/sessions/$sessionId/audit',
+    );
+    return data is List
+        ? data
+              .whereType<Map<String, dynamic>>()
+              .map(AuditEntry.fromJson)
+              .toList()
+        : const [];
+  }
+
+  Future<MyAttendance> getMyAttendance({int? studentId}) async =>
+      MyAttendance.fromJson(
+        _map(
+          await _getJson('/dev/students/${_studentId(studentId)}/attendance'),
+        ),
+      );
 
   Future<ClassForecast> getClassForecast({
     int? teacherId,

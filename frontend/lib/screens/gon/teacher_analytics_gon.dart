@@ -21,7 +21,15 @@ import 'teacher_gon.dart' show TeacherAccountButton;
 class AnalyticsTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
-  const AnalyticsTab({super.key, required this.api, required this.unread});
+
+  /// 21/11: lớp đang chọn chung với "Lớp tôi dạy" / "Cần hỗ trợ" (chỉ trong phiên của giảng viên này).
+  final ValueNotifier<int?>? scope;
+  const AnalyticsTab({
+    super.key,
+    required this.api,
+    required this.unread,
+    this.scope,
+  });
 
   @override
   State<AnalyticsTab> createState() => _AnalyticsTabState();
@@ -44,13 +52,21 @@ class _AnalyticsTabState extends State<AnalyticsTab> {
   @override
   void initState() {
     super.initState();
+    _course = widget.scope?.value;
     AppSettings.presentationMode.addListener(_bump);
+    widget.scope?.addListener(_scopeChanged);
   }
 
   @override
   void dispose() {
     AppSettings.presentationMode.removeListener(_bump);
+    widget.scope?.removeListener(_scopeChanged);
     super.dispose();
+  }
+
+  void _scopeChanged() {
+    final v = widget.scope?.value;
+    if (mounted && v != null && v != _course) setState(() => _course = v);
   }
 
   void _bump() {
@@ -93,7 +109,7 @@ class _AnalyticsTabState extends State<AnalyticsTab> {
           children: [
             Intros.analytics,
             DropdownButtonFormField<int>(
-              key: const Key('teacher-analytics-course'),
+              key: ValueKey('teacher-analytics-course-${course.courseId}'),
               initialValue: course.courseId,
               isExpanded: true,
               decoration: const InputDecoration(
@@ -111,7 +127,10 @@ class _AnalyticsTabState extends State<AnalyticsTab> {
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() => _course = v),
+              onChanged: (v) {
+                setState(() => _course = v);
+                if (v != null) widget.scope?.value = v;
+              },
             ),
             const SizedBox(height: 12),
             ClassAnalyticsBody(

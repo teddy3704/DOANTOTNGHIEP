@@ -67,13 +67,17 @@ class SupportStudent {
     courseName: j['courseName']?.toString() ?? 'Học phần',
     level: HealthLevel.parse(j['level']),
     courseShortname: j['courseShortname']?.toString(),
-    courseCount: j['courseCount'] is num ? (j['courseCount'] as num).toInt() : 1,
+    courseCount: j['courseCount'] is num
+        ? (j['courseCount'] as num).toInt()
+        : 1,
     tasks: _maps(j['tasks']).map(SupportTask.fromJson).toList(),
     suggestions: [
       for (final s in _maps(j['suggestions']))
         if (s['text'] != null) s['text'].toString(),
     ],
-    courseDetails: _maps(j['courseDetails']).map(SupportStudent.fromJson).toList(),
+    courseDetails: _maps(
+      j['courseDetails'],
+    ).map(SupportStudent.fromJson).toList(),
     reasons: _maps(j['reasons']).map(HealthReason.fromJson).toList(),
     metrics: HealthMetrics.fromJson(j['metrics']),
     improvements: _maps(
@@ -86,7 +90,8 @@ class SupportStudent {
 
   /// Tên học phần cho một dòng danh sách. 14/11: dùng tên đầy đủ như ở màn chi tiết (tên ngắn trên LMS như "DPctk47"
   /// khó hiểu); tên ngắn chỉ dùng khi thiếu tên.
-  String get courseLabel => courseName.trim().isNotEmpty ? courseName : (courseShortname ?? '');
+  String get courseLabel =>
+      courseName.trim().isNotEmpty ? courseName : (courseShortname ?? '');
 
   /// Lý do nặng nhất, để hiện một dòng trong danh sách.
   String get topReason {
@@ -120,14 +125,47 @@ class TeacherSupport {
   final HealthThresholds thresholds;
   final List<SupportCourse> courses;
   final List<SupportStudent> students;
+
+  /// 21/11 (lọc ở máy chủ): ALL = mức tổng hợp xuyên lớp, COURSE = mức của đúng một lớp; null = phản hồi cũ.
+  final String? scope;
+
+  /// Tổng của phạm vi (không phải của trang): sinh viên, Đỏ, Vàng, số lớp có sinh viên cần hỗ trợ.
+  final SupportTotals? totals;
+
+  /// Số dòng của tập đã lọc (mức, MSSV); students chỉ là một trang của tập này.
+  final int? total;
   const TeacherSupport({
     required this.thresholds,
     required this.courses,
     required this.students,
+    this.scope,
+    this.totals,
+    this.total,
   });
   factory TeacherSupport.fromJson(Map<String, dynamic> j) => TeacherSupport(
     thresholds: HealthThresholds.fromJson(j['thresholds']),
     courses: _maps(j['courses']).map(SupportCourse.fromJson).toList(),
     students: _maps(j['students']).map(SupportStudent.fromJson).toList(),
+    scope: j['scope']?.toString(),
+    totals: j['totals'] is Map<String, dynamic>
+        ? SupportTotals.fromJson(j['totals'] as Map<String, dynamic>)
+        : null,
+    total: j['total'] is num ? (j['total'] as num).toInt() : null,
+  );
+}
+
+class SupportTotals {
+  final int students, red, yellow, courses;
+  const SupportTotals({
+    this.students = 0,
+    this.red = 0,
+    this.yellow = 0,
+    this.courses = 0,
+  });
+  factory SupportTotals.fromJson(Map<String, dynamic> j) => SupportTotals(
+    students: _i(j['students']),
+    red: _i(j['red']),
+    yellow: _i(j['yellow']),
+    courses: _i(j['courses']),
   );
 }

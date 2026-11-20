@@ -30,10 +30,16 @@ List<StudentTask> filterTasks(
 class StudentTaskCenterScreen extends StatefulWidget {
   final ApiService api;
   final bool reminders;
+
+  /// 21/11: dùng làm tab "Việc cần làm" của bản gọn (nút Cá nhân, chuông thông báo).
+  final Widget? leading;
+  final List<Widget>? actions;
   const StudentTaskCenterScreen({
     super.key,
     required this.api,
     this.reminders = false,
+    this.leading,
+    this.actions,
   });
   @override
   State<StudentTaskCenterScreen> createState() =>
@@ -45,9 +51,11 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: widget.leading,
       title: Text(
         widget.reminders ? 'Nhắc hạn học tập' : DataProfile.tasksTitle,
       ),
+      actions: widget.actions,
     ),
     body: AsyncTab<List<StudentTask>>(
       load: widget.api.getAllStudentTasks,

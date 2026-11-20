@@ -189,6 +189,17 @@ Future<void> _see(WidgetTester tester, Finder f) async {
   await tester.pumpAndSettle();
 }
 
+/// 21/11: màn đầu của giảng viên là "Lớp tôi dạy"; "Cần hỗ trợ" là tab thứ hai.
+Future<void> _openSupport(WidgetTester tester, {bool settle = true}) async {
+  await tester.tap(find.descendant(
+      of: find.byKey(const Key('gon-teacher-nav')), matching: find.byIcon(Icons.support_agent_outlined)));
+  if (settle) {
+    await tester.pumpAndSettle();
+  } else {
+    await tester.pump();
+  }
+}
+
 void main() {
   setUp(() => AppFeatures.debugSetCompact(true));
   tearDown(() {
@@ -211,14 +222,18 @@ void main() {
       expect(AppFeatures.showConfidence, isFalse);
     });
 
-    testWidgets('bản gọn: 4 tab, không còn lối vào chức năng ẩn ở các tab chính', (tester) async {
+    testWidgets('bản gọn: 5 tab gồm Học phần và Việc cần làm, không còn lối vào chức năng phụ ở các tab chính', (tester) async {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
       await tester.pumpAndSettle();
       final nav = find.byKey(const Key('gon-student-nav'));
       expect(nav, findsOneWidget);
-      expect(find.descendant(of: nav, matching: find.byType(NavigationDestination)), findsNWidgets(4));
-      for (final hidden in ['Phân tích', 'Việc cần làm', 'Khóa học', 'Lịch học', 'Tìm kiếm']) {
+      // 21/11 (góp ý GVHD): Học phần và Việc cần làm là việc hằng ngày, vào trực tiếp từ thanh điều hướng.
+      expect(find.descendant(of: nav, matching: find.byType(NavigationDestination)), findsNWidgets(5));
+      expect(find.byKey(const Key('nav-courses')), findsOneWidget);
+      expect(find.byKey(const Key('nav-tasks')), findsOneWidget);
+      expect(find.byKey(const Key('student-account')), findsOneWidget);
+      for (final hidden in ['Phân tích', 'Khóa học', 'Lịch học', 'Tìm kiếm']) {
         expect(find.text(hidden), findsNothing, reason: hidden);
       }
       expect(find.byTooltip('Tìm kiếm'), findsNothing);
@@ -239,7 +254,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
       await tester.pumpAndSettle();
-      await tester.tap(find.byIcon(Icons.person_outline));
+      await tester.tap(find.byKey(const Key('student-account')));
       await tester.pumpAndSettle();
       expect(find.text('Rèn luyện'), findsOneWidget);
       expect(find.text('Đăng xuất'), findsOneWidget);
@@ -419,6 +434,7 @@ void main() {
         await _phone(tester, textScale: scale);
         await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
         await tester.pumpAndSettle();
+        await _openSupport(tester);
         expect(tester.takeException(), isNull);
         expect(find.byKey(const Key('gon-teacher-nav')), findsOneWidget);
         expect(find.text('3 sinh viên cần hỗ trợ ở 1 học phần'), findsOneWidget);
@@ -446,6 +462,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       await tester.tap(find.text('2299901'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('support-remind-top')), findsOneWidget);
@@ -462,6 +479,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       final field = tester.widget<TextField>(find.byKey(const Key('support-search')));
       expect(field.enabled, isFalse);
       expect(find.text('Đang trình chiếu: tắt tìm theo MSSV'), findsOneWidget);
@@ -471,10 +489,12 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi(empty: true)))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       expect(find.text('Không có sinh viên cần hỗ trợ'), findsWidgets);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(
           key: const Key('again'), apiService: testApi(client: teacherApi(fail: true)))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       expect(find.text('Thử lại'), findsWidgets);
     });
 
@@ -483,6 +503,8 @@ void main() {
       final never = MockClient((r) => Completer<http.Response>().future);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: never))));
       await tester.pump();
+      expect(find.byKey(const Key('classes-loading')), findsOneWidget);
+      await _openSupport(tester, settle: false);
       expect(find.byKey(const Key('support-loading')), findsOneWidget);
       await tester.pump(const Duration(minutes: 3)); // hết thời gian chờ của ApiService
     });
@@ -660,19 +682,22 @@ void main() {
       return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
     });
 
-    testWidgets('5–6. giảng viên: ai cần giúp và vì sao (0), soạn nhắc riêng (2, không gửi)', (tester) async {
+    // 21/11: màn đầu của giảng viên là "Lớp tôi dạy", nên "Cần hỗ trợ" cần 1 lần bấm (trước đây 0).
+    testWidgets('5–6. giảng viên: ai cần giúp và vì sao (1), soạn nhắc riêng (3, không gửi)', (tester) async {
       taps = 0;
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: teacherApi()))));
       await tester.pumpAndSettle();
+      await tap(tester, find.descendant(
+          of: find.byKey(const Key('gon-teacher-nav')), matching: find.byIcon(Icons.support_agent_outlined)));
       expect(find.text('2299901'), findsOneWidget);
       expect(find.text('3 bài quá hạn (≥3 bài)'), findsOneWidget);
       expect(find.text('80'), findsNothing, reason: 'điểm theo dõi chỉ nằm trong màn Vì sao');
-      expect(taps, 0);
+      expect(taps, 1);
       await tap(tester, find.text('2299901'));
       await tap(tester, find.byKey(const Key('support-remind-top')));
       expect(find.text('Gửi'), findsOneWidget);
-      expect(taps, 2);
+      expect(taps, 3);
       await tester.tap(find.text('Hủy'));
       await tester.pumpAndSettle();
     });
@@ -688,11 +713,15 @@ void main() {
         ));
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        for (final icon in [Icons.calculate_outlined, Icons.school_outlined, Icons.person_outline]) {
+        for (final icon in [Icons.menu_book_outlined, Icons.checklist_outlined, Icons.calculate_outlined,
+            Icons.school_outlined]) {
           await tester.tap(find.descendant(of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(icon)));
           await tester.pumpAndSettle();
           expect(tester.takeException(), isNull);
         }
+        await tester.tap(find.byKey(const Key('student-account')).first);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
       });
     }
   });
@@ -701,7 +730,7 @@ void main() {
     await _phone(tester);
     await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
     await tester.pumpAndSettle();
-    await tester.tap(find.descendant(of: find.byKey(const Key('gon-student-nav')), matching: find.byIcon(Icons.person_outline)));
+    await tester.tap(find.byKey(const Key('student-account')));
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.byKey(const Key('personal-intro')));
     await tester.tap(find.byKey(const Key('personal-intro')));

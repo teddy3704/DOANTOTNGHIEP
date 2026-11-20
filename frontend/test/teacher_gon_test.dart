@@ -123,6 +123,13 @@ Future<void> _phone(WidgetTester tester) async {
   addTearDown(tester.view.reset);
 }
 
+/// 21/11: màn đầu của giảng viên là "Lớp tôi dạy"; "Cần hỗ trợ" là tab thứ hai.
+Future<void> _openSupport(WidgetTester tester) async {
+  await tester.tap(find.descendant(
+      of: find.byKey(const Key('gon-teacher-nav')), matching: find.byIcon(Icons.support_agent_outlined)));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   setUp(() {
     AppFeatures.debugSetCompact(true);
@@ -210,10 +217,10 @@ void main() {
       await tester.pumpAndSettle();
       expect(backend.forecastGets, greaterThan(before));
       AppSettings.themeMode.value = ThemeMode.system;
-      // Nút Back của hệ thống ở tab thứ hai đưa về tab Cần hỗ trợ, không thoát.
+      // Nút Back của hệ thống ở tab khác đưa về tab đầu (21/11: Lớp tôi dạy), không thoát.
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Sinh viên nào cần giúp, và vì sao?'), findsOneWidget);
+      expect(find.byKey(const Key('classes-search')), findsOneWidget);
     });
 
     testWidgets('chưa được phân công học phần; lỗi tải có Thử lại', (tester) async {
@@ -239,6 +246,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: backend.client))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       expect(tester.takeException(), isNull);
       final more = find.byKey(const Key('support-more'));
       await tester.scrollUntilVisible(more, 600, scrollable: find.byType(Scrollable).first);
@@ -263,6 +271,7 @@ void main() {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: TeacherMainScreen(apiService: testApi(client: backend.client))));
       await tester.pumpAndSettle();
+      await _openSupport(tester);
       await tester.tap(find.text('2299001'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
