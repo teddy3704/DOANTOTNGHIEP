@@ -177,11 +177,11 @@ Scenario 'G3-ghi-luu-chot' {
     Assert ($d.counts.absent -eq 1 -and $d.counts.unmarked -eq $d.counts.total - 4) 'chưa ghi nhận không thành vắng'
     $state.marked = @((Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)?limit=100" $state.gv).items | Where-Object { $_.status })
     Shot 'G3-da-chot'
-    Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1
+    Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1; Hide-Keyboard; Start-Sleep 1
 }
 
 Scenario 'G4-can-ho-tro-theo-lop' {
-    Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
+    Hide-Keyboard; Start-Sleep 1; Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
     $all = Get-Api "/dev/teachers/$($state.gv.userId)/support?limit=30" $state.gv
     if ($all.totals.students -gt 0) {
         Assert ([bool](Find-Ui ("^$($all.totals.students) sinh viên cần hỗ trợ ở $($all.totals.courses) học phần"))) 'tiêu đề = tổng API (tất cả)'
@@ -236,7 +236,7 @@ Scenario 'S2-sinh-vien-diem-danh' {
     Tap-Ui '^Chuyên cần|^Điểm chuyên cần' 15 | Out-Null
     $label = @{ PRESENT = 'Có mặt'; LATE = 'Đi trễ'; EXCUSED = 'Vắng có phép'; ABSENT = 'Vắng' }[$state.svStatus]
     Assert ([bool](Wait-Ui 'Trên ứng dụng' 30)) 'phần điểm danh trên ứng dụng'
-    Assert ([bool](Wait-Ui "^$label$|\| $label$" 10)) 'buổi hiện đúng trạng thái của mình'
+    Assert ([bool](Wait-Ui "(^|\s|\| )$label$" 10)) 'buổi hiện đúng trạng thái của mình'
     Shot 'S2-chuyen-can'
     Back; Start-Sleep 1
     Sign-Out
