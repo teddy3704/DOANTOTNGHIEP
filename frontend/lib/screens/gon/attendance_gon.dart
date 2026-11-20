@@ -82,9 +82,9 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
   );
   bool _creating = false;
 
-  void _reload() => setState(
-    () => _future = widget.api.getClassAttendance(widget.cls.courseId),
-  );
+  void _reload() => setState(() {
+    _future = widget.api.getClassAttendance(widget.cls.courseId);
+  });
 
   Future<void> _create() async {
     final draft = await showDialog<_NewSession>(

@@ -119,7 +119,9 @@ class _CoursesGonTabState extends State<CoursesGonTab> {
                 Text(apiErrorMessage(snap.error!)),
                 const SizedBox(height: 8),
                 OutlinedButton(
-                  onPressed: () => setState(() => _future = _load()),
+                  onPressed: () => setState(() {
+                    _future = _load();
+                  }),
                   child: const Text('Thử lại'),
                 ),
               ],
@@ -135,7 +137,9 @@ class _CoursesGonTabState extends State<CoursesGonTab> {
         final groups = groupCoursesByTerm(courses, terms);
         return RefreshIndicator(
           onRefresh: () async {
-            setState(() => _future = _load());
+            setState(() {
+              _future = _load();
+            });
             await _future;
           },
           child: ListView.builder(

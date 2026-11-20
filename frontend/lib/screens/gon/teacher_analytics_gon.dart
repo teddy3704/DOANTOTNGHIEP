@@ -234,7 +234,9 @@ class _ClassAnalyticsBodyState extends State<ClassAnalyticsBody> {
       }
       if (snap.hasError) {
         return CourseLoadError(
-          onRetry: () => setState(() => _future = _load()),
+          onRetry: () => setState(() {
+            _future = _load();
+          }),
         );
       }
       final d = snap.data!;

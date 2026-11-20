@@ -653,11 +653,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
             return _ErrorBox(
               error: snap.error!,
               keyName: 'class-detail-error',
-              onRetry: () => setState(
-                () => _future = widget.api.getClassDetail(
-                  widget.initial.courseId,
-                ),
-              ),
+              onRetry: () => setState(() {
+                _future = widget.api.getClassDetail(widget.initial.courseId);
+              }),
             );
           }
           final (c, lms) = snap.data!;
@@ -722,7 +720,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                 subtitle: Text(
                   lms.kind == 'GRADE_ONLY'
                       ? 'Trên ứng dụng · LMS: điểm chuyên cần của ${lms.studentsWithGrade} SV'
-                      : 'Trên ứng dụng · LMS: chưa có dữ liệu buổi',
+                      : 'Trên ứng dụng · LMS: chưa có dữ liệu điểm danh',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () =>

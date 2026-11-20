@@ -260,10 +260,10 @@ void main() {
     late bool offline;
     late bool conflict;
     late Map<int, String?> marks;
-    Map<String, dynamic> _session(String status) => {
+    Map<String, dynamic> session(String status) => {
       'sessionId': 7, 'courseId': 99, 'date': '2026-11-21', 'status': status, 'version': version, 'isTest': true,
     };
-    Map<String, dynamic> _counts() => {
+    Map<String, dynamic> counts() => {
       'total': marks.length,
       for (final (k, v) in [('present', 'PRESENT'), ('late', 'LATE'), ('excused', 'EXCUSED'), ('absent', 'ABSENT')])
         k: marks.values.where((s) => s == v).length,
@@ -285,12 +285,12 @@ void main() {
           return _json({'status': 409, 'code': 'UNMARKED_REMAINING', 'unmarked': marks.values.where((v) => v == null).length}, 409);
         }
         version++;
-        return _json({'session': _session(p.endsWith('/finalize') ? 'FINAL' : 'DRAFT'), 'counts': _counts(), 'changed': 1});
+        return _json({'session': session(p.endsWith('/finalize') ? 'FINAL' : 'DRAFT'), 'counts': counts(), 'changed': 1});
       }
       if (p.contains('/attendance/sessions/')) {
         return _json({
-          'session': _session('DRAFT'),
-          'counts': _counts(),
+          'session': session('DRAFT'),
+          'counts': counts(),
           'rosterDrift': {'added': 0, 'removed': 0},
           'total': marks.length, 'offset': 0, 'limit': 100,
           'items': [for (final e in marks.entries) {'userId': e.key, 'student_code': '${2290000 + e.key}', 'status': e.value}],
@@ -328,6 +328,47 @@ void main() {
       await tester.tap(find.text('mở'));
       await tester.pumpAndSettle();
     }
+
+    testWidgets('tạo buổi: gửi một yêu cầu có requestId, mở ngay màn ghi nhận, không lỗi setState', (tester) async {
+      await _phone(tester);
+      final client = MockClient((r) async {
+        final p = r.url.path;
+        if (r.method == 'POST' && p.endsWith('/attendance/sessions')) {
+          writes.add(r);
+          return _json({...session('DRAFT'), 'roster': 3, 'replayed': false});
+        }
+        if (p.endsWith('/classes/99/attendance')) {
+          return _json({
+            'lms': {'kind': 'NONE', 'source': 'Bản xuất LMS 11/2026 (chỉ đọc)'},
+            'app': {'available': true, 'testData': true, 'sessions': [], 'stats': {}},
+          });
+        }
+        if (p.contains('/attendance/sessions/')) {
+          return _json({
+            'session': session('DRAFT'),
+            'counts': counts(),
+            'rosterDrift': {'added': 0, 'removed': 0},
+            'total': marks.length, 'offset': 0, 'limit': 100,
+            'items': [for (final e in marks.entries) {'userId': e.key, 'student_code': '${2290000 + e.key}', 'status': e.value}],
+          });
+        }
+        return _json({'message': 'not mocked'}, 404);
+      });
+      await tester.pumpWidget(MaterialApp(home: ClassAttendanceScreen(
+        api: testApi(client: client),
+        cls: const TeachingClass(courseId: 99, name: 'Lớp thử'),
+      )));
+      await tester.pumpAndSettle();
+      expect(find.text('LMS chưa có dữ liệu điểm danh cho lớp này.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('attendance-create')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('new-session-ok')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(writes, hasLength(1));
+      expect((jsonDecode(writes.single.body) as Map)['requestId'], isA<String>());
+      expect(find.byKey(const Key('session-counts')), findsOneWidget, reason: 'màn ghi nhận đã mở');
+    });
 
     for (final scale in [1.0, 1.3]) {
       testWidgets('mặc định Chưa ghi nhận; sửa hiện "Chưa lưu"; nút Lưu/Chốt luôn thấy (chữ $scale)', (tester) async {
