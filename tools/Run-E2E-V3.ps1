@@ -81,8 +81,13 @@ function Restart-App {
 function Sign-Out {
     $acc = @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)
     if ($acc.Count -eq 0) { return }
-    Tap-Node $acc[0]
-    if (-not (Wait-Ui '^Đăng xuất$' 8 -Clickable)) { Scroll-To '^Đăng xuất$' | Out-Null }
+    $opened = $false
+    for ($t = 1; $t -le 3 -and -not $opened; $t++) {
+        Tap-Node (@(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)[0])
+        $opened = [bool](Wait-Ui '^Đăng xuất$|Giao diện' 8)
+    }
+    Assert $opened 'trang tài khoản mở'
+    if (-not (Find-Ui '^Đăng xuất$' -Clickable)) { Scroll-To '^Đăng xuất$' | Out-Null }
     Tap-Node (@(Find-Ui '^Đăng xuất$' -Clickable)[-1]); Start-Sleep -Milliseconds 800
     $c = @(Find-Ui '^Đăng xuất$' -Clickable); if ($c.Count -gt 0) { Tap-Node $c[-1] }
     Assert ([bool](Wait-Ui '^Đăng nhập$' 30 -Clickable)) 'back at sign-in after sign-out'
@@ -195,7 +200,11 @@ Scenario 'G4-can-ho-tro-theo-lop' {
             Assert ([bool](Wait-Ui 'Không có sinh viên cần hỗ trợ ở học phần này' 30)) 'phạm vi chung: lớp không có SV cần hỗ trợ, nói rõ'
         }
         Shot 'G4-can-ho-tro-lop'
-        Tap-Ui 'Học phần' 10 | Out-Null; Start-Sleep 2
+        $w = [regex]::Escape(($state.cls.courseName -split '\s+')[0]); $dd = @(Get-UiNodes | Where-Object { $_.Clickable -and ($_.Label -match 'Học phần' -or $_.Label -match $w) -and $_.Y -gt 600 -and $_.Y -lt 1300 } | Sort-Object Y)[0]
+        Assert ([bool]$dd) 'ô chọn học phần'
+        Tap-Node $dd
+        $all1 = Wait-Ui '^Tất cả học phần$' 10
+        Assert ([bool]$all1) 'menu học phần mở'
         Tap-Node (@(Find-Ui '^Tất cả học phần$')[-1]); Start-Sleep 3
     }
     if ($all.totals.students -gt 0) {
