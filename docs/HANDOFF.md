@@ -1,3 +1,10 @@
+# HANDOFF — hiện trạng (cập nhật 2026-11-21)
+
+Hiện hành: đợt nâng cấp sau góp ý 20/11 — docs/BAO_CAO_SAU_GOP_Y_20-11.md (thay đổi, API, schema, chạy lại/quay về),
+docs/NGHIEM_THU_21-11.md (ma trận, kết quả, hiệu năng), docs/BAN_DO_NGUON_DU_LIEU.md, docs/HUONG_DAN_DIEM_DANH_VA_HANH_TRINH.md.
+Checkpoint: docs/RESUME_STATE.md. Branch tinh-gon-sau-bao-ve, commit cục bộ, không push. Phần dưới là lịch sử.
+
+---
 # HANDOFF — hiện trạng (cập nhật 2026-11-10, FINAL)
 
 STATUS hiện hành: N1–N18, O1, E2, P0–P8 DONE (gate + emulator DB demo). Đang làm FINAL-F0…F7 (docs/FINAL_DEFENSE_PROMPT.md).

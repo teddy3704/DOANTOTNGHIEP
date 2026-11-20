@@ -29,8 +29,15 @@ Bản phát hành, số test, SHA-256: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NO
 
 ## Dữ liệu
 
-- **LMS:** dữ liệu mẫu tổng hợp (bản sao CSDL Moodle cung cấp cho đồ án), không phải dữ liệu sinh viên thật.
-- **Portal:** dữ liệu mô phỏng do thầy Nguyễn Trọng Hiếu cung cấp qua API Portal Online DLU Proxy.
+Ba nguồn khác nhau, không trộn lẫn (chi tiết: [`docs/BAN_DO_NGUON_DU_LIEU.md`](docs/BAN_DO_NGUON_DU_LIEU.md)):
+
+- **LMS thật (mặc định khi demo):** bản xuất Moodle 11/2026 do GVHD cung cấp (CSV, nằm ngoài repo), nạp bằng
+  `tools\Import-RealData.ps1` (173 lớp CNTT đầy đủ) và `tools\Build-RealV3.ps1` (21/11: thêm phân công giảng viên và ghi danh
+  của mọi lớp các giảng viên CNTT dạy, bảng điểm danh trên app). Email không vào CSDL; không có họ tên trong bản xuất.
+- **Bản sao mẫu** `database/lms_mobile_learning_backup.sql` (18 người dùng, 5 khóa): chỉ dùng cho môi trường dev/demo cũ và test,
+  không dùng để lấp dữ liệu thật.
+- **Portal:** dữ liệu mô phỏng qua API Portal Online DLU Proxy; tắt trên dữ liệu thật.
+- **Suy dẫn:** tiến độ, mức theo dõi, học kỳ ước theo ngày bắt đầu… được ghi rõ nguồn/cách tính trên màn hình.
 - Repo không chứa dữ liệu sinh viên thật, bản dump CSDL, mật khẩu hay API key. Cấu hình bí mật nằm trong `.local\backend.json`
   (git-ignore) do owner tạo bằng các script trong `tools\`.
 
@@ -39,7 +46,9 @@ Bản phát hành, số test, SHA-256: [`docs/RELEASE_NOTES.md`](docs/RELEASE_NO
 - Sinh viên: mô phỏng điểm, tình trạng học tập Xanh/Vàng/Đỏ, gợi ý ôn lại, vị trí trong lớp ẩn danh, ôn tập SM-2, kế hoạch tuần,
   nhắc học trên điện thoại, học tập trung, lịch tháng/tuần + .ics, tìm kiếm không dấu, tuần của bạn, thành tích, xem khi mất mạng,
   chế độ tối; Portal: GPA, tiến độ CTĐT, mô phỏng GPA, rèn luyện, quyết định học vụ.
-- Giảng viên: dự báo qua môn, phân tích bài kiểm tra, bản đồ nhiệt, nhắc riêng + xuất CSV, tìm kiếm; lớp cố vấn (Portal) có ẩn danh.
+- Giảng viên: Lớp tôi dạy (nhóm theo học kỳ / mã môn, tìm, phân trang ở máy chủ), điểm danh hai nguồn (LMS chỉ đọc + buổi trên
+  app), cần hỗ trợ theo đúng lớp, dự báo qua môn, phân tích; lớp cố vấn (Portal) có ẩn danh.
+- Sinh viên (21/11): Học phần theo học kỳ và Việc cần làm ở thanh điều hướng; điểm danh của chính mình trong chi tiết học phần.
 - Đăng nhập bằng mã số sinh viên / tên tài khoản + mật khẩu; vai trò do máy chủ quyết định.
 
 Chi tiết: [`docs/FEATURES_V2.md`](docs/FEATURES_V2.md), [`docs/FEATURES_V3.md`](docs/FEATURES_V3.md),

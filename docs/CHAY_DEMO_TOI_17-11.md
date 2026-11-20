@@ -1,3 +1,5 @@
+> LỊCH SỬ (17/11). Hiện hành: docs/BAO_CAO_SAU_GOP_Y_20-11.md, docs/NGHIEM_THU_21-11.md.
+
 # Chạy demo tối 17/11 (máy ảo, CSDL `lms_mobile_group_real`, APK `abc4608e…`, commit 9ad3edf)
 
 1. Cắm sạc. Không khởi động lại Windows giữa buổi (máy đang chờ cập nhật: khởi động lại TRƯỚC buổi, rồi làm bước 2).
