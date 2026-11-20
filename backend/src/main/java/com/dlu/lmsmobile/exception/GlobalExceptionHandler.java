@@ -31,6 +31,24 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
+    /** 21/11: object-level denial (class not taught, other student's attendance). Code only, no detail. */
+    @ExceptionHandler(com.dlu.lmsmobile.exception.ForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> handleForbidden(ForbiddenException ex) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("status", HttpStatus.FORBIDDEN.value());
+        body.put("code", ex.code());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    /** 21/11: version conflict / invalid state (attendance). The client reloads and compares. */
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        Map<String, Object> body = new HashMap<>(ex.details());
+        body.put("status", HttpStatus.CONFLICT.value());
+        body.put("code", ex.code());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(body);
+    }
+
     /** V3: Portal down/disabled → 503 with a machine-readable code; no upstream detail leaks. */
     @ExceptionHandler(PortalUnavailableException.class)
     public ResponseEntity<Map<String, Object>> handlePortalUnavailable(PortalUnavailableException ex) {

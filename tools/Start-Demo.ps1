@@ -2,7 +2,9 @@
 param(
     # REAL-DATA-2: default 'real' = the imported real Moodle export (lms_mobile_group_real); -Target demo = rescue.
     # 15/11: real_v2 = lms_mobile_group_real_v2 (real + other-faculty classes). Not the default until the owner decides.
-    [Alias('Target')][ValidateSet('demo', 'dev', 'real', 'real_v2')][string]$Database = 'real',
+    [Alias('Target')][ValidateSet('demo', 'dev', 'real', 'real_v2', 'real_v3')][string]$Database = 'real',
+    # 21/11: điểm danh trên app ở chế độ dữ liệu thử (xem Start-LocalBackend.ps1 -AttendanceTestData).
+    [switch]$AttendanceTestData,
     [string]$Avd = 'DLU_LMS_Pixel',
     # Installed only when the app is missing on the device; default = latest archived debug APK.
     [string]$Apk = '',
@@ -89,7 +91,9 @@ function Adb { Invoke-Adb -s $script:serial @args }
 
 $finalApk = 'D:\DLU-LMS\Artifacts\final\dlu-lms-group-final-debug.apk'
 $deviceName = 'chưa có'
-$isRealDb = $Database -in @('real', 'real_v2')
+$isRealDb = $Database -in @('real', 'real_v2', 'real_v3')
+# real_v3 is on the separate test cluster (D:\DLU-LMS\RealData\pgtest\data, port 55499).
+$pgPort = if ($Database -eq 'real_v3') { 55499 } else { 55432 }
 
 # ---------------------------------------------------------------- 0. checks
 Step '0/8' "Kiểm tra cấu hình (DB $Database, Portal, ổ C)"
@@ -138,19 +142,22 @@ if ($PhysicalDevice -and $NoEmulator) { Fail '-PhysicalDevice và -NoEmulator kh
 if (-not (Test-Path $adb) -and -not $NoEmulator) { Fail "Không thấy adb ở $adb" 'Kiểm tra Android SDK tại D:\DLU-LMS\Android\Sdk.' }
 
 # ---------------------------------------------------------------- 1-2. PostgreSQL
-Step '1/8' 'PostgreSQL 127.0.0.1:55432'
-if (Test-Port 55432) {
+Step '1/8' "PostgreSQL 127.0.0.1:$pgPort"
+if (Test-Port $pgPort) {
     Ok 'đang chạy, dùng lại'
 } else {
     if ((FreeC) -lt 15) { Fail "Ổ C còn $(FreeC) GiB (< 15)" 'Dọn ổ C (Thùng rác, %TEMP%, bản tải về) rồi chạy lại.' }
-    $p = Open-Window 'DLU Demo - PostgreSQL' "& '$tools\Use-LocalPostgres.ps1' -Action Start"
+    $pgCmd = if ($pgPort -eq 55499) {
+        "`$env:TEMP='D:\DLU-LMS\Temp'; `$env:TMP=`$env:TEMP; & '$pgBin\pg_ctl.exe' -D 'D:\DLU-LMS\RealData\pgtest\data' -l 'D:\DLU-LMS\RealData\pgtest\pg.log' -w start"
+    } else { "& '$tools\Use-LocalPostgres.ps1' -Action Start" }
+    $p = Open-Window 'DLU Demo - PostgreSQL' $pgCmd
     Save-Pid 'postgresWindow' $p.Id
     Ok "mở cửa sổ PostgreSQL (PID $($p.Id))"
 }
 Step '2/8' 'Chờ PostgreSQL nhận kết nối'
 $ready = $false
 for ($i = 0; $i -lt 60 -and -not $ready; $i++) {
-    & (Join-Path $pgBin 'pg_isready.exe') -h 127.0.0.1 -p 55432 -q
+    & (Join-Path $pgBin 'pg_isready.exe') -h 127.0.0.1 -p $pgPort -q
     if ($LASTEXITCODE -eq 0) { $ready = $true } else { Start-Sleep 1 }
 }
 if (-not $ready) { Fail 'PostgreSQL không sẵn sàng sau 60 s' "Xem cửa sổ 'DLU Demo - PostgreSQL' và D:\DLU-LMS\PostgreSQL\logs\pg_ctl.log; nếu báo cổng bận: Stop-Demo.ps1 rồi chạy lại." }
@@ -161,7 +168,7 @@ Step '3/8' 'Backend 127.0.0.1:8081'
 if (Test-Port 8081) {
     Ok 'cổng 8081 đã có tiến trình, dùng lại (nếu là bản cũ: Stop-Demo.ps1 rồi chạy lại)'
 } else {
-    $p = Open-Window 'DLU Demo - Backend' "& '$tools\Start-LocalBackend.ps1' -DemoCache$(if ($ForceAnonymize) { ' -ForceAnonymize' })"
+    $p = Open-Window 'DLU Demo - Backend' "& '$tools\Start-LocalBackend.ps1' -DemoCache$(if ($ForceAnonymize) { ' -ForceAnonymize' })$(if ($AttendanceTestData) { ' -AttendanceTestData' })"
     Save-Pid 'backendWindow' $p.Id
     Ok "mở cửa sổ Backend (PID $($p.Id)); lần đầu Maven có thể mất 1-2 phút"
 }

@@ -42,8 +42,8 @@ $root = Split-Path $PSScriptRoot
 $path = Join-Path $root '.local\backend.json'
 if (-not (Test-Path -LiteralPath $path)) { throw 'Không thấy .local\backend.json.' }
 $config = [IO.File]::ReadAllText($path) | ConvertFrom-Json
-if ([string]$config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_real(?:_v2)?(?:\?|$)') {
-    Write-Host 'TỪ CHỐI: backend.json không trỏ tới lms_mobile_group_real (hoặc _v2).' -ForegroundColor Red
+if ([string]$config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_real(?:_v2|_v3)?(?:\?|$)') {
+    Write-Host 'TỪ CHỐI: backend.json không trỏ tới lms_mobile_group_real (hoặc _v2/_v3).' -ForegroundColor Red
     exit 2
 }
 . (Join-Path $PSScriptRoot 'Use-LocalToolchain.ps1') *> $null

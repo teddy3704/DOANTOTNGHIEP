@@ -34,6 +34,30 @@ public class TeacherSupportService {
     }
 
     public Map<String, Object> support(Long teacherId) {
+        return support(teacherId, null, null, null, false, 0, null);
+    }
+
+    /**
+     * 21/11 — lọc ở máy chủ.
+     * <ul>
+     *   <li>{@code courseId} có giá trị: chỉ lớp đó (phải là lớp giảng viên dạy, nếu không 403); mỗi dòng là mức,
+     *       lý do, số liệu, bài của ĐÚNG lớp đó (không gộp, không mang mức của lớp khác). scope = COURSE.</li>
+     *   <li>Không có: mỗi sinh viên một dòng = lớp nặng nhất, kèm các lớp khác (mức tổng hợp xuyên lớp). scope = ALL.</li>
+     *   <li>{@code level} RED/YELLOW và {@code q} (MSSV, phần đầu; bỏ qua ở chế độ trình chiếu) lọc trên tập của phạm vi.
+     *       Tổng (students/red/yellow) là của phạm vi; {@code total} là của tập đã lọc; {@code limit} null = trả hết.</li>
+     * </ul>
+     */
+    public Map<String, Object> support(Long teacherId, Long onlyCourse, String level, String q, boolean presenting,
+                                       int offset, Integer limit) {
+        if (onlyCourse != null && !teachers.hasCourse(teacherId, onlyCourse)) {
+            throw new com.dlu.lmsmobile.exception.ForbiddenException("NOT_YOUR_CLASS");
+        }
+        if (level != null && !level.isBlank() && !Set.of("RED", "YELLOW").contains(level)) {
+            throw new com.dlu.lmsmobile.exception.InvalidRequestException("UNKNOWN_LEVEL");
+        }
+        if (offset < 0 || (limit != null && (limit < 1 || limit > 200))) {
+            throw new com.dlu.lmsmobile.exception.InvalidRequestException("offset/limit out of range");
+        }
         List<Map<String, Object>> courses = teachers.findCoursesByTeacherId(teacherId);
         if (handInsOnly) {
             Set<Long> current = new HashSet<>(teachers.findCurrentTermCourseIds());
@@ -45,6 +69,17 @@ public class TeacherSupportService {
         for (Map<String, Object> c : courses) {
             long courseId = lng(c.get("courseid"));
             String name = str(c.get("course_name")), shortName = str(c.get("course_shortname"));
+            if (onlyCourse != null && courseId != onlyCourse) {
+                // Bộ lọc vẫn có đủ học phần, nhưng không tải sinh viên của lớp ngoài phạm vi đang xem.
+                Map<String, Object> co = new LinkedHashMap<>();
+                co.put("courseId", courseId);
+                co.put("courseName", name);
+                co.put("courseShortname", shortName);
+                co.put("studentCount", null);
+                co.put("flagged", null);
+                courseOut.add(co);
+                continue;
+            }
             List<Map<String, Object>> rows = teachers.findStudents(teacherId, courseId);
             List<Map<String, Object>> flagged = new ArrayList<>();
             for (Map<String, Object> s : rows) {
@@ -70,12 +105,44 @@ public class TeacherSupportService {
             courseOut.add(co);
         }
         List<Map<String, Object>> students = new ArrayList<>();
-        for (List<Map<String, Object>> perCourse : byStudent.values()) students.add(merge(perCourse));
+        for (List<Map<String, Object>> perCourse : byStudent.values()) {
+            if (onlyCourse != null) {
+                for (Map<String, Object> m : perCourse) {
+                    if (lng(m.get("courseId")) == onlyCourse) {
+                        Map<String, Object> one = new LinkedHashMap<>(m);
+                        one.put("courseCount", 1);
+                        one.put("courseDetails", List.of(m));
+                        students.add(one);
+                    }
+                }
+            } else {
+                students.add(merge(perCourse));
+            }
+        }
         students.sort(ORDER);
+        long red = students.stream().filter(m -> "RED".equals(m.get("level"))).count();
+        String prefix = presenting || q == null ? "" : q.replaceAll("\\D", "");
+        List<Map<String, Object>> filtered = students.stream()
+            .filter(m -> level == null || level.isBlank() || level.equals(m.get("level")))
+            .filter(m -> prefix.isEmpty() || (m.get("student_code") instanceof String code && code.startsWith(prefix)))
+            .toList();
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("students", students.size());
+        totals.put("red", red);
+        totals.put("yellow", students.size() - red);
+        totals.put("courses", onlyCourse != null ? (students.isEmpty() ? 0 : 1)
+            : courseOut.stream().filter(co -> lng(co.get("flagged")) > 0).count());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("thresholds", RiskImprovement.thresholds());
+        out.put("scope", onlyCourse != null ? "COURSE" : "ALL");
+        out.put("courseId", onlyCourse);
+        out.put("totals", totals);
+        out.put("total", filtered.size());
+        out.put("offset", offset);
+        out.put("limit", limit);
         out.put("courses", courseOut);
-        out.put("students", students);
+        out.put("students", limit == null ? filtered
+            : filtered.subList(Math.min(offset, filtered.size()), Math.min(filtered.size(), offset + limit)));
         return out;
     }
 

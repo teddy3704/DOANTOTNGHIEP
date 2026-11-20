@@ -11,7 +11,7 @@ $script:PsqlExe = 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\psql.exe'
 function Get-DbTarget([string]$ConfigPath = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.local\backend.json')) {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { throw 'DB_TARGET_MISSING: .local\backend.json not found' }
     $c = [IO.File]::ReadAllText($ConfigPath) | ConvertFrom-Json
-    $m = [regex]::Match([string]$c.DB_URL, '^jdbc:postgresql://(127\.0\.0\.1|localhost):(\d+)/(lms_mobile_group_real(?:_v2)?)(?:\?.*)?$')
+    $m = [regex]::Match([string]$c.DB_URL, '^jdbc:postgresql://(127\.0\.0\.1|localhost):(\d+)/(lms_mobile_group_real(?:_v2|_v3)?)(?:\?.*)?$')
     if (-not $m.Success) { throw 'DB_TARGET_INVALID: backend.json DB_URL is not a loopback lms_mobile_group_real(_v2) database' }
     return [pscustomobject]@{
         Host = '127.0.0.1'; Port = [int]$m.Groups[2].Value; Database = $m.Groups[3].Value

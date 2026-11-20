@@ -35,6 +35,9 @@ public class RealResponseCache extends OncePerRequestFilter {
         Pattern.compile("^/api/v1/dev/students/\\d+/courses/\\d+/peer-comparison$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/support$"),
+        // 21/11: "Lớp tôi dạy" (phân công + ghi danh tĩnh). Điểm danh KHÔNG cache (đọc mới sau mỗi lần ghi).
+        Pattern.compile("^/api/v1/dev/teachers/\\d+/classes(/summary)?$"),
+        Pattern.compile("^/api/v1/dev/teachers/\\d+/classes/\\d+/students$"),
         Pattern.compile("^/api/v1/dev/teachers/\\d+/courses/\\d+/(engagement-heatmap|grade-forecast|quiz-insights|class-insights)$"));
     static final Duration TTL = Duration.ofHours(6);
 
