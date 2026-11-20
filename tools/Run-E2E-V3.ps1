@@ -81,8 +81,8 @@ function Restart-App {
 function Sign-Out {
     $acc = @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)
     if ($acc.Count -eq 0) { return }
-    Tap-Node $acc[0]; Start-Sleep 1
-    $lo = Scroll-To '^Đăng xuất$'
+    Tap-Node $acc[0]
+    if (-not (Wait-Ui '^Đăng xuất$' 8 -Clickable)) { Scroll-To '^Đăng xuất$' | Out-Null }
     Tap-Node (@(Find-Ui '^Đăng xuất$' -Clickable)[-1]); Start-Sleep -Milliseconds 800
     $c = @(Find-Ui '^Đăng xuất$' -Clickable); if ($c.Count -gt 0) { Tap-Node $c[-1] }
     Assert ([bool](Wait-Ui '^Đăng nhập$' 30 -Clickable)) 'back at sign-in after sign-out'
@@ -182,17 +182,21 @@ Scenario 'G3-ghi-luu-chot' {
 
 Scenario 'G4-can-ho-tro-theo-lop' {
     Hide-Keyboard; Start-Sleep 1; Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
+    # Phạm vi chung: lớp vừa mở ở "Lớp tôi dạy" được chọn sẵn nếu lớp đó có trong danh sách học phần của tab.
     $all = Get-Api "/dev/teachers/$($state.gv.userId)/support?limit=30" $state.gv
-    if ($all.totals.students -gt 0) {
-        Assert ([bool](Find-Ui ("^$($all.totals.students) sinh viên cần hỗ trợ ở $($all.totals.courses) học phần"))) 'tiêu đề = tổng API (tất cả)'
-        Assert ([bool](Find-Ui 'mức tổng hợp xuyên học phần')) 'ghi rõ mức tổng hợp'
-        $c = @($all.courses | Where-Object { $_.flagged -gt 0 } | Sort-Object flagged)[0]
-        $one = Get-Api "/dev/teachers/$($state.gv.userId)/support?courseId=$($c.courseId)&limit=30" $state.gv
-        Tap-Ui 'Học phần' 10 | Out-Null; Start-Sleep 1
-        $item = Scroll-To ([regex]::Escape(($c.courseName -split '\s+')[0]))
-        Tap-Node (@(Find-Ui ([regex]::Escape(($c.courseName -split '\s+')[0])))[-1]); Start-Sleep 3
-        Assert ([bool](Wait-Ui "^$($one.totals.students) sinh viên cần hỗ trợ ở" 30)) 'tiêu đề = tổng API của đúng lớp'
+    $inList = @($all.courses | Where-Object { $_.courseId -eq $state.cls.courseId -and $_.flagged -gt 0 }).Count -gt 0
+    if ($inList) {
+        $one = Get-Api "/dev/teachers/$($state.gv.userId)/support?courseId=$($state.cls.courseId)&limit=30" $state.gv
+        Assert ([bool](Wait-Ui "^$($one.totals.students) sinh viên cần hỗ trợ ở" 30)) 'phạm vi chung: tiêu đề = tổng API của đúng lớp đã mở'
         Assert ([bool](Find-Ui 'mức của riêng học phần này')) 'ghi rõ mức của lớp'
+        Assert ([bool](Find-Ui "Mức Đỏ $($one.totals.red) · mức Vàng $($one.totals.yellow)")) 'Đỏ/Vàng = API của lớp'
+        Shot 'G4-can-ho-tro-lop'
+        Tap-Ui 'Học phần' 10 | Out-Null; Start-Sleep 2
+        Tap-Node (@(Find-Ui '^Tất cả học phần$')[-1]); Start-Sleep 3
+    }
+    if ($all.totals.students -gt 0) {
+        Assert ([bool](Wait-Ui "^$($all.totals.students) sinh viên cần hỗ trợ ở $($all.totals.courses) học phần" 30)) 'tiêu đề = tổng API (tất cả)'
+        Assert ([bool](Find-Ui 'mức tổng hợp xuyên học phần')) 'ghi rõ mức tổng hợp'
     } else { Assert ([bool](Find-Ui 'Không có sinh viên cần hỗ trợ')) 'trạng thái trống đúng' }
     Shot 'G4-can-ho-tro'
 }
