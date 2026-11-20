@@ -288,14 +288,16 @@ class _SupportTabState extends State<SupportTab> {
   bool _loading = true, _loadingMore = false;
   Object? _error;
   int _seq = 0;
+  int? _pendingScope;
 
   @override
   void initState() {
     super.initState();
     AppSettings.presentationMode.addListener(_reload);
     widget.scope?.addListener(_scopeChanged);
-    final s = widget.scope?.value;
-    if (s != null) _course = s;
+    // Lớp chọn ở "Lớp tôi dạy" chỉ áp dụng sau khi biết danh sách học phần của tab (lớp chỉ có ghi danh hoặc lớp
+    // không thuộc học kỳ hiện tại không có ở đây: giữ "Tất cả học phần", không gọi API với lớp ngoài danh sách).
+    _pendingScope = widget.scope?.value;
     _fetch(reset: true);
   }
 
@@ -360,6 +362,14 @@ class _SupportTabState extends State<SupportTab> {
         _loading = false;
         _loadingMore = false;
       });
+      final pending = _pendingScope;
+      _pendingScope = null;
+      if (pending != null &&
+          _course == null &&
+          _courses.any((c) => c.courseId == pending)) {
+        _course = pending;
+        _fetch(reset: true);
+      }
     } catch (e) {
       if (!mounted || seq != _seq) return;
       setState(() {

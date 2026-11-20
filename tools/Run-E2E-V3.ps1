@@ -184,12 +184,16 @@ Scenario 'G4-can-ho-tro-theo-lop' {
     Hide-Keyboard; Start-Sleep 1; Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
     # Phạm vi chung: lớp vừa mở ở "Lớp tôi dạy" được chọn sẵn nếu lớp đó có trong danh sách học phần của tab.
     $all = Get-Api "/dev/teachers/$($state.gv.userId)/support?limit=30" $state.gv
-    $inList = @($all.courses | Where-Object { $_.courseId -eq $state.cls.courseId -and $_.flagged -gt 0 }).Count -gt 0
+    $inList = @($all.courses | Where-Object { $_.courseId -eq $state.cls.courseId }).Count -gt 0
     if ($inList) {
         $one = Get-Api "/dev/teachers/$($state.gv.userId)/support?courseId=$($state.cls.courseId)&limit=30" $state.gv
-        Assert ([bool](Wait-Ui "^$($one.totals.students) sinh viên cần hỗ trợ ở" 30)) 'phạm vi chung: tiêu đề = tổng API của đúng lớp đã mở'
-        Assert ([bool](Find-Ui 'mức của riêng học phần này')) 'ghi rõ mức của lớp'
-        Assert ([bool](Find-Ui "Mức Đỏ $($one.totals.red) · mức Vàng $($one.totals.yellow)")) 'Đỏ/Vàng = API của lớp'
+        if ($one.totals.students -gt 0) {
+            Assert ([bool](Wait-Ui "^$($one.totals.students) sinh viên cần hỗ trợ ở" 30)) 'phạm vi chung: tiêu đề = tổng API của đúng lớp đã mở'
+            Assert ([bool](Find-Ui 'mức của riêng học phần này')) 'ghi rõ mức của lớp'
+            Assert ([bool](Find-Ui "Mức Đỏ $($one.totals.red) · mức Vàng $($one.totals.yellow)")) 'Đỏ/Vàng = API của lớp'
+        } else {
+            Assert ([bool](Wait-Ui 'Không có sinh viên cần hỗ trợ ở học phần này' 30)) 'phạm vi chung: lớp không có SV cần hỗ trợ, nói rõ'
+        }
         Shot 'G4-can-ho-tro-lop'
         Tap-Ui 'Học phần' 10 | Out-Null; Start-Sleep 2
         Tap-Node (@(Find-Ui '^Tất cả học phần$')[-1]); Start-Sleep 3
