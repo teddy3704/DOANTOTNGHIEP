@@ -8,6 +8,7 @@ import '../../core/display_text.dart';
 import '../../models/teaching.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
+import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 
 /// UUID v4 cho requestId: cùng một thao tác (kể cả khi bấm lại hoặc thử lại sau lỗi mạng) gửi cùng một mã,
@@ -187,14 +188,14 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
             'GRADE_ONLY' => [
               'Điểm chuyên cần từ LMS: ${lms.studentsWithGrade} sinh viên có điểm'
                   '${lms.meanPercent == null ? '' : ', trung bình ${lms.meanPercent!.toStringAsFixed(1).replaceAll('.', ',')}%'}.',
-              'Đây là điểm của mục điểm danh, không phải số buổi hay tỷ lệ có mặt. Bản xuất không có lịch sử từng buổi.',
+              'Đây là điểm của mục điểm danh, không phải số buổi hay tỷ lệ có mặt. LMS chưa có lịch sử từng buổi.',
               lms.source,
             ],
             _ => ['LMS chưa có dữ liệu điểm danh cho lớp này.', lms.source],
           }, boxKey: const Key('attendance-lms')),
           if (!a.appAvailable)
             const _Info('Trên ứng dụng', [
-              'Máy chủ chưa bật điểm danh trên ứng dụng.',
+              'Điểm danh trên ứng dụng chưa sẵn sàng.',
             ])
           else ...[
             Card(
@@ -235,14 +236,19 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
                             ),
                         ],
                       ),
-                      Text(
-                        '${a.stats.countedSessions} buổi đã chốt · Tỷ lệ có mặt ${rateText(a.stats)}',
-                      ),
-                      Text(
-                        'Có mặt ${a.stats.present} · Đi trễ ${a.stats.late} · Vắng có phép ${a.stats.excused} · '
-                        'Vắng ${a.stats.absent} · Chưa ghi nhận ${a.stats.unmarked}',
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
+                      // No finalised session yet: say so instead of a row of zeros.
+                      if (a.stats.countedSessions == 0)
+                        const Text('Chưa có buổi đã chốt để tính tỷ lệ.')
+                      else ...[
+                        Text(
+                          '${a.stats.countedSessions} buổi đã chốt · Tỷ lệ có mặt ${rateText(a.stats)}',
+                        ),
+                        Text(
+                          'Có mặt ${a.stats.present} · Đi trễ ${a.stats.late} · Vắng có phép ${a.stats.excused} · '
+                          'Vắng ${a.stats.absent} · Chưa ghi nhận ${a.stats.unmarked}',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ],
                     ],
                   ),
                 ),
@@ -258,7 +264,11 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
               ),
             ),
             if (a.sessions.isEmpty)
-              const EmptyState('Chưa có buổi điểm danh trên ứng dụng'),
+              const EmptyState(
+                'Chưa có buổi điểm danh trên ứng dụng',
+                subtitle: 'Tạo buổi để ghi nhận có mặt cho lớp này.',
+                icon: Icons.event_note_outlined,
+              ),
             for (final s in a.sessions)
               ListTile(
                 key: Key('session-${s.sessionId}'),
@@ -591,7 +601,7 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
       builder: (d) => AlertDialog(
         title: const Text('Buổi vừa được thay đổi ở nơi khác'),
         content: Text(
-          'Dữ liệu trên máy chủ đã khác lúc bạn mở. Tải lại để đối chiếu. '
+          'Buổi này vừa được cập nhật ở nơi khác. Tải lại để đối chiếu. '
           '${_pending.length} thay đổi của bạn chưa được lưu.',
         ),
         actions: [
@@ -891,12 +901,30 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: Text(
-            s == null
-                ? 'Buổi điểm danh'
-                : [viDate(s.date), ?s.startTime].join(' '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          // Always show which class and which session is being marked.
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                s == null
+                    ? 'Buổi điểm danh'
+                    : [
+                        'Buổi ${viDate(s.date)}',
+                        ?s.startTime,
+                        ?s.title,
+                      ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              Text(
+                DemoDisplayNames.course(widget.cls.name),
+                key: const Key('session-class-name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
           ),
           actions: [
             PopupMenuButton<String>(
@@ -1157,13 +1185,15 @@ class AttendanceRow extends StatelessWidget {
   }
 }
 
-// ------------------------------------------------------------------ sinh viên: điểm danh của mình ở một lớp
+// ------------------------------------------------------------------ sinh viên: điểm danh của mình
 
-class MyCourseAttendanceView extends StatelessWidget {
+/// Điểm danh của chính sinh viên ở một lớp: hai khối tách biệt (LMS chỉ đọc, buổi đã chốt trên ứng dụng).
+/// Tải một lần (không gọi lại mỗi lần dựng), có Thử lại khi lỗi.
+class MyCourseAttendanceView extends StatefulWidget {
   final ApiService api;
   final int courseId;
 
-  /// false: màn đã hiện phần LMS (chi tiết học phần), chỉ hiện phần trên ứng dụng.
+  /// false: màn đã hiện phần LMS, chỉ hiện phần trên ứng dụng.
   final bool showLms;
   const MyCourseAttendanceView({
     super.key,
@@ -1173,8 +1203,15 @@ class MyCourseAttendanceView extends StatelessWidget {
   });
 
   @override
+  State<MyCourseAttendanceView> createState() => _MyCourseAttendanceViewState();
+}
+
+class _MyCourseAttendanceViewState extends State<MyCourseAttendanceView> {
+  late Future<MyAttendance> _future = widget.api.getMyAttendance();
+
+  @override
   Widget build(BuildContext context) => FutureBuilder<MyAttendance>(
-    future: api.getMyAttendance(),
+    future: _future,
     builder: (context, snap) {
       if (snap.connectionState != ConnectionState.done) {
         return const Padding(
@@ -1183,58 +1220,198 @@ class MyCourseAttendanceView extends StatelessWidget {
         );
       }
       if (snap.hasError) {
-        return _Info('Điểm danh', [
-          apiErrorMessage(snap.error!),
-        ], boxKey: const Key('my-attendance-error'));
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Info('Điểm danh', [
+              apiErrorMessage(snap.error!),
+            ], boxKey: const Key('my-attendance-error')),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: () =>
+                    setState(() {
+      _future = widget.api.getMyAttendance();
+    }),
+                icon: const Icon(Icons.refresh),
+                label: const Text('Thử lại'),
+              ),
+            ),
+          ],
+        );
       }
       final all = snap.data!;
-      final c = all.forCourse(courseId);
-      final lms = c?.lms;
-      final theme = Theme.of(context);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (showLms)
-            _Info(
-              'Trên LMS (chỉ đọc)',
-              lms != null && lms.percent != null
-                  ? [
-                      'Điểm chuyên cần từ LMS: ${lms.percent!.toStringAsFixed(1).replaceAll('.', ',')}%'
-                          '${lms.itemName == null ? '' : ' (${lms.itemName})'}.',
-                      'Không phải số buổi hay tỷ lệ có mặt. ${lms.source}',
-                    ]
-                  : ['LMS chưa có dữ liệu điểm danh của bạn ở học phần này.'],
-              boxKey: const Key('my-attendance-lms'),
-            ),
-          if (all.appAvailable)
-            _Info(
-              'Trên ứng dụng${all.testData ? ' · dữ liệu thử' : ''}',
-              c == null || c.sessions.isEmpty
-                  ? ['Chưa có buổi đã chốt cho học phần này.']
-                  : [
-                      'Tỷ lệ có mặt ${rateText(c.stats ?? const AttendanceStats())} trên ${c.stats?.countedSessions ?? 0} buổi đã chốt.',
-                      'Có mặt ${c.stats?.present ?? 0} · Đi trễ ${c.stats?.late ?? 0} · Vắng có phép ${c.stats?.excused ?? 0} · Vắng ${c.stats?.absent ?? 0} · Chưa ghi nhận ${c.stats?.unmarked ?? 0}',
-                    ],
-              boxKey: const Key('my-attendance-app'),
-            ),
-          if (c != null)
-            for (final s in c.sessions)
-              ListTile(
-                key: Key('my-session-${s.sessionId}'),
-                dense: true,
-                title: Text(
-                  [viDate(s.date), ?s.startTime, ?s.title].join(' · '),
-                ),
-                trailing: Text(
-                  s.status?.label ?? 'Chưa ghi nhận',
-                  style: theme.textTheme.labelLarge,
-                ),
-                subtitle: s.counted
-                    ? null
-                    : const Text('Buổi chưa tới, chưa tính'),
-              ),
-        ],
+      return MyCourseAttendanceBody(
+        course: all.forCourse(widget.courseId),
+        appAvailable: all.appAvailable,
+        testData: all.testData,
+        showLms: widget.showLms,
       );
     },
+  );
+}
+
+/// Nội dung điểm danh của một lớp (thuần, dữ liệu đã tải).
+class MyCourseAttendanceBody extends StatelessWidget {
+  final MyCourseAttendance? course;
+  final bool appAvailable, testData, showLms;
+  const MyCourseAttendanceBody({
+    super.key,
+    required this.course,
+    required this.appAvailable,
+    required this.testData,
+    this.showLms = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final c = course;
+    final lms = c?.lms;
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (showLms)
+          _Info(
+            'Trên LMS (chỉ đọc)',
+            lms != null && lms.percent != null
+                ? [
+                    'Điểm chuyên cần từ LMS: ${lms.percent!.toStringAsFixed(1).replaceAll('.', ',')}%'
+                        '${lms.itemName == null ? '' : ' (${lms.itemName})'}.',
+                    'Không phải số buổi hay tỷ lệ có mặt. ${lms.source}',
+                  ]
+                : ['LMS chưa có dữ liệu điểm danh của bạn ở học phần này.'],
+            boxKey: const Key('my-attendance-lms'),
+          ),
+        if (appAvailable)
+          _Info(
+            'Trên ứng dụng${testData ? ' · dữ liệu thử' : ''}',
+            c == null || c.sessions.isEmpty
+                ? ['Chưa có buổi đã chốt cho học phần này.']
+                : [
+                    'Tỷ lệ có mặt ${rateText(c.stats ?? const AttendanceStats())} trên ${c.stats?.countedSessions ?? 0} buổi đã chốt.',
+                    'Có mặt ${c.stats?.present ?? 0} · Đi trễ ${c.stats?.late ?? 0} · Vắng có phép ${c.stats?.excused ?? 0} · Vắng ${c.stats?.absent ?? 0} · Chưa ghi nhận ${c.stats?.unmarked ?? 0}',
+                  ],
+            boxKey: const Key('my-attendance-app'),
+          )
+        else
+          const _Info('Trên ứng dụng', [
+            'Điểm danh trên ứng dụng chưa sẵn sàng.',
+          ], boxKey: Key('my-attendance-app-off')),
+        if (c != null)
+          for (final s in c.sessions)
+            ListTile(
+              key: Key('my-session-${s.sessionId}'),
+              dense: true,
+              title: Text([viDate(s.date), ?s.startTime, ?s.title].join(' · ')),
+              trailing: Text(
+                s.status?.label ?? 'Chưa ghi nhận',
+                style: theme.textTheme.labelLarge,
+              ),
+              subtitle: s.counted
+                  ? null
+                  : const Text('Buổi chưa tới, chưa tính'),
+            ),
+      ],
+    );
+  }
+}
+
+/// Điểm danh của tất cả lớp có dữ liệu, kể cả lớp không có trong danh sách Học phần (lớp chỉ có ghi danh).
+class MyAttendanceScreen extends StatefulWidget {
+  final ApiService api;
+  const MyAttendanceScreen({super.key, required this.api});
+
+  @override
+  State<MyAttendanceScreen> createState() => _MyAttendanceScreenState();
+}
+
+class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
+  late Future<MyAttendance> _future = widget.api.getMyAttendance();
+
+  Future<void> _refresh() async {
+    setState(() {
+      _future = widget.api.getMyAttendance();
+    });
+    try {
+      await _future;
+    } catch (_) {
+      // shown by the builder
+    }
+  }
+
+  static String summary(MyCourseAttendance c, bool appAvailable) {
+    final lms = c.lms?.percent;
+    return [
+      if (lms != null)
+        'LMS: điểm chuyên cần ${lms.toStringAsFixed(1).replaceAll('.', ',')}%',
+      if (appAvailable)
+        c.sessions.isEmpty
+            ? 'Ứng dụng: chưa có buổi'
+            : 'Ứng dụng: có mặt ${rateText(c.stats ?? const AttendanceStats())}, ${c.sessions.length} buổi',
+    ].join(' · ');
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Điểm danh')),
+    body: RefreshIndicator(
+      onRefresh: _refresh,
+      child: FutureBuilder<MyAttendance>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(16),
+              children: [CourseLoadError(onRetry: _refresh)],
+            );
+          }
+          final all = snap.data!;
+          return ListView(
+            key: const Key('my-attendance-list'),
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.all(16),
+            children: [
+              if (all.testData)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Điểm danh trên ứng dụng đang dùng dữ liệu thử.',
+                    key: const Key('my-attendance-test-data'),
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              if (all.courses.isEmpty)
+                const EmptyState(
+                  'Chưa có dữ liệu điểm danh',
+                  subtitle:
+                      'Điểm chuyên cần LMS và buổi giảng viên đã chốt trên ứng dụng sẽ hiện ở đây.',
+                )
+              else
+                for (final c in all.courses)
+                  Card(
+                    key: Key('my-attendance-course-${c.courseId}'),
+                    child: ExpansionTile(
+                      title: Text(DemoDisplayNames.course(c.courseName)),
+                      subtitle: Text(summary(c, all.appAvailable)),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                      children: [
+                        MyCourseAttendanceBody(
+                          course: c,
+                          appAvailable: all.appAvailable,
+                          testData: all.testData,
+                        ),
+                      ],
+                    ),
+                  ),
+            ],
+          );
+        },
+      ),
+    ),
   );
 }

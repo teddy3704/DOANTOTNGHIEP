@@ -37,6 +37,10 @@ Phân tích (cùng lớp đang chọn).
 
 ## Sinh viên
 
-Tổng quan → **Học phần** (theo học kỳ, học kỳ cũ thu gọn) → chạm học phần: Tổng quan, Nội dung, Việc cần làm, Điểm, Chuyên cần
-(LMS chỉ đọc + buổi đã chốt trên app với trạng thái của mình) → **Việc cần làm** (quá hạn / sắp đến hạn / đã xong) →
-**Điểm cần đạt** → **GPA dự kiến**. Cá nhân (giao diện, nhắc nhở, tiện ích khác, đăng xuất): nút tròn góc trái thanh tiêu đề.
+Tổng quan (cảnh báo + lý do + một hành động; Việc ưu tiên › Xem tất cả) → **Học phần** (theo học kỳ, học kỳ hiện tại có nhãn,
+tìm tên/mã không dấu, lọc Còn việc / Có bài quá hạn) → chạm học phần: Tổng quan, Nội dung (theo phần), Việc cần làm (theo trạng thái),
+Điểm, Chuyên cần (hai khối: LMS chỉ đọc / buổi đã chốt trên app, mỗi khối tải và thử lại riêng) → **Việc cần làm** (Quá hạn, Hôm nay,
+48 giờ tới, 7 ngày tới, Sắp tới, **Chưa có hạn**, Chưa rõ trạng thái, Đã hoàn thành; tìm, lọc môn/trạng thái, nhóm theo hạn hoặc môn)
+→ **Điểm cần đạt** → **Học vụ** (Bảng điểm, Chương trình đào tạo, Rèn luyện, Quyết định học vụ, Học kỳ, GPA dự kiến).
+Điểm danh mọi lớp: nút trên thanh tiêu đề tab Học phần, hoặc Cá nhân › Tiến bộ của bạn › Điểm danh.
+Cá nhân (nút tròn góc trái): Kế hoạch và nhắc nhở · Ôn tập và tập trung · Tiến bộ của bạn · Học vụ · Cài đặt · Đăng xuất.

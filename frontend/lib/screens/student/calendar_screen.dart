@@ -2,6 +2,9 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+
+import '../../models/student_course.dart';
+import 'student_course_detail_screen.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/ics.dart';
@@ -154,7 +157,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
       final events = snap.data;
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Lịch học'),
+          title: const Text('Lịch hạn nộp và kế hoạch'),
           actions: [
             IconButton(
               key: const Key('calendar-export'),
@@ -373,6 +376,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _eventCard(BuildContext context, CalendarEvent e) => Card(
     child: ListTile(
       key: Key('calendar-event-${e.uid}'),
+      // Open the course on the matching tab (tasks for a deadline, attendance for a session).
+      onTap: e.courseId == null
+          ? null
+          : () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => StudentCourseDetailScreen(
+                  course: StudentCourse(
+                    courseId: e.courseId!,
+                    courseName: e.courseName ?? 'Học phần',
+                  ),
+                  apiService: widget.api,
+                  initialTab: e.kind == CalendarKind.attendance ? 4 : 2,
+                ),
+              ),
+            ),
       leading: CircleAvatar(
         radius: 6,
         backgroundColor: kindColor(context, e.kind),

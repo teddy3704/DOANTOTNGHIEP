@@ -9,7 +9,9 @@ import '../../models/teaching.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
 import '../../widgets/learning_widgets.dart';
+import '../search_screen.dart';
 import '../teacher/teacher_course_detail_screen.dart';
+import '../teacher/teacher_monitoring_screens.dart';
 import 'attendance_gon.dart';
 import 'notification_bell.dart';
 import 'teacher_gon.dart' show TeacherAccountButton;
@@ -21,13 +23,17 @@ class ClassesTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
 
-  /// Lớp đang chọn chung giữa Lớp tôi dạy / Cần hỗ trợ / Phân tích (chỉ trong phiên của giảng viên này).
+  /// Lớp đang chọn chung giữa Lớp tôi dạy / Cần hỗ trợ / Dự báo / Phân tích (chỉ trong phiên của giảng viên này).
   final ValueNotifier<int?>? scope;
+
+  /// Mở một tab của shell (1 Cần hỗ trợ, 2 Dự báo, 3 Phân tích) với lớp đang xem làm phạm vi.
+  final void Function(int tab)? onOpenTab;
   const ClassesTab({
     super.key,
     required this.api,
     required this.unread,
     this.scope,
+    this.onOpenTab,
   });
 
   static const pageSize = 30;
@@ -161,11 +167,22 @@ class _ClassesTabState extends State<ClassesTab> {
   }
 
   void _openClass(TeachingClass c) {
+    final home = ModalRoute.of(context);
     widget.scope?.value = c.courseId;
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => ClassDetailScreen(api: widget.api, initial: c),
+        builder: (_) => ClassDetailScreen(
+          api: widget.api,
+          initial: c,
+          onOpenTab: widget.onOpenTab == null
+              ? null
+              : (tab) {
+                  // Back to THIS tab's route (the shell), never further (the sign-in screen sits below it).
+                  Navigator.of(context).popUntil((r) => r == home);
+                  widget.onOpenTab!(tab);
+                },
+        ),
       ),
     );
   }
@@ -175,7 +192,20 @@ class _ClassesTabState extends State<ClassesTab> {
     appBar: AppBar(
       leading: const TeacherAccountButton(),
       title: const Text('Lớp tôi dạy'),
-      actions: [NotificationBell(counter: widget.unread)],
+      actions: [
+        IconButton(
+          key: const Key('teacher-search'),
+          tooltip: 'Tìm kiếm',
+          icon: const Icon(Icons.search),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => SearchScreen(api: widget.api, teacher: true),
+            ),
+          ),
+        ),
+        NotificationBell(counter: widget.unread),
+      ],
     ),
     body: RefreshIndicator(onRefresh: _load, child: _body(context)),
   );
@@ -609,10 +639,14 @@ class _ErrorBox extends StatelessWidget {
 class ClassDetailScreen extends StatefulWidget {
   final ApiService api;
   final TeachingClass initial;
+
+  /// Opens a shell tab scoped to this class (null outside the compact shell).
+  final void Function(int tab)? onOpenTab;
   const ClassDetailScreen({
     super.key,
     required this.api,
     required this.initial,
+    this.onOpenTab,
   });
 
   @override
@@ -631,6 +665,10 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
 
   void _push(Widget page) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  /// Back to the shell, then open [tab] already scoped to this class (no second class picker).
+  /// The caller (Lớp tôi dạy) pops back to its own route first.
+  void _openTab(int tab) => widget.onOpenTab!(tab);
 
   @override
   Widget build(BuildContext context) {
@@ -695,7 +733,7 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                       Padding(
                         padding: const EdgeInsets.only(top: 8),
                         child: Text(
-                          'Bản xuất LMS chưa có bài tập, bài kiểm tra và điểm của lớp này; có danh sách lớp và điểm danh trên ứng dụng.',
+                          'Dữ liệu LMS của lớp này chỉ có danh sách lớp; chưa có bài tập, bài kiểm tra và điểm. Điểm danh trên ứng dụng vẫn dùng được.',
                           key: const Key('roster-only-note'),
                           style: theme.textTheme.bodySmall,
                         ),
@@ -713,6 +751,24 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                 onTap: () =>
                     _push(ClassStudentsScreen(api: widget.api, cls: c)),
               ),
+              if (widget.onOpenTab != null && !c.rosterOnly) ...[
+                ListTile(
+                  key: const Key('class-support'),
+                  leading: const Icon(Icons.support_agent_outlined),
+                  title: const Text('Sinh viên cần hỗ trợ'),
+                  subtitle: const Text('Lý do, ghi chú, nhắc riêng — của lớp này'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openTab(1),
+                ),
+                ListTile(
+                  key: const Key('class-forecast'),
+                  leading: const Icon(Icons.query_stats_outlined),
+                  title: const Text('Dự báo qua môn'),
+                  subtitle: const Text('Điểm cần đạt ở các bài còn lại'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _openTab(2),
+                ),
+              ],
               ListTile(
                 key: const Key('class-attendance'),
                 leading: const Icon(Icons.fact_check_outlined),
@@ -727,6 +783,19 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                     _push(ClassAttendanceScreen(api: widget.api, cls: c)),
               ),
               if (!c.rosterOnly) ...[
+                ListTile(
+                  key: const Key('class-overview'),
+                  leading: const Icon(Icons.dashboard_outlined),
+                  title: const Text('Tổng quan lớp'),
+                  subtitle: const Text('Tiến độ trung bình, điểm, việc cần theo dõi'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => _push(
+                    TeacherCourseDetailScreen(
+                      course: _legacy(c),
+                      apiService: widget.api,
+                    ),
+                  ),
+                ),
                 ListTile(
                   key: const Key('class-activities'),
                   leading: const Icon(Icons.assignment_outlined),
@@ -854,6 +923,12 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
     final theme = Theme.of(context);
     final first = _first;
     final presenting = AppSettings.presentationMode.value;
+    // Mỗi tiêu chí (khóa tuyển / ngành) kiểm riêng theo dữ liệu của TỪNG sinh viên. Không có giá trị nào thì vẫn
+    // giữ bộ chọn (để đổi tiêu chí) nhưng nói rõ tiêu chí này chưa dùng được và vì sao; không tạo nhóm giả.
+    final groupable =
+        first != null &&
+        first.groups.any((g) => g.label != 'Chưa xác định');
+    final criterion = _groupBy == 'major' ? 'ngành' : 'khóa tuyển';
     final header = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -896,7 +971,17 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
           },
         ),
       ),
-      if (first != null)
+      if (first != null && !groupable && _group == null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+          child: Text(
+            'Chưa nhóm theo $criterion được: dữ liệu LMS hiện có chưa có $criterion của sinh viên. '
+            'Tìm theo MSSV vẫn dùng được.',
+            key: const Key('students-group-unavailable'),
+            style: theme.textTheme.bodySmall,
+          ),
+        ),
+      if (first != null && (groupable || _group != null))
         SizedBox(
           height: 48,
           child: ListView(
@@ -933,7 +1018,12 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
         child: Text(
-          _error == null ? 'Đang hiện ${_items.length}/$_total sinh viên' : '',
+          _error != null
+              ? ''
+              // Before the first page arrives there is no count yet (never "0/0").
+              : first == null
+              ? 'Đang tải danh sách sinh viên…'
+              : 'Đang hiện ${_items.length}/$_total sinh viên',
           key: const Key('students-count'),
           style: theme.textTheme.bodySmall,
         ),
@@ -974,14 +1064,49 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
           final j = i - header.length;
           if (j == _items.length) return footer;
           final s = _items[j];
+          final scheme = theme.colorScheme;
+          // Level shown by icon AND words; a student without signals says so (no blank line).
+          final (icon, color, level) = switch (s.level) {
+            'RED' => (Icons.error_outline, scheme.error, 'Mức Đỏ'),
+            'YELLOW' => (
+              Icons.warning_amber_rounded,
+              const Color(0xFFB26A00),
+              'Mức Vàng',
+            ),
+            'GREEN' => (
+              Icons.check_circle_outline,
+              scheme.primary,
+              'Mức Xanh · chưa có dấu hiệu cần hỗ trợ',
+            ),
+            _ => (
+              Icons.remove_circle_outline,
+              scheme.outline,
+              'Chưa có dữ liệu theo dõi',
+            ),
+          };
+          final canOpen = !widget.cls.rosterOnly;
           return ListTile(
             key: Key('student-${s.userId}'),
-            dense: true,
+            onTap: canOpen
+                ? () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => StudentMonitoringDetailScreen(
+                        api: widget.api,
+                        courseId: widget.cls.courseId,
+                        userId: s.userId,
+                        name: s.code,
+                      ),
+                    ),
+                  )
+                : null,
+            trailing: canOpen ? const Icon(Icons.chevron_right) : null,
+            // The subtitle already says the level; the icon is not read twice.
+            leading: ExcludeSemantics(child: Icon(icon, color: color)),
             title: Text(s.code),
             subtitle: Text(
               [
-                if (s.level == 'RED') 'Mức Đỏ',
-                if (s.level == 'YELLOW') 'Mức Vàng',
+                level,
                 if (s.topReason != null && s.level != 'GREEN') s.topReason!,
                 if (s.enrolMethods.length > 1)
                   'Ghi danh ${s.enrolMethods.length} cách',

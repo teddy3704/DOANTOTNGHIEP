@@ -24,15 +24,18 @@ import '../student/calendar_screen.dart';
 import '../student/flashcard_review_screen.dart';
 import '../student/focus_timer_screen.dart';
 import '../student/grade_forecast_screen.dart';
+import '../portal_sources_screen.dart';
+import '../search_screen.dart';
 import '../student/portal/conduct_tab.dart';
+import '../student/portal/decisions_tab.dart';
 import '../student/portal/gpa_simulation_tab.dart';
+import '../student/portal/program_tab.dart';
 import '../student/portal/transcript_tab.dart';
 import '../student/reminder_settings_screen.dart';
 import '../student/student_analytics_screen.dart';
-import '../student/student_courses_screen.dart';
 import '../student/student_goals_screen.dart';
-import '../student/student_task_center_screen.dart';
 import '../student/study_plan_screen.dart';
+import 'attendance_gon.dart';
 import 'notification_bell.dart';
 import 'student_courses_gon.dart';
 import 'term_section.dart';
@@ -53,7 +56,7 @@ class StudentGonShell extends StatefulWidget {
     'Học phần',
     'Việc cần làm',
     'Điểm cần đạt',
-    'GPA dự kiến',
+    'Học vụ',
   ];
 
   @override
@@ -116,6 +119,8 @@ class _StudentGonShellState extends State<StudentGonShell> {
                       api: widget.api,
                       unread: _unread,
                       onGpa: () => _select(4),
+                      onTasks: () => _select(2),
+                      reminders: widget.reminders,
                       onForecast: (courseId) {
                         _forecastCourse.value = courseId;
                         _select(3);
@@ -190,7 +195,7 @@ class _StudentGonShellState extends State<StudentGonShell> {
           NavigationDestination(
             icon: Icon(Icons.school_outlined),
             selectedIcon: Icon(Icons.school),
-            label: 'GPA dự kiến',
+            label: 'Học vụ',
           ),
         ],
       ),
@@ -232,13 +237,19 @@ class StudentOverviewTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
   final VoidCallback onGpa;
+  final VoidCallback? onTasks;
   final void Function(int courseId) onForecast;
+
+  /// Phone reminders (for the Nhắc nhở tool); null in tests that do not need it.
+  final ReminderService? reminders;
   const StudentOverviewTab({
     super.key,
     required this.api,
     required this.unread,
     required this.onGpa,
     required this.onForecast,
+    this.onTasks,
+    this.reminders,
   });
 
   @override
@@ -253,14 +264,41 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
     widget.api.getAllStudentTasks(),
   );
 
+  /// Owned here (not by the card) so pull-to-refresh really sends a new request.
+  late Future<AsyncSnapshot<PortalSummary?>> _gpa = _capture(_loadGpa());
+
+  Future<PortalSummary?> _loadGpa() async {
+    try {
+      return await widget.api.getPortalSummary();
+    } catch (e) {
+      if (e is ApiException && (e.portalNotLinked || e.portalDisabled)) {
+        return null;
+      }
+      rethrow;
+    }
+  }
+
   Future<void> _refresh() async {
     setState(() {
       _health = _capture(widget.api.getLearningHealth());
       _tasks = _capture(widget.api.getAllStudentTasks());
+      _gpa = _capture(_loadGpa());
+      _continue = _loadContinue();
     });
     widget.unread.refresh();
-    await Future.wait([_health, _tasks]);
+    await Future.wait([_health, _tasks, _gpa]);
   }
+
+  /// "Tiếp tục học": optional; its failure never hides the rest of the overview.
+  late Future<List<StudentLearningItem>> _continue = _loadContinue();
+
+  Future<List<StudentLearningItem>> _loadContinue() => widget.api
+      .getContinueLearning()
+      .catchError((Object _) => <StudentLearningItem>[]);
+
+  void _retryGpa() => setState(() {
+    _gpa = _capture(_loadGpa());
+  });
 
   void _open(CourseHealth h, List<StudentTask> tasks) => Navigator.push(
     context,
@@ -281,7 +319,18 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
     appBar: AppBar(
       leading: StudentAccountScope.button(context),
       title: const Text('Tổng quan'),
-      actions: [NotificationBell(counter: widget.unread)],
+      actions: [
+        IconButton(
+          key: const Key('student-search'),
+          tooltip: 'Tìm kiếm',
+          icon: const Icon(Icons.search),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => SearchScreen(api: widget.api)),
+          ),
+        ),
+        NotificationBell(counter: widget.unread),
+      ],
     ),
     body: RefreshIndicator(
       onRefresh: _refresh,
@@ -295,28 +344,100 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
           final tasksSnap = snap.data![1] as AsyncSnapshot<List<StudentTask>>;
           final tasks = tasksSnap.data ?? const <StudentTask>[];
           return CourseTabList(
+            key: const PageStorageKey('student-overview'),
             children: [
-              Intros.overview,
               if (health.hasError)
                 CourseLoadError(onRetry: _refresh)
               else
                 _warning(health.data!, tasks),
               SectionHeader(
-                'Việc ưu tiên'
-                '${tasks.any((t) => t.isDone) ? ' · đã xong ${tasks.where((t) => t.isDone).length}' : ''}',
+                'Việc ưu tiên',
+                action: tasksSnap.hasError || widget.onTasks == null
+                    ? null
+                    : 'Xem tất cả',
+                onAction: tasksSnap.hasError ? null : widget.onTasks,
               ),
               if (tasksSnap.hasError)
                 CourseLoadError(onRetry: _refresh)
               else
                 ..._priority(tasks),
+              FutureBuilder<List<StudentLearningItem>>(
+                future: _continue,
+                builder: (context, c) => _continueLearning(c.data ?? const []),
+              ),
+              // Kế hoạch hôm nay (same card and data as Kế hoạch tuần).
+              TodayPlanCard(key: const Key('overview-today-plan'), api: widget.api),
+              _toolsStrip(context),
               const SizedBox(height: 4),
-              GpaHomeCard(api: widget.api, onOpen: widget.onGpa),
+              FutureBuilder<AsyncSnapshot<PortalSummary?>>(
+                future: _gpa,
+                builder: (context, gpa) => GpaHomeCard(
+                  snapshot: gpa.data,
+                  onOpen: widget.onGpa,
+                  onRetry: _retryGpa,
+                ),
+              ),
             ],
           );
         },
       ),
     ),
   );
+
+  /// Up to two "continue" items: the next activity of the most recent courses, opening Moodle directly.
+  Widget _continueLearning(List<StudentLearningItem> items) {
+    if (items.isEmpty) return const SizedBox.shrink();
+    return Column(
+      key: const Key('overview-continue'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeader('Tiếp tục học'),
+        for (final item in items.take(2))
+          ActivityCard(item, action: 'Tiếp tục'),
+      ],
+    );
+  }
+
+  /// Shortcuts to the most used study tools; "Tất cả" opens the full hub (same screens).
+  Widget _toolsStrip(BuildContext context) {
+    // Created only when a tool is opened (tests build the overview without a reminder service).
+    ReminderService reminders() => widget.reminders ?? ReminderService();
+    void open(Widget page) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    return Column(
+      key: const Key('overview-tools'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SectionHeader(
+          'Công cụ học tập',
+          action: 'Tất cả',
+          onAction: () => open(
+            StudyToolsScreen(api: widget.api, reminders: reminders()),
+          ),
+        ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final key in StudyToolsScreen.quick)
+              () {
+                final e = StudyToolsScreen.entry(key);
+                return OutlinedButton.icon(
+                  key: Key('quick-$key'),
+                  onPressed: () =>
+                      open(StudyToolsScreen.page(key, widget.api, reminders())),
+                  icon: Icon(e.$2, size: 18),
+                  label: Text(switch (key) {
+                    'calendar' => 'Lịch hạn nộp',
+                    _ => e.$3,
+                  }),
+                );
+              }(),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _warning(LearningHealthOverview data, List<StudentTask> tasks) {
     if (data.courses.isEmpty) {
@@ -475,9 +596,23 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
     ).take(3).toList();
     // 14/11 (emulator review): the up-to-3 tasks share ONE card, so the overview shows at most 3 cards before scrolling
     // (warning, priority tasks, GPA).
+    final now2 = now;
+    final undated = tasks.where((t) => !t.isDone && !t.isPending).length;
     return [
-      if (pending.isEmpty)
-        const EmptyState('Bạn đã hoàn thành tất cả việc cần làm')
+      if (tasks.isEmpty)
+        const EmptyState('Chưa có việc cần làm trên LMS')
+      else if (pending.isEmpty && undated == 0)
+        EmptyState(
+          'Không còn việc đang chờ',
+          subtitle:
+              'Đã xong ${tasks.where((t) => t.isDone).length} việc. Việc mới sẽ hiện khi được giao trên LMS.',
+        )
+      else if (pending.isEmpty)
+        EmptyState(
+          'Không có việc đến hạn',
+          subtitle:
+              '$undated việc chưa có hạn hoặc chưa rõ trạng thái. Xem trong Việc cần làm.',
+        )
       else
         Card(
           key: const Key('priority-card'),
@@ -486,7 +621,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
             children: [
               for (var i = 0; i < pending.length; i++) ...[
                 if (i > 0) const Divider(height: 1, indent: 12, endIndent: 12),
-                CompactTaskTile(task: pending[i], now: now),
+                CompactTaskTile(task: pending[i], now: now2),
               ],
             ],
           ),
@@ -495,62 +630,79 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
   }
 }
 
-/// Thẻ GPA ở Tổng quan: chỉ khi có bảng điểm Portal hợp lệ.
-class GpaHomeCard extends StatefulWidget {
-  final ApiService api;
+/// Thẻ GPA ở Tổng quan. Ba trường hợp khác nhau: chưa liên kết / chưa có bảng điểm, lỗi tải (có Thử lại), có GPA.
+class GpaHomeCard extends StatelessWidget {
+  /// null while loading.
+  final AsyncSnapshot<PortalSummary?>? snapshot;
   final VoidCallback onOpen;
-  const GpaHomeCard({super.key, required this.api, required this.onOpen});
+  final VoidCallback onRetry;
+  const GpaHomeCard({
+    super.key,
+    required this.snapshot,
+    required this.onOpen,
+    required this.onRetry,
+  });
 
   @override
-  State<GpaHomeCard> createState() => _GpaHomeCardState();
-}
-
-class _GpaHomeCardState extends State<GpaHomeCard> {
-  late final Future<PortalSummary?> _future = () async {
-    try {
-      return await widget.api.getPortalSummary();
-    } catch (e) {
-      if (e is ApiException && e.portalNotLinked) return null;
-      rethrow;
-    }
-  }();
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<PortalSummary?>(
-    future: _future,
-    builder: (context, snap) {
-      if (snap.connectionState != ConnectionState.done) {
-        return const SizedBox(height: 4);
-      }
-      final s = snap.data;
-      if (snap.hasError || s == null || s.cumulativeGpa4 == null) {
-        return Card(
-          key: const Key('gpa-card-missing'),
-          child: ListTile(
-            leading: const Icon(Icons.school_outlined),
-            title: const Text('GPA'),
-            subtitle: Text(
-              snap.hasError
-                  ? 'Chưa tải được bảng điểm Portal. Kéo xuống để thử lại.'
-                  : 'Chưa nhập bảng điểm Portal',
-            ),
-          ),
-        );
-      }
-      return Card(
-        key: const Key('gpa-card'),
+  Widget build(BuildContext context) {
+    final snap = snapshot;
+    if (snap == null) {
+      return const Card(
+        key: Key('gpa-card-loading'),
         child: ListTile(
-          leading: const Icon(Icons.school_outlined),
-          title: Text('GPA tích lũy ${vn(s.cumulativeGpa4)} / 4'),
-          subtitle: Text(
-            '${vn(s.cumulativeCredits, 0)} tín chỉ · xem GPA dự kiến',
-          ),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: widget.onOpen,
+          leading: Icon(Icons.school_outlined),
+          title: Text('GPA'),
+          subtitle: LinearProgressIndicator(),
         ),
       );
-    },
-  );
+    }
+    if (snap.hasError) {
+      return Card(
+        key: const Key('gpa-card-error'),
+        child: ListTile(
+          leading: const Icon(Icons.cloud_off_outlined),
+          title: const Text('GPA'),
+          subtitle: const Text('Chưa tải được bảng điểm Portal.'),
+          trailing: TextButton(
+            key: const Key('gpa-card-retry'),
+            onPressed: onRetry,
+            child: const Text('Thử lại'),
+          ),
+        ),
+      );
+    }
+    final s = snap.data;
+    if (s == null || s.cumulativeGpa4 == null) {
+      return Card(
+        key: const Key('gpa-card-missing'),
+        child: ListTile(
+          leading: const Icon(Icons.link_off),
+          title: const Text('GPA'),
+          subtitle: Text(
+            s == null
+                ? (DataProfile.isReal
+                      ? DataProfile.portalNotLinked
+                      : 'Tài khoản chưa liên kết bảng điểm Portal')
+                : 'Chưa có GPA tích lũy trong bảng điểm Portal',
+          ),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: onOpen,
+        ),
+      );
+    }
+    return Card(
+      key: const Key('gpa-card'),
+      child: ListTile(
+        leading: const Icon(Icons.school_outlined),
+        title: Text('GPA tích lũy ${vn(s.cumulativeGpa4)} / 4'),
+        subtitle: Text(
+          '${vn(s.cumulativeCredits, 0)} tín chỉ · xem GPA dự kiến và học vụ',
+        ),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: onOpen,
+      ),
+    );
+  }
 }
 
 /// TINH-GON 3.1: chi tiết cảnh báo của một khóa: vì sao, làm gì để lên mức tốt hơn, việc cần làm ngay.
@@ -813,7 +965,7 @@ class _GradeTargetTabState extends State<GradeTargetTab> {
 
 // ------------------------------------------------------------------ GPA dự kiến
 
-class GpaTab extends StatelessWidget {
+class GpaTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
   final void Function(int courseId)? onForecast;
@@ -825,37 +977,102 @@ class GpaTab extends StatelessWidget {
   });
 
   @override
+  State<GpaTab> createState() => _GpaTabState();
+}
+
+class _GpaTabState extends State<GpaTab> {
+  final _reload = ValueNotifier<int>(0);
+
+  @override
+  void dispose() {
+    _reload.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       leading: StudentAccountScope.button(context),
-      title: const Text('GPA dự kiến'),
-      actions: [
-        IconButton(
-          key: const Key('open-transcript'),
-          tooltip: 'Bảng điểm Portal',
-          icon: const Icon(Icons.list_alt_outlined),
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(
-              builder: (_) => Scaffold(
-                appBar: AppBar(title: const Text('Bảng điểm Portal')),
-                body: TranscriptTab(api: api),
-              ),
-            ),
+      title: const Text('Học vụ'),
+      actions: [NotificationBell(counter: widget.unread)],
+    ),
+    body: RefreshIndicator(
+      onRefresh: () async {
+        _reload.value++;
+      },
+      child: ListView(
+        key: const Key('gpa-tab-list'),
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          AcademicRecordsSection(api: widget.api),
+          const SectionHeader('Học kỳ'),
+          TermSection(
+            api: widget.api,
+            onOpenCourse: widget.onForecast,
+            reload: _reload,
+          ),
+          const SectionHeader('GPA dự kiến'),
+          GpaSimulationTab(api: widget.api, embedded: true, reload: _reload),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Học vụ: bốn mục của Portal, mỗi mục một dòng có mô tả ngắn.
+class AcademicRecordsSection extends StatelessWidget {
+  final ApiService api;
+  const AcademicRecordsSection({super.key, required this.api});
+
+  static const entries = [
+    ('transcript', Icons.list_alt_outlined, 'Bảng điểm', 'Điểm từng học phần theo học kỳ'),
+    ('program', Icons.account_tree_outlined, 'Chương trình đào tạo', 'Học phần đã học, đang học, còn lại'),
+    ('conduct', Icons.emoji_events_outlined, 'Rèn luyện', 'Điểm rèn luyện theo học kỳ'),
+    ('decisions', Icons.gavel_outlined, 'Quyết định học vụ', 'Khen thưởng, cảnh báo, quyết định khác'),
+  ];
+
+  Widget _page(BuildContext context, String id) => switch (id) {
+    'transcript' => TranscriptTab(api: api),
+    'program' => ProgramTab(api: api),
+    'conduct' => ConductTab(api: api),
+    // GPA dự kiến sits on the screen this page was opened from.
+    _ => DecisionsTab(api: api, onOpenSimulation: () => Navigator.pop(context)),
+  };
+
+  void _open(BuildContext context, (String, IconData, String, String) e) =>
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => Scaffold(
+            appBar: AppBar(title: Text(e.$3)),
+            body: Builder(builder: (c) => _page(c, e.$1)),
           ),
         ),
-        NotificationBell(counter: unread),
-      ],
-    ),
-    body: ListView(
-      key: const Key('gpa-tab-list'),
-      padding: const EdgeInsets.all(16),
+      );
+
+  /// Compact: four labelled buttons (wrap on narrow screens), so the term list stays near the top.
+  @override
+  Widget build(BuildContext context) => Padding(
+    key: const Key('academic-records'),
+    padding: const EdgeInsets.only(bottom: 4),
+    child: Wrap(
+      spacing: 8,
+      runSpacing: 8,
       children: [
-        Intros.gpa,
-        const SectionHeader('Học kỳ'),
-        TermSection(api: api, onOpenCourse: onForecast),
-        const SectionHeader('GPA dự kiến'),
-        GpaSimulationTab(api: api, embedded: true),
+        for (final e in entries)
+          Tooltip(
+            message: e.$4,
+            child: OutlinedButton.icon(
+              key: Key('academic-${e.$1}'),
+              style: OutlinedButton.styleFrom(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+              ),
+              onPressed: () => _open(context, e),
+              icon: Icon(e.$2, size: 18),
+              label: Text(e.$3),
+            ),
+          ),
       ],
     ),
   );
@@ -863,6 +1080,103 @@ class GpaTab extends StatelessWidget {
 
 // ------------------------------------------------------------------ Cá nhân
 
+/// Công cụ học tập (tầng 2): một màn chung cho mọi lối tắt (Tổng quan, Cá nhân). Mỗi mục mở đúng màn đã có.
+class StudyToolsScreen extends StatelessWidget {
+  final ApiService api;
+  final ReminderService reminders;
+  const StudyToolsScreen({super.key, required this.api, required this.reminders});
+
+  /// (group, [(key, icon, title, description)]). Every existing student tool keeps an entry here.
+  static const groups = [
+    (
+      'Lập kế hoạch',
+      [
+        ('calendar', Icons.calendar_month_outlined, 'Lịch hạn nộp và kế hoạch', 'Hạn nộp, buổi điểm danh và kế hoạch theo ngày (không phải lịch học chính thức)'),
+        ('plan', Icons.view_week_outlined, 'Kế hoạch tuần', 'Chia việc học theo ngày, đánh dấu đã làm'),
+        ('goals', Icons.flag_outlined, 'Mục tiêu học tập', 'Đặt mục tiêu điểm/tiến độ và theo dõi'),
+        ('reminders', Icons.notifications_active_outlined, 'Nhắc nhở', 'Thời điểm nhắc hạn nộp trên điện thoại'),
+      ],
+    ),
+    (
+      'Ôn tập và tập trung',
+      [
+        ('focus', Icons.timer_outlined, 'Học tập trung', 'Hẹn giờ cho một phiên học'),
+        ('flashcards', Icons.style_outlined, 'Thẻ ôn tập', 'Ôn lại thẻ đến lượt của mọi học phần'),
+      ],
+    ),
+    (
+      'Tiến bộ của bạn',
+      [
+        ('analytics', Icons.insights_outlined, 'Phân tích học tập', 'Tiến độ và điểm theo học phần'),
+        ('achievements', Icons.military_tech_outlined, 'Thành tích', 'Huy hiệu và chuỗi ngày học'),
+        ('attendance', Icons.fact_check_outlined, 'Điểm danh', 'Chuyên cần LMS và điểm danh trên ứng dụng, mọi lớp'),
+      ],
+    ),
+  ];
+
+  /// Quick shortcuts on Tổng quan (same screens as the hub).
+  static const quick = ['calendar', 'plan', 'focus', 'flashcards'];
+
+  static (String, IconData, String, String) entry(String key) => [
+    for (final (_, items) in groups) ...items,
+  ].firstWhere((e) => e.$1 == key);
+
+  static Widget page(String key, ApiService api, ReminderService reminders) =>
+      switch (key) {
+        'calendar' => CalendarScreen(api: api),
+        'plan' => StudyPlanScreen(api: api),
+        'goals' => StudentGoalsScreen(api: api),
+        'reminders' => ReminderSettingsScreen(api: api, reminders: reminders),
+        'focus' => FocusTimerScreen(api: api),
+        'flashcards' => FlashcardReviewScreen(api: api),
+        'analytics' => StudentAnalyticsScreen(apiService: api),
+        'achievements' => AchievementsScreen(api: api),
+        _ => MyAttendanceScreen(api: api),
+      };
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(title: const Text('Công cụ học tập')),
+    body: ListView(
+      key: const Key('study-tools'),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        for (final (title, items) in groups) ...[
+          SectionHeader(title),
+          Card(
+            child: Column(
+              children: [
+                for (final (i, it) in items.indexed) ...[
+                  if (i > 0) const Divider(indent: 56),
+                  ListTile(
+                    key: Key('tool-${it.$1}'),
+                    leading: Icon(it.$2),
+                    title: Text(it.$3),
+                    subtitle: Text(it.$4),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => page(it.$1, api, reminders),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    ),
+  );
+}
+
+/// Cá nhân (tầng 3): tài khoản, tùy chọn, trợ giúp. Công cụ học tập có màn riêng (lối tắt ở đây và ở Tổng quan).
 class PersonalTab extends StatelessWidget {
   final ApiService api;
   final UnreadCounter unread;
@@ -874,28 +1188,24 @@ class PersonalTab extends StatelessWidget {
     required this.reminders,
   });
 
-  static const otherTools = [
-    'Phân tích học tập',
-    'Mục tiêu học tập',
-    'Học tập trung',
-    'Thành tích',
-    'Kế hoạch tuần',
-    'Lịch học',
-  ];
-
-  Widget _page(String title) => switch (title) {
-    'Phân tích học tập' => StudentAnalyticsScreen(apiService: api),
-    'Mục tiêu học tập' => StudentGoalsScreen(api: api),
-    'Học tập trung' => FocusTimerScreen(api: api),
-    'Thành tích' => AchievementsScreen(api: api),
-    'Kế hoạch tuần' => StudyPlanScreen(api: api),
-    'Lịch học' => CalendarScreen(api: api),
-    'Tất cả việc cần làm' => StudentTaskCenterScreen(api: api),
-    _ => StudentCoursesScreen(apiService: api),
-  };
-
   void _push(BuildContext context, Widget page) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+
+  Widget _tile(
+    BuildContext context,
+    String key,
+    IconData icon,
+    String title,
+    String subtitle,
+    Widget Function() page,
+  ) => ListTile(
+    key: Key('personal-$key'),
+    leading: Icon(icon),
+    title: Text(title),
+    subtitle: Text(subtitle),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => _push(context, page()),
+  );
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -904,82 +1214,81 @@ class PersonalTab extends StatelessWidget {
       actions: [NotificationBell(counter: unread)],
     ),
     body: ListView(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.fromLTRB(
+        16,
+        8,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
       children: [
-        ListTile(
-          key: const Key('personal-conduct'),
-          leading: const Icon(Icons.emoji_events_outlined),
-          title: const Text('Rèn luyện'),
-          subtitle: const Text('Điểm rèn luyện theo học kỳ'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _push(
+        Card(
+          child: _tile(
             context,
-            Scaffold(
-              appBar: AppBar(title: const Text('Rèn luyện')),
-              body: ConductTab(api: api),
-            ),
+            'tools',
+            Icons.handyman_outlined,
+            'Công cụ học tập',
+            'Lịch, kế hoạch, mục tiêu, học tập trung, thẻ ôn tập, phân tích, thành tích, điểm danh',
+            () => StudyToolsScreen(api: api, reminders: reminders),
           ),
         ),
-        ListTile(
-          key: const Key('personal-flashcards'),
-          leading: const Icon(Icons.style_outlined),
-          title: const Text('Thẻ ôn tập'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _push(context, FlashcardReviewScreen(api: api)),
-        ),
-        ListTile(
-          key: const Key('personal-reminders'),
-          leading: const Icon(Icons.notifications_active_outlined),
-          title: const Text('Cài đặt nhắc nhở'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _push(
-            context,
-            ReminderSettingsScreen(api: api, reminders: reminders),
-          ),
-        ),
-        const _ThemeTile(),
-        const Divider(),
-        const ListTile(dense: true, title: Text('Cài đặt')),
-        ValueListenableBuilder<bool>(
-          valueListenable: AppSettings.showLmsDiff,
-          builder: (context, on, _) => SwitchListTile(
-            key: const Key('setting-lms-diff'),
-            secondary: const Icon(Icons.info_outline),
-            title: const Text('Hiện dòng "Khác LMS"'),
-            subtitle: const Text('Dòng ngắn dưới câu hỏi của mỗi màn chính'),
-            value: on,
-            onChanged: AppSettings.setShowLmsDiff,
-          ),
-        ),
-        ListTile(
-          key: const Key('personal-intro'),
-          leading: const Icon(Icons.slideshow_outlined),
-          title: const Text('Xem lại giới thiệu'),
-          subtitle: const Text('Ứng dụng làm gì mà LMS và Portal chưa có'),
-          trailing: const Icon(Icons.chevron_right),
-          onTap: () => _push(context, const OnboardingScreen()),
-        ),
-        ExpansionTile(
-          key: const Key('personal-other-tools'),
-          leading: const Icon(Icons.apps_outlined),
-          title: const Text('Tiện ích khác'),
-          children: [
-            for (final t in otherTools)
-              ListTile(
-                key: Key('tool-$t'),
-                contentPadding: const EdgeInsets.only(left: 72, right: 16),
-                title: Text(t),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => _push(context, _page(t)),
+        const SectionHeader('Cài đặt'),
+        Card(
+          child: Column(
+            children: [
+              _tile(
+                context,
+                'reminders',
+                Icons.notifications_active_outlined,
+                'Nhắc nhở',
+                'Thời điểm nhắc hạn nộp',
+                () => ReminderSettingsScreen(api: api, reminders: reminders),
               ),
-          ],
+              const Divider(indent: 56),
+              const _ThemeTile(),
+            ],
+          ),
         ),
-        const Divider(),
-        ListTile(
-          key: const Key('logout'),
-          leading: const Icon(Icons.logout),
-          title: const Text('Đăng xuất'),
-          onTap: () => signOut(context),
+        const SectionHeader('Trợ giúp'),
+        Card(
+          child: Column(
+            children: [
+              _tile(
+                context,
+                'sources',
+                Icons.hub_outlined,
+                'Nguồn dữ liệu',
+                'LMS, Portal và thời điểm cập nhật',
+                () => Scaffold(
+                  appBar: AppBar(title: const Text('Nguồn dữ liệu')),
+                  body: PortalSourcesScreen(api: api),
+                ),
+              ),
+              const Divider(indent: 56),
+              ListTile(
+                key: const Key('personal-intro'),
+                leading: const Icon(Icons.slideshow_outlined),
+                title: const Text('Xem lại hướng dẫn'),
+                subtitle: const Text('Ba bước làm quen với ứng dụng'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _push(context, const OnboardingScreen()),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Card(
+          child: ListTile(
+            key: const Key('logout'),
+            leading: Icon(
+              Icons.logout,
+              color: Theme.of(context).colorScheme.error,
+            ),
+            title: Text(
+              'Đăng xuất',
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+            onTap: () => signOut(context),
+          ),
         ),
       ],
     ),
@@ -1032,6 +1341,8 @@ class CompactTaskTile extends StatelessWidget {
         ? (Icons.error_outline, theme.colorScheme.onSurface, 'Quá hạn')
         : soon
         ? (Icons.schedule, muted, 'Sắp đến hạn')
+        : task.deadline == null
+        ? (Icons.event_busy_outlined, muted, 'Chưa có hạn')
         : (Icons.radio_button_unchecked, muted, 'Chưa đến hạn');
     final link =
         moodleActivityUri(task.moodlePath, task.courseModuleId) != null;

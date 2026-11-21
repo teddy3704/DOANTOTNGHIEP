@@ -1,3 +1,4 @@
+import '../core/data_profile.dart';
 import '../core/relative_days.dart';
 import 'student_course_detail.dart';
 
@@ -73,12 +74,19 @@ class MonitoredStudent {
   /// Engagement is not currently returned per student by this endpoint.
   List<String> get riskReasons => [
     if (overdue != null && overdue! > 0) '$overdue bài đã quá hạn',
+    // Real export: the activity log holds hand-ins only, so say exactly that (same wording as the server).
     if (inactiveDays != null && inactiveDays! >= 7)
-      '$inactiveDays ngày chưa hoạt động',
+      DataProfile.isReal
+          ? '$inactiveDays ngày chưa nộp bài hoặc làm bài kiểm tra'
+          : '$inactiveDays ngày chưa hoạt động',
     if (progress != null && progress! < 30)
-      'Tiến độ học tập dưới 30%'
+      DataProfile.isReal
+          ? 'Tiến độ (theo hoạt động có chấm điểm) dưới 30%'
+          : 'Tiến độ học tập dưới 30%'
     else if (progress != null && progress! < 60)
-      'Tiến độ học tập còn thấp',
+      DataProfile.isReal
+          ? 'Tiến độ (theo hoạt động có chấm điểm) còn thấp'
+          : 'Tiến độ học tập còn thấp',
   ];
 
   /// Explains membership without inventing a cause for the API's risk level.

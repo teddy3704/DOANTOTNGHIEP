@@ -162,14 +162,24 @@ SELECT t.id AS courseid, t.fullname AS course_name, t.shortname AS course_shortn
 FROM t LEFT JOIN derived.course_terms ct ON ct.courseid = t.id;
 
 -- Roster: lớp đầy đủ dùng đúng tập của các màn hiện có (realimport.student_enrolments); lớp chỉ ghi danh dùng scope_roster.
+-- MSSV (21/11 b, cùng migrations/2026-11-21_roster_student_code.sql): idnumber; nếu không có thì tên đăng nhập đúng
+-- 7 chữ số; hoặc "<7 chữ số>@dlu.edu.vn" (phần trước @). Không đoán theo tên hay mẫu khác.
+CREATE OR REPLACE FUNCTION derived.student_code_of(idnumber text, login text) RETURNS text
+LANGUAGE sql IMMUTABLE AS $$
+    SELECT COALESCE(
+        NULLIF(btrim(idnumber), ''),
+        CASE WHEN login ~ '^\d{7}$' THEN login END,
+        CASE WHEN lower(login) ~ '^\d{7}@dlu\.edu\.vn$' THEN substring(login FROM 1 FOR 7) END)
+$$;
+GRANT EXECUTE ON FUNCTION derived.student_code_of(text, text) TO lms_group_app;
 CREATE OR REPLACE VIEW derived.class_roster AS
-SELECT se.courseid, se.userid, u.username, NULLIF(u.idnumber, '') AS student_code,
+SELECT se.courseid, se.userid, u.username, derived.student_code_of(u.idnumber, u.username) AS student_code,
        COALESCE(r.methods, ARRAY[]::text[]) AS enrol_methods
 FROM realimport.student_enrolments se JOIN lms."user" u ON u.id = se.userid
 LEFT JOIN realimport.scope_roster r ON r.courseid = se.courseid AND r.userid = se.userid
 UNION ALL
 SELECT r.courseid, r.userid, COALESCE(u.username, su.username) AS username,
-       CASE WHEN COALESCE(u.username, su.username) ~ '^\d{7}$' THEN COALESCE(u.username, su.username) END AS student_code,
+       derived.student_code_of(u.idnumber, COALESCE(u.username, su.username)) AS student_code,
        r.methods
 FROM realimport.scope_roster r
 JOIN realimport.scope_courses c ON c.id = r.courseid AND NOT c.full_export

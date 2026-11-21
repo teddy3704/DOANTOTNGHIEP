@@ -196,7 +196,7 @@ void main() {
           .value,
       isFalse,
     );
-    expect(find.textContaining('Chưa tìm thấy dữ liệu'), findsOneWidget);
+    expect(find.textContaining('Không tìm thấy nội dung này'), findsOneWidget);
   });
 
   testWidgets('dashboard card', (tester) async {

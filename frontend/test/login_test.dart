@@ -5,7 +5,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:lms_mobile_app/screens/login_screen.dart';
-import 'package:lms_mobile_app/screens/role_selection_screen.dart';
 import 'package:lms_mobile_app/screens/student/student_main_screen.dart';
 import 'package:lms_mobile_app/screens/teacher/teacher_main_screen.dart';
 import 'package:lms_mobile_app/services/api_service.dart';
@@ -278,28 +277,16 @@ void main() {
     },
   );
 
-  testWidgets('demo mode is a small extra button in local builds only', (
+  testWidgets('sign-in offers no demo entry, whatever the server profile', (
     tester,
   ) async {
-    server.profile = 'demo';
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('login-demo-mode')));
-    await tester.pumpAndSettle();
-    expect(find.byType(RoleSelectionScreen), findsOneWidget);
-
-    final production = ApiService(
-      client: server.client,
-      baseUrl: 'https://api.example.edu.vn/api/v1',
-      localDevelopment: false,
-      session: ApiSession(),
-    );
-    await tester.pumpWidget(
-      MaterialApp(
-        home: LoginScreen(apiService: production, memory: memory),
-      ),
-    );
-    expect(find.byKey(const Key('login-demo-mode')), findsNothing);
+    for (final profile in ['demo', 'real', null]) {
+      server.profile = profile;
+      await tester.pumpWidget(app());
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('login-demo-mode')), findsNothing);
+      expect(find.textContaining('demo'), findsNothing);
+    }
   });
 
   testWidgets('sign-in screen fits 320 dp at text scale 1.3, light and dark', (
@@ -328,30 +315,5 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: 'dark=$dark');
     }
-  });
-
-  testWidgets('real data: the passwordless demo mode is not offered', (
-    tester,
-  ) async {
-    server.profile = 'real';
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('login-demo-mode')), findsNothing);
-  });
-
-  testWidgets('no answer from /health: the demo mode stays hidden (14/11)', (
-    tester,
-  ) async {
-    server.profile = null; // /health -> 404
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('login-demo-mode')), findsNothing);
-  });
-
-  testWidgets('demo data keeps the demo mode', (tester) async {
-    server.profile = 'demo';
-    await tester.pumpWidget(app());
-    await tester.pumpAndSettle();
-    expect(find.byKey(const Key('login-demo-mode')), findsOneWidget);
   });
 }

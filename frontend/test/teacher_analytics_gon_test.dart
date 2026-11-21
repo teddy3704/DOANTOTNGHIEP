@@ -124,7 +124,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Phân tích lớp'), findsOneWidget);
-    expect(find.text('Lớp học phần của tôi đang học thế nào?'), findsOneWidget);
+    expect(find.text('Tình hình lớp học phần'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

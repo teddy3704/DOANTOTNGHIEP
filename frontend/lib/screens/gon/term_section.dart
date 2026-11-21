@@ -13,7 +13,15 @@ import '../../widgets/learning_widgets.dart';
 class TermSection extends StatefulWidget {
   final ApiService api;
   final void Function(int lmsCourseId)? onOpenCourse;
-  const TermSection({super.key, required this.api, this.onOpenCourse});
+
+  /// Each notification reloads the terms (parent pull-to-refresh).
+  final Listenable? reload;
+  const TermSection({
+    super.key,
+    required this.api,
+    this.onOpenCourse,
+    this.reload,
+  });
 
   @override
   State<TermSection> createState() => _TermSectionState();
@@ -22,6 +30,23 @@ class TermSection extends StatefulWidget {
 class _TermSectionState extends State<TermSection> {
   late Future<StudentTerms> _future = widget.api.getStudentTerms();
   String? _selected;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.reload?.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_reload);
+    super.dispose();
+  }
+
+  // ..ignore(): a fast failure before FutureBuilder listens is still shown by it, not reported as unhandled.
+  void _reload() => setState(() {
+    _future = widget.api.getStudentTerms()..ignore();
+  });
 
   @override
   Widget build(BuildContext context) => FutureBuilder<StudentTerms>(
@@ -36,12 +61,7 @@ class _TermSectionState extends State<TermSection> {
         );
       }
       if (snap.hasError) {
-        return CourseLoadError(
-          onRetry: () => setState(() {
-            // ..ignore(): a fast failure before FutureBuilder listens is still shown by it, not reported as unhandled.
-            _future = widget.api.getStudentTerms()..ignore();
-          }),
-        );
+        return CourseLoadError(onRetry: _reload);
       }
       final data = snap.data!;
       if (data.terms.isEmpty) {
@@ -97,7 +117,8 @@ class _TermSectionState extends State<TermSection> {
         Text(
           [
             '${s.courses} học phần',
-            '${s.credits} tín chỉ',
+            // No credit count at all is "unknown", never "0 tín chỉ".
+            if (s.credits > 0 || s.lmsOnly < s.courses) '${s.credits} tín chỉ',
             if (s.inProgress > 0) '${s.inProgress} đang học',
             if (s.gpa4 != null) 'GPA học kỳ ${_vn(s.gpa4)} / 4',
           ].join(' · '),

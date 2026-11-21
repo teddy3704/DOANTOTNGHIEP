@@ -90,7 +90,7 @@ void main() {
         expect(find.byType(AlertDialog), findsOneWidget);
         expect(find.text('Bản nháp tiếng Việt'), findsOneWidget);
         expect(
-          find.text('Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.'),
+          find.text('Chưa xử lý được yêu cầu. Vui lòng thử lại.'),
           findsOneWidget,
         );
         failSave = false;

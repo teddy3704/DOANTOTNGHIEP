@@ -1,3 +1,4 @@
+import '../../core/data_profile.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/relative_days.dart';
 import 'package:flutter/material.dart';
@@ -115,7 +116,11 @@ class StudentOverviewDetails extends StatelessWidget {
         ),
         const SizedBox(height: 10),
         Text(
-          s.inactiveDays == null
+          DataProfile.isReal
+              ? (s.inactiveDays == null
+                    ? 'Chưa ghi nhận lần nộp bài hoặc làm bài kiểm tra nào'
+                    : 'Lần nộp bài hoặc làm bài kiểm tra gần nhất: ${daysAgoLabel(s.inactiveDays!)}')
+              : s.inactiveDays == null
               ? 'Chưa ghi nhận lần vào khóa học nào trên Moodle'
               : 'Hoạt động gần nhất trên Moodle: ${daysAgoLabel(s.inactiveDays!)}',
           style: Theme.of(context).textTheme.bodySmall,

@@ -37,7 +37,7 @@ class DataProfile {
       : 'Chưa có dữ liệu chuyên cần';
 
   static String get noAttendanceForCourse => isReal
-      ? 'Không có dữ liệu điểm danh trên LMS cho khóa học này'
+      ? 'LMS chưa có điểm chuyên cần của bạn ở học phần này'
       : 'Khóa học chưa có dữ liệu chuyên cần';
 
   static String get activityChartTitle => isReal

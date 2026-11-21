@@ -26,10 +26,11 @@ class ApiException implements Exception {
       'UNMARKED_REMAINING' => 'Còn sinh viên chưa ghi nhận.',
       'SESSION_CANCELLED' => 'Buổi này đã bị hủy.',
       'NOT_DRAFT' => 'Buổi này không còn ở trạng thái nháp.',
-      'REQUEST_ID_REUSED' => 'Yêu cầu trùng mã. Vui lòng thử lại.',
-      'RETRY' => 'Máy chủ đang xử lý yêu cầu trước. Vui lòng thử lại.',
+      'REQUEST_ID_REUSED' =>
+        'Lần lưu này không còn hợp lệ. Tải lại dữ liệu rồi thử lại.',
+      'RETRY' => 'Yêu cầu trước đang được xử lý. Vui lòng thử lại sau.',
       'APP_ATTENDANCE_NOT_INSTALLED' =>
-        'Máy chủ chưa bật điểm danh trên ứng dụng.',
+        'Điểm danh trên ứng dụng chưa sẵn sàng. Vui lòng thử lại sau.',
       'PORTAL_NOT_LINKED' => 'Tài khoản chưa liên kết với Portal đào tạo.',
       'PORTAL_DISABLED' => 'Chưa kết nối Portal đào tạo.',
       'PORTAL_UNAVAILABLE' =>
@@ -37,8 +38,8 @@ class ApiException implements Exception {
       _ => switch (status) {
         401 => 'Phiên đăng nhập đã hết hạn. Vui lòng quay lại đăng nhập.',
         403 => 'Tài khoản không có quyền truy cập nội dung này.',
-        404 => 'Chưa tìm thấy dữ liệu hoặc chức năng trên máy chủ.',
-        _ => 'Máy chủ chưa xử lý được yêu cầu. Vui lòng thử lại.',
+        404 => 'Không tìm thấy nội dung này. Hãy tải lại danh sách.',
+        _ => 'Chưa xử lý được yêu cầu. Vui lòng thử lại.',
       },
     },
     statusCode: status,

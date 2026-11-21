@@ -83,13 +83,18 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          ClassesTab(api: widget.api, unread: _unread, scope: _scope),
+          ClassesTab(
+            api: widget.api,
+            unread: _unread,
+            scope: _scope,
+            onOpenTab: _select,
+          ),
           if (_visited.contains(1))
             SupportTab(api: widget.api, unread: _unread, scope: _scope)
           else
             const SizedBox.shrink(),
           if (_visited.contains(2))
-            ForecastTab(api: widget.api, unread: _unread)
+            ForecastTab(api: widget.api, unread: _unread, scope: _scope)
           else
             const SizedBox.shrink(),
           if (_visited.contains(3))
@@ -943,7 +948,15 @@ class _NotesPreviewState extends State<_NotesPreview> {
 class ForecastTab extends StatefulWidget {
   final ApiService api;
   final UnreadCounter unread;
-  const ForecastTab({super.key, required this.api, required this.unread});
+
+  /// Lớp đang chọn chung của shell: Dự báo mở sẵn đúng lớp đó (nếu có trong danh sách học phần có điểm).
+  final ValueNotifier<int?>? scope;
+  const ForecastTab({
+    super.key,
+    required this.api,
+    required this.unread,
+    this.scope,
+  });
 
   @override
   State<ForecastTab> createState() => _ForecastTabState();
@@ -967,17 +980,25 @@ class _ForecastTabState extends State<ForecastTab> {
   @override
   void initState() {
     super.initState();
+    _course = widget.scope?.value;
     AppSettings.presentationMode.addListener(_bump);
+    widget.scope?.addListener(_scoped);
   }
 
   @override
   void dispose() {
     AppSettings.presentationMode.removeListener(_bump);
+    widget.scope?.removeListener(_scoped);
     super.dispose();
   }
 
   void _bump() {
     if (mounted) setState(() => _version++);
+  }
+
+  void _scoped() {
+    final v = widget.scope?.value;
+    if (mounted && v != null && v != _course) setState(() => _course = v);
   }
 
   Future<void> _remindGroup(
@@ -1059,7 +1080,11 @@ class _ForecastTabState extends State<ForecastTab> {
                     ),
                   ),
               ],
-              onChanged: (v) => setState(() => _course = v),
+              onChanged: (v) {
+                setState(() => _course = v);
+                // Keep the shared class in step so Lớp tôi dạy / Cần hỗ trợ / Phân tích follow.
+                if (v != null) widget.scope?.value = v;
+              },
             ),
             const SizedBox(height: 12),
             ClassForecastSection(

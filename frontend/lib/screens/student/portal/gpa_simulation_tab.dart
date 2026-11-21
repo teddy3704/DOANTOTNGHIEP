@@ -14,11 +14,18 @@ class GpaSimulationTab extends StatelessWidget {
 
   /// Nằm trong tab GPA dự kiến, dưới phần Học kỳ (cùng một danh sách cuộn).
   final bool embedded;
-  const GpaSimulationTab({super.key, required this.api, this.embedded = false});
+  final Listenable? reload;
+  const GpaSimulationTab({
+    super.key,
+    required this.api,
+    this.embedded = false,
+    this.reload,
+  });
 
   @override
   Widget build(BuildContext context) => PortalView<GpaSimulation>(
     embedded: embedded,
+    reload: reload,
     load: (refresh) => api.getGpaSimulation(refresh: refresh),
     builder: (context, s, refresh) => embedded
         ? GpaSimulationView(sim: s, embedded: true)
@@ -35,14 +42,65 @@ class GpaSimulationView extends StatefulWidget {
   State<GpaSimulationView> createState() => _GpaSimulationViewState();
 }
 
-class _GpaSimulationViewState extends State<GpaSimulationView> {
-  late final GpaSimulator _engine = GpaSimulator.of(widget.sim);
+/// Stable identity of a simulated course: code (or name) plus retake flag, with an occurrence suffix for
+/// duplicates. Choices are keyed by it, never by list position, so refresh/reorder/removal cannot move a
+/// chosen grade to another course.
+List<String> simCourseKeys(List<SimCourse> courses) {
+  final seen = <String, int>{};
+  return [
+    for (final c in courses)
+      () {
+        final base =
+            '${(c.code?.trim().isNotEmpty ?? false) ? c.code!.trim() : 'name:${c.name.trim()}'}'
+            '${c.improvement ? '|retake' : ''}';
+        final n = seen[base] = (seen[base] ?? 0) + 1;
+        return n == 1 ? base : '$base#$n';
+      }(),
+  ];
+}
 
-  /// course index → chosen letter; LMS courses start at their forecast.
-  late final Map<int, String> _chosen = {
-    for (var i = 0; i < widget.sim.courses.length; i++)
-      if (widget.sim.courses[i].forecastLetter != null)
-        i: widget.sim.courses[i].forecastLetter!,
+class _GpaSimulationViewState extends State<GpaSimulationView> {
+  late GpaSimulator _engine;
+  late List<String> _keys;
+
+  /// course key → chosen letter. Untouched courses follow the latest LMS forecast.
+  final Map<String, String> _chosenByKey = {};
+
+  /// Courses the student changed (including cleared); kept across refreshes.
+  final Set<String> _touched = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(covariant GpaSimulationView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.sim, widget.sim)) _sync();
+  }
+
+  void _sync() {
+    final s = widget.sim;
+    _engine = GpaSimulator.of(s);
+    _keys = simCourseKeys(s.courses);
+    final previous = Map.of(_chosenByKey);
+    _chosenByKey.clear();
+    for (var i = 0; i < s.courses.length; i++) {
+      final key = _keys[i];
+      final value = _touched.contains(key)
+          ? previous[key]
+          : s.courses[i].forecastLetter;
+      if (value != null) _chosenByKey[key] = value;
+    }
+    _touched.retainAll(_keys);
+  }
+
+  /// Index view of the choices for the current list (computed, never stored).
+  Map<int, String> get _chosen => {
+    for (var i = 0; i < _keys.length; i++)
+      if (_chosenByKey[_keys[i]] != null) i: _chosenByKey[_keys[i]]!,
   };
 
   String _sentence(SimulationResult r) {
@@ -88,14 +146,15 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
   @override
   Widget build(BuildContext context) {
     final s = widget.sim;
+    final chosen = _chosen;
     final r = _engine.simulate(
       [
-        for (final e in _chosen.entries)
+        for (final e in chosen.entries)
           if (!s.courses[e.key].improvement)
             (s.courses[e.key].credits, e.value),
       ],
       improvements: [
-        for (final e in _chosen.entries)
+        for (final e in chosen.entries)
           if (s.courses[e.key].improvement)
             (
               s.courses[e.key].credits,
@@ -154,19 +213,25 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
         SectionHeader(
           'Nếu tôi được… (${s.courses.length} học phần)',
           action: _chosen.isEmpty ? null : 'Xóa giả định',
-          onAction: _chosen.isEmpty ? null : () => setState(_chosen.clear),
+          onAction: _chosen.isEmpty
+              ? null
+              : () => setState(() {
+                  _touched.addAll(_keys);
+                  _chosenByKey.clear();
+                }),
         ),
         if (s.courses.isEmpty) const EmptyState('Không còn học phần nào'),
         for (var i = 0; i < s.courses.length; i++)
           _CoursePicker(
             course: s.courses[i],
             letters: [for (final g in s.conversion) g.letter],
-            value: _chosen[i],
+            value: _chosenByKey[_keys[i]],
             onChanged: (v) => setState(() {
+              _touched.add(_keys[i]);
               if (v == null) {
-                _chosen.remove(i);
+                _chosenByKey.remove(_keys[i]);
               } else {
-                _chosen[i] = v;
+                _chosenByKey[_keys[i]] = v;
               }
             }),
           ),

@@ -4,10 +4,9 @@ import '../core/data_profile.dart';
 import '../models/portal.dart';
 import '../services/api_exception.dart';
 import '../services/api_service.dart';
-import '../widgets/learning_widgets.dart';
 import '../widgets/portal_widgets.dart';
 
-/// V3-P7: where the data comes from, which fields are used or deliberately not used.
+/// Data sources and account links, with details grouped for small screens.
 class PortalSourcesScreen extends StatelessWidget {
   final ApiService api;
   final bool teacher;
@@ -25,6 +24,7 @@ class PortalSourcesScreen extends StatelessWidget {
       builder: (context, s, refresh) => RefreshIndicator(
         onRefresh: refresh,
         child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
             Card(
@@ -33,7 +33,7 @@ class PortalSourcesScreen extends StatelessWidget {
                   _SourceTile(
                     icon: Icons.school_outlined,
                     title: 'LMS Moodle',
-                    subtitle: 'Hoạt động, bài nộp, quiz, chuyên cần',
+                    subtitle: 'Hoạt động học tập, bài nộp, bài kiểm tra và chuyên cần',
                     status: s.lmsStatus,
                   ),
                   const Divider(height: 1),
@@ -41,27 +41,32 @@ class PortalSourcesScreen extends StatelessWidget {
                     icon: Icons.account_balance_outlined,
                     title: 'Portal đào tạo',
                     subtitle: [
-                      'Bảng điểm, CTĐT, rèn luyện, quyết định',
+                      'Bảng điểm, chương trình đào tạo, rèn luyện và quyết định',
                       if (s.lastSuccess != null)
                         'Cập nhật ${_time(s.lastSuccess!)}',
-                      'Lưu tạm ${s.cacheMinutes} phút, không lưu vào CSDL',
+                      if (!s.linked) 'Tài khoản chưa liên kết với Portal',
                     ].join('\n'),
                     status: s.portalStatus,
                   ),
                 ],
               ),
             ),
-            if (s.provider.isNotEmpty)
+            // Simulated Portal data must say so (never presented as verified results).
+            if (_simulated(s.provider))
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: Text(
-                  s.provider,
+                  'Dữ liệu Portal đang dùng là dữ liệu mô phỏng, không phải kết quả chính thức. '
+                  'Xem kết quả chính thức trên Portal đào tạo.',
+                  key: const Key('portal-simulated'),
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ),
-            const SectionHeader('Dữ liệu ứng dụng sử dụng'),
             Card(
-              child: Column(
+              child: ExpansionTile(
+                key: const Key('source-used'),
+                title: const Text('Dữ liệu dùng cho học tập'),
+                subtitle: Text('${s.used.length} nhóm thông tin'),
                 children: [
                   for (final (source, fields) in s.used)
                     ListTile(
@@ -73,9 +78,11 @@ class PortalSourcesScreen extends StatelessWidget {
                 ],
               ),
             ),
-            const SectionHeader('Không sử dụng'),
             Card(
-              child: Column(
+              child: ExpansionTile(
+                key: const Key('source-not-used'),
+                title: const Text('Thông tin không sử dụng'),
+                subtitle: Text('${s.notUsed.length} nhóm thông tin'),
                 children: [
                   for (final (fields, reason) in s.notUsed)
                     ListTile(
@@ -84,18 +91,20 @@ class PortalSourcesScreen extends StatelessWidget {
                         Icons.block,
                         color: Theme.of(context).colorScheme.error,
                       ),
-                      title: Text(fields),
+                      title: Text(fields.replaceAll('Các trường tiếng Anh (*_Eng)', 'Bản dịch tiếng Anh')),
                       subtitle: Text(reason),
                     ),
                 ],
               ),
             ),
             if (s.courseMappings.isNotEmpty || s.advisorClasses.isNotEmpty) ...[
-              SectionHeader(
-                s.demoMapping ? 'Liên kết (ánh xạ demo)' : 'Liên kết',
-              ),
               Card(
-                child: Column(
+                child: ExpansionTile(
+                  key: const Key('source-links'),
+                  title: const Text('Học phần và lớp đã liên kết'),
+                  subtitle: Text(s.demoMapping
+                      ? 'Liên kết mô phỏng, cần đối chiếu'
+                      : '${s.courseMappings.length} học phần · ${s.advisorClasses.length} lớp cố vấn'),
                   children: [
                     for (final c in s.advisorClasses)
                       ListTile(
@@ -120,8 +129,16 @@ class PortalSourcesScreen extends StatelessWidget {
     ),
   );
 
-  static String _time(DateTime t) =>
-      '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} ${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}';
+  static bool _simulated(String provider) {
+    final text = provider.toLowerCase();
+    return text.contains('mô phỏng') || text.contains('demo');
+  }
+
+  static String _time(DateTime timestamp) {
+    final t = timestamp.toLocal();
+    return '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')} '
+        '${t.day.toString().padLeft(2, '0')}/${t.month.toString().padLeft(2, '0')}/${t.year}';
+  }
 }
 
 class _SourceTile extends StatelessWidget {
@@ -139,18 +156,22 @@ class _SourceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, color) = switch (status) {
-      'UP' => ('Hoạt động', Colors.green.shade700),
-      'DOWN' => ('Mất kết nối', Theme.of(context).colorScheme.error),
+      'UP' => ('Sẵn sàng', Colors.green.shade700),
+      'DOWN' => ('Tạm thời gián đoạn', Theme.of(context).colorScheme.error),
       _ => ('Chưa kết nối', Theme.of(context).colorScheme.outline),
     };
     return ListTile(
       leading: Icon(icon),
       title: Text(title),
-      subtitle: Text(subtitle),
-      isThreeLine: subtitle.contains('\n'),
-      trailing: Chip(
-        label: Text(label, style: TextStyle(color: color)),
-        side: BorderSide(color: color),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(subtitle),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(label, style: TextStyle(color: color, fontWeight: FontWeight.w600)),
+          ),
+        ],
       ),
     );
   }

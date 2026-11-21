@@ -1,4 +1,4 @@
-[CmdletBinding()]
+﻿[CmdletBinding()]
 param(
     [string]$RunLabel = ('v3-' + (Get-Date -Format 'yyyyMMdd-HHmmss')),
     # Giảng viên của hành trình chính: số thứ tự trong thư mục đáp án (gv-*-courses.json, ngoài Git).
@@ -6,7 +6,9 @@ param(
     # Đăng nhập UI và đối chiếu số tổng cho MỌI giảng viên trong thư mục đáp án.
     [switch]$AllTeachers,
     [string]$ExpectedDir = 'D:\DLU-LMS\RealData\doi-chieu-20-11',
-    [string]$Serial = 'emulator-5554'
+    [string]$Serial = 'emulator-5554',
+    # Chỉ chạy các kịch bản này (chẩn đoán); lượt nghiệm thu không dùng.
+    [string[]]$Only = @()
 )
 $ErrorActionPreference = 'Stop'
 # 21/11 — E2E bản gọn trên emulator, dữ liệu real_v3 (cụm thử 55499), backend chạy -AttendanceTestData.
@@ -62,12 +64,23 @@ function Timed([string]$what, [scriptblock]$act, [string]$ready, [int]$timeout =
     if (-not $n) { throw "TIMEOUT ${timeout}s: $what" }
     $timings.Add([pscustomobject]@{ step = $what; ms = [int]$sw.Elapsed.TotalMilliseconds }); return $n
 }
-function Nav([int]$i) { (Get-UiNodes | Where-Object { $_.Y -gt 2150 -and $_.Clickable } | Sort-Object X)[$i] }
+# Ô tìm học phần: hint không có trong cây UI và nút EditText phủ cả khối đầu trang (gồm chip lọc), nên chạm phần trên của nút.
+function Tap-Search { $e = @(Get-UiNodes | Where-Object Editable)[0]; if (-not $e) { throw 'UI_NOT_FOUND: ô tìm' }; Tap-Xy $e.X ([int]($e.Y - $e.H / 2 + 60)); Start-Sleep -Milliseconds 600 }
+# Thanh điều hướng: thử lại vài lần (một lần dump UI có thể rỗng khi đang chuyển cảnh).
+function Nav([int]$i) {
+    for ($k = 0; $k -lt 5; $k++) {
+        $n = @(Get-UiNodes | Where-Object { $_.Y -gt 2150 -and $_.Clickable -and $_.Label -match 'Thẻ \d+ trong \d+' } | Sort-Object X)
+        if ($n.Count -gt $i) { return $n[$i] }
+        Start-Sleep -Milliseconds 600
+    }
+    return $null
+}
 function Scenario([string]$id, [scriptblock]$body) {
+    if ($Only -and $id -notin $Only) { return }
     Write-Host "[$id]" -ForegroundColor Cyan
     try { & $body; $results[$id] = 'PASS'; Write-Host '  PASS' -ForegroundColor Green }
     catch {
-        $results[$id] = 'FAIL'; $notes[$id] = $_.Exception.Message
+        $results[$id] = 'FAIL'; $notes[$id] = $_.Exception.Message + ' @ ' + (($_.ScriptStackTrace -split "`n")[0])
         Write-Host "  FAIL: $($_.Exception.Message)" -ForegroundColor Red
         try { Save-Screen (Join-Path $out "$id-fail.png") } catch { }
     }
@@ -79,12 +92,17 @@ function Restart-App {
     Assert ([bool]$n) 'app started'
 }
 function Sign-Out {
-    $acc = @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)
-    if ($acc.Count -eq 0) { return }
-    $opened = $false
+    # Trang tài khoản: GV có "Giao diện"; SV có các nhóm (Đăng xuất ở cuối trang). Có thể đang đứng sẵn ở đó.
+    $page = '^Đăng xuất$|Giao diện|^Cài đặt$|^Trợ giúp$'
+    $opened = [bool](Find-Ui $page)
+    for ($k = 0; $k -lt 3 -and -not $opened -and @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable).Count -eq 0; $k++) {
+        Back; Start-Sleep 1
+    }
     for ($t = 1; $t -le 3 -and -not $opened; $t++) {
-        Tap-Node (@(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)[0])
-        $opened = [bool](Wait-Ui '^Đăng xuất$|Giao diện' 8)
+        $acc = @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable)
+        if ($acc.Count -eq 0) { return }
+        Tap-Node $acc[0]
+        $opened = [bool](Wait-Ui $page 8)
     }
     Assert $opened 'trang tài khoản mở'
     if (-not (Find-Ui '^Đăng xuất$' -Clickable)) { Scroll-To '^Đăng xuất$' | Out-Null }
@@ -94,7 +112,12 @@ function Sign-Out {
 }
 function Sign-In([string]$login, [string]$ready, [string]$what) {
     if (-not (Find-Ui '^Đăng nhập$' -Clickable)) { Sign-Out }
-    $ed = @(Get-UiNodes | Where-Object Editable)
+    # Bản debug khởi động nguội chậm: chờ đủ hai ô nhập trước khi gõ (không chạm vào khoảng trống).
+    $ed = @()
+    for ($w = 0; $w -lt 20 -and $ed.Count -lt 2; $w++) {
+        $ed = @(Get-UiNodes | Where-Object Editable)
+        if ($ed.Count -lt 2) { Start-Sleep 1 }
+    }
     Assert ($ed.Count -ge 2) 'two input fields on sign-in'
     $typed = $false
     for ($t = 1; $t -le 3 -and -not $typed; $t++) {
@@ -103,6 +126,14 @@ function Sign-In([string]$login, [string]$ready, [string]$what) {
         $typed = ($ed[0].Label -replace '^.*\| ', '').Trim() -eq $login
     }
     Assert $typed 'login field holds the account'
+    # With the keyboard up the password field can scroll out of the UI tree: hide it and look again.
+    Hide-Keyboard; Start-Sleep -Milliseconds 500
+    for ($w = 0; $w -lt 10; $w++) {
+        $ed = @(Get-UiNodes | Where-Object Editable)
+        if ($ed.Count -ge 2) { break }
+        Start-Sleep -Milliseconds 500
+    }
+    Assert ($ed.Count -ge 2) 'password field visible'
     Tap-Node $ed[1]; Start-Sleep -Milliseconds 300; Clear-Field; Send-Text $env:DLU_TEST_PASSWORD
     Hide-Keyboard; Start-Sleep -Milliseconds 600
     Timed $what { Tap-Ui '^Đăng nhập$' 10 -Clickable | Out-Null } "$ready|^Bỏ qua$" 60 | Out-Null
@@ -175,7 +206,7 @@ Scenario 'G3-ghi-luu-chot' {
     Tap-Ui '^Chốt$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui 'Còn \d+ sinh viên chưa ghi nhận' 15)) 'hỏi rõ số còn chưa ghi nhận'
     Shot 'G3-hoi-chot'
-    Tap-Ui 'Chốt, giữ chưa ghi nhận' 10 -Clickable | Out-Null
+    Start-Sleep 1; Tap-Ui 'Chốt, giữ chưa ghi nhận' 20 -Clickable | Out-Null
     Assert ([bool](Wait-Ui '^Đã chốt' 20)) 'trạng thái Đã chốt'
     $d = Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)?limit=5&status=UNMARKED" $state.gv
     Assert ($d.session.status -eq 'FINAL') 'API FINAL'
@@ -228,13 +259,41 @@ Scenario 'S1-sinh-vien-luong-chinh' {
     $state.svCode = $sv.student_code; $state.svStatus = $sv.status
     Sign-In $sv.student_code 'Tổng quan' 'SV đăng nhập'
     $state.sv = Login-Api $sv.student_code
+    Assert ([bool](Wait-Ui '^Việc ưu tiên$' 30)) 'Tổng quan có Việc ưu tiên'
     Timed 'Học phần' { Tap-Node (Nav 1) } 'học phần$' 40 | Out-Null
+    # Tìm không dấu: gõ ASCII, không có kết quả thì nói rõ và xóa được bộ lọc.
+    Tap-Search
+    Send-Text 'zzqx'; Hide-Keyboard; Start-Sleep 1
+    Assert ([bool](Wait-Ui '^Không tìm thấy học phần phù hợp' 10)) 'không có kết quả: nói rõ do bộ lọc'
+    Tap-Ui '^Xóa bộ lọc$' 10 -Clickable | Out-Null
+    Assert ([bool](Wait-Ui '(^|\s)\d+ học phần' 10)) 'xóa bộ lọc: hiện lại danh sách'
     Shot 'S1-hoc-phan'
-    Timed 'Việc cần làm' { Tap-Node (Nav 2) } 'Tất cả|Quá hạn|Không có' 40 | Out-Null
+    Timed 'Việc cần làm' { Tap-Node (Nav 2) } '^\d+ việc$|Chưa có việc' 40 | Out-Null
     Shot 'S1-viec-can-lam'
     Timed 'Điểm cần đạt' { Tap-Node (Nav 3) } 'Điểm cần đạt' 40 | Out-Null
-    Timed 'GPA dự kiến' { Tap-Node (Nav 4) } 'GPA dự kiến' 40 | Out-Null
+    Timed 'Học vụ' { Tap-Node (Nav 4) } '^Học vụ$' 40 | Out-Null
+    foreach ($entry in @('Bảng điểm', 'Chương trình đào tạo', 'Rèn luyện', 'Quyết định học vụ')) {
+        Tap-Ui ("^" + [regex]::Escape($entry) + "(\s|$)") 10 -Clickable | Out-Null
+        Assert ([bool](Wait-Ui ("^" + [regex]::Escape($entry) + "$") 10)) "mở $entry"
+        Start-Sleep 2; Back; Start-Sleep 1
+        Assert ([bool](Wait-Ui '^Học vụ$' 10)) "quay lại từ $entry"
+    }
     Shot 'S1-gpa'
+    # Công cụ học tập: lối tắt trên Tổng quan → màn chung → Điểm danh (mọi lớp, hai nguồn).
+    Tap-Node (Nav 0); Start-Sleep 2
+    $n = Scroll-To '^Công cụ học tập'
+    Assert ([bool](Find-Ui '^Lịch hạn nộp')) 'lối tắt Lịch hạn nộp trên Tổng quan'
+    Tap-Node (@(Find-Ui '^Tất cả$' -Clickable)[-1]); Start-Sleep 2
+    Assert ([bool](Wait-Ui '^Lập kế hoạch$' 10)) 'màn Công cụ học tập theo nhóm'
+    $n = Scroll-To '^Điểm danh '
+    Tap-Node (@(Find-Ui '^Điểm danh ' -Clickable)[0])
+    Assert ([bool](Wait-Ui 'Ứng dụng: ' 30)) 'màn Điểm danh liệt kê các lớp có dữ liệu'
+    Shot 'S1-diem-danh'
+    Back; Start-Sleep 1; Back; Start-Sleep 1
+    # Cá nhân: tài khoản, cài đặt, trợ giúp (có lối vào Công cụ học tập).
+    Tap-Node (@(Find-Ui '^Cá nhân$' -Clickable)[0])
+    Assert ([bool](Wait-Ui '^Công cụ học tập' 10)) 'Cá nhân có lối vào Công cụ học tập'
+    Back; Start-Sleep 1
 }
 
 Scenario 'S2-sinh-vien-diem-danh' {
@@ -248,11 +307,15 @@ Scenario 'S2-sinh-vien-diem-danh' {
     Assert ($tg -eq 403) 'SV gọi API GV → 403'
     Tap-Node (Nav 1); Start-Sleep 2
     $word = ($state.cls.courseName -split '\s+')[0]
-    $n = Scroll-To ("^" + [regex]::Escape($word))
-    Tap-Node (@(Find-Ui ("^" + [regex]::Escape($word)) -Clickable)[0]); Start-Sleep 3
+    # Tìm bằng chữ không dấu (bàn phím ADB chỉ gõ ASCII): kiểm luôn tìm không dấu trên dữ liệu thật.
+    $ascii = (($state.cls.courseName -split '\s+' | Select-Object -First 2) -join ' ').Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '' -replace 'đ', 'd' -replace 'Đ', 'D'
+    Tap-Search
+    Clear-Field; Send-Text $ascii; Hide-Keyboard; Start-Sleep 2
+    Tap-Node (@(Find-Ui ("^" + [regex]::Escape($word)) -Clickable | Where-Object { -not $_.Editable })[0]); Start-Sleep 3
     Tap-Ui '^Chuyên cần|^Điểm chuyên cần' 15 | Out-Null
     $label = @{ PRESENT = 'Có mặt'; LATE = 'Đi trễ'; EXCUSED = 'Vắng có phép'; ABSENT = 'Vắng' }[$state.svStatus]
-    Assert ([bool](Wait-Ui 'Trên ứng dụng' 30)) 'phần điểm danh trên ứng dụng'
+    Assert ([bool](Wait-Ui 'Chuyên cần trên LMS' 30)) 'nguồn LMS có khối riêng'
+    Assert ([bool](Wait-Ui 'Điểm danh trên ứng dụng' 30)) 'nguồn ứng dụng có khối riêng'
     Assert ([bool](Wait-Ui "(^|\s|\| )$label$" 10)) 'buổi hiện đúng trạng thái của mình'
     Shot 'S2-chuyen-can'
     Back; Start-Sleep 1
@@ -283,3 +346,9 @@ $meta | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'resu
 $pass = @($results.Values | Where-Object { $_ -eq 'PASS' }).Count
 Write-Host ("E2E {0}: {1}/{2} PASS · APK {3} · runner {4}" -f $RunLabel, $pass, $results.Count, $apkSha.Substring(0, 8), $meta.runnerCommit)
 $timings | Format-Table -AutoSize | Out-String
+# A run with any non-PASS scenario (or no scenario at all) must not look green to a caller.
+if ($results.Count -eq 0 -or $pass -ne $results.Count) {
+    Write-Host ("E2E {0}: FAIL ({1} không đạt)" -f $RunLabel, ($results.Count - $pass)) -ForegroundColor Red
+    exit 1
+}
+exit 0

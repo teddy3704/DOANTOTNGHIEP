@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 
 import '../../models/student_course.dart';
 import '../../models/student_course_detail.dart';
+import '../../models/teaching.dart';
 import '../../services/api_service.dart';
-import '../gon/attendance_gon.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 import 'student_reflection_screen.dart';
@@ -95,10 +95,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
               },
               children: (data) => _grades(data.grades, data.categories),
             ),
-            AsyncTab<StudentAttendance?>(
-              load: () => _api.getStudentAttendance(courseId: course.courseId),
-              children: _attendance,
-            ),
+            _CourseAttendanceTab(api: _api, courseId: course.courseId),
           ],
         ),
       ),
@@ -108,7 +105,10 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
   Widget _overview() => AsyncTab<List<Object>>(
     load: () => Future.wait<Object>([
       _api.getStudentTasks(courseId: course.courseId),
-      _api.getContinueLearning(courseId: course.courseId),
+      // "Tiếp tục học" is optional: its failure must not hide the tasks and the rest of the overview.
+      _api
+          .getContinueLearning(courseId: course.courseId)
+          .catchError((Object _) => <StudentLearningItem>[]),
     ]),
     leading: [
       Builder(
@@ -125,7 +125,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
         title: DemoDisplayNames.course(course.courseName),
         children: [
           DetailLine(
-            'Mã khóa học',
+            'Mã học phần',
             course.courseShortname ?? 'Chưa có dữ liệu',
           ),
           DetailLine(
@@ -158,10 +158,12 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
       final overdue = tasks.where((task) => task.isOverdue(now)).length;
       return [
         const SizedBox(height: 16),
-        Row(
+        const SectionHeader('Học tập cá nhân'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
           children: [
-            Expanded(
-              child: OutlinedButton.icon(
+            OutlinedButton.icon(
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -175,12 +177,9 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                   );
                 },
                 icon: const Icon(Icons.book),
-                label: const Text('Nhật ký'),
-              ),
+                label: const Text('Nhật ký học tập'),
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: FilledButton.tonalIcon(
+            FilledButton.tonalIcon(
                 onPressed: () {
                   Navigator.push(
                     context,
@@ -194,8 +193,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                   );
                 },
                 icon: const Icon(Icons.style),
-                label: const Text('Flashcards'),
-              ),
+                label: const Text('Thẻ ôn tập'),
             ),
           ],
         ),
@@ -211,12 +209,6 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
             ),
           ),
         ],
-        StudyRecommendationsSection(
-          api: _api,
-          courseId: course.courseId,
-          courseName: course.courseName,
-        ),
-        PeerComparisonCard(api: _api, courseId: course.courseId),
         const SectionHeader('Việc sắp tới'),
         ...StudentTask.sorted(
           tasks.where((task) => task.isPending).toList(),
@@ -228,7 +220,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
             DetailLine('Chưa hoàn thành', '$pending'),
             DetailLine('Đã quá hạn', '$overdue'),
             if (pending == 0)
-              const Text('Bạn không có việc đang chờ trong khóa học này.'),
+              const Text('Bạn không có việc đang chờ trong học phần này.'),
             Builder(
               builder: (context) => FilledButton.icon(
                 onPressed: () => DefaultTabController.of(context).animateTo(2),
@@ -238,42 +230,80 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
             ),
           ],
         ),
+        StudyRecommendationsSection(
+          api: _api,
+          courseId: course.courseId,
+          courseName: course.courseName,
+        ),
+        PeerComparisonCard(api: _api, courseId: course.courseId),
       ];
     },
   );
 
   List<Widget> _learningItems(List<StudentLearningItem> items) {
     if (items.isEmpty) {
-      return [const DetailCard(title: 'Khóa học chưa có nội dung học')];
+      return [const EmptyState('Học phần chưa có nội dung trên LMS')];
     }
     final groups = <(int?, String?), List<StudentLearningItem>>{};
-    final ordered = [...items]
-      ..sort(
-        (a, b) => (a.sectionNumber ?? 2147483647).compareTo(
-          b.sectionNumber ?? 2147483647,
-        ),
-      );
+    // Stable: same section keeps the server order (List.sort is not stable).
+    final indexed = items.indexed.toList()
+      ..sort((a, b) {
+        final bySection = (a.$2.sectionNumber ?? 2147483647).compareTo(
+          b.$2.sectionNumber ?? 2147483647,
+        );
+        return bySection != 0 ? bySection : a.$1.compareTo(b.$1);
+      });
+    final ordered = [for (final e in indexed) e.$2];
     for (final item in ordered) {
       groups
           .putIfAbsent((item.sectionNumber, item.sectionName), () => [])
           .add(item);
     }
     return [
-      for (final section in groups.values) ...[
-        SectionHeader(section.first.sectionTitle),
-        ...section.map(ActivityCard.new),
-      ],
+      for (final (i, entry) in groups.entries.indexed)
+        _CourseSection(
+          key: PageStorageKey('content-${course.courseId}-${entry.key}'),
+          title: entry.value.first.sectionTitle,
+          summary: '${entry.value.length} hoạt động',
+          initiallyExpanded: i == 0,
+          children: [
+            for (final item in entry.value)
+              ActivityCard(item, showCourse: false),
+          ],
+        ),
     ];
   }
 
   List<Widget> _tasks(List<StudentTask> tasks) {
     if (tasks.isEmpty) {
-      return [const EmptyState('Khóa học chưa có việc cần làm')];
+      return [const EmptyState('Học phần chưa có việc cần làm')];
     }
-    return StudentTask.sorted(
-      tasks,
-      DateTime.now(),
-    ).map((t) => TaskCard(t, showCourse: false)).toList();
+    final now = DateTime.now();
+    final ordered = StudentTask.sorted(tasks, now);
+    final groups = <String, List<StudentTask>>{
+      'Đã quá hạn': ordered.where((t) => t.isOverdue(now)).toList(),
+      'Sắp đến hạn': ordered.where((t) => t.isDueSoon(now)).toList(),
+      'Việc khác cần làm': ordered
+          .where((t) => t.isPending && !t.isOverdue(now) && !t.isDueSoon(now))
+          .toList(),
+      'Chưa có trạng thái': ordered
+          .where((t) => !t.isPending && !t.isDone && !t.isOverdue(now))
+          .toList(),
+      'Đã hoàn thành': ordered.where((t) => t.isDone).toList(),
+    };
+    return [
+      for (final group in groups.entries)
+        if (group.value.isNotEmpty)
+          _CourseSection(
+            key: PageStorageKey('tasks-${course.courseId}-${group.key}'),
+            title: group.key,
+            summary: '${group.value.length} việc',
+            initiallyExpanded: group.key != 'Đã hoàn thành',
+            children: group.value
+                .map((task) => TaskCard(task, showCourse: false))
+                .toList(),
+          ),
+    ];
   }
 
   List<Widget> _grades(
@@ -329,68 +359,214 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
             category?.name ??
             (entry.value.isNotEmpty ? entry.value.first.categoryName : null) ??
             'Điểm hoạt động';
-        return DetailCard(
+        final details = <Widget>[
+          if (category?.averagePercentage != null) ...[
+            Text(
+              'Trung bình các hoạt động đã chấm',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 4),
+            Text(
+              formatPercentageVi(category!.averagePercentage),
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+          ],
+          if (category?.gradedCount != null && category?.totalCount != null)
+            DetailLine(
+              'Hoạt động đã chấm',
+              '${category!.gradedCount} / ${category.totalCount}',
+            ),
+          if (entry.value.isEmpty) const Text('Chưa có điểm từng hoạt động'),
+          for (final grade in entry.value) ...[
+            const Divider(height: 24),
+            Text(
+              DemoDisplayNames.activity(grade.name),
+              style: Theme.of(context).textTheme.titleSmall,
+            ),
+            const SizedBox(height: 8),
+            Text(
+              grade.scoreLabel,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 4),
+            Wrap(children: [StatusChip(grade.gradingStatus)]),
+            if (grade.feedback?.trim().isNotEmpty == true)
+              DetailLine('Nhận xét', grade.feedback!),
+          ],
+        ];
+        return _CourseSection(
+          key: PageStorageKey('grades-${course.courseId}-${entry.key}'),
           title: gradeCategoryLabel(title),
+          summary: '${entry.value.where((grade) => grade.isGraded).length}'
+              ' / ${entry.value.length} hoạt động đã có điểm',
+          initiallyExpanded: groups.length == 1 && entry.value.length <= 5,
           children: [
-            if (category?.averagePercentage != null) ...[
-              Text(
-                'Trung bình các hoạt động đã chấm',
-                style: Theme.of(context).textTheme.bodySmall,
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: details,
+                ),
               ),
-              const SizedBox(height: 4),
-              Text(
-                formatPercentageVi(category!.averagePercentage),
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-            ],
-            if (category?.gradedCount != null && category?.totalCount != null)
-              DetailLine(
-                'Hoạt động đã chấm',
-                '${category!.gradedCount} / ${category.totalCount}',
-              ),
-            if (entry.value.isEmpty) const Text('Chưa có điểm từng hoạt động'),
-            for (final grade in entry.value) ...[
-              const Divider(height: 24),
-              Text(
-                DemoDisplayNames.activity(grade.name),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                grade.scoreLabel,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 4),
-              Wrap(children: [StatusChip(grade.gradingStatus)]),
-              if (grade.feedback?.trim().isNotEmpty == true)
-                DetailLine('Nhận xét', grade.feedback!),
-            ],
+            ),
           ],
         );
       }),
     ];
   }
 
-  /// 21/11: hai nguồn tách biệt: LMS (chỉ đọc, như trước) rồi điểm danh trên ứng dụng (buổi đã chốt của chính mình).
-  List<Widget> _attendance(StudentAttendance? data) => [
-    ..._lmsAttendance(data),
-    MyCourseAttendanceView(
-      api: _api,
-      courseId: course.courseId,
-      showLms: false,
-    ),
-  ];
+}
+
+/// Collapsing a section keeps its contents reachable without a long mobile page.
+class _CourseSection extends StatelessWidget {
+  final String title, summary;
+  final bool initiallyExpanded;
+  final List<Widget> children;
+  const _CourseSection({
+    super.key,
+    required this.title,
+    required this.summary,
+    required this.children,
+    this.initiallyExpanded = false,
+  });
+
+  /// A section heading row (no outer card) so item cards are not nested in another frame.
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      ExpansionTile(
+        title: Text(
+          title,
+          style: Theme.of(context).textTheme.titleMedium,
+        ),
+        subtitle: Text(summary),
+        initiallyExpanded: initiallyExpanded,
+        tilePadding: const EdgeInsets.symmetric(horizontal: 4),
+        expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        children: children,
+      ),
+      const Divider(),
+    ],
+  );
+}
+
+class _CourseAttendanceTab extends StatefulWidget {
+  final ApiService api;
+  final int courseId;
+  const _CourseAttendanceTab({required this.api, required this.courseId});
+
+  @override
+  State<_CourseAttendanceTab> createState() => _CourseAttendanceTabState();
+}
+
+class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
+    with AutomaticKeepAliveClientMixin {
+  late Future<StudentAttendance?> _lms;
+  late Future<MyAttendance> _app;
+
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    _lms = widget.api.getStudentAttendance(courseId: widget.courseId);
+    _app = widget.api.getMyAttendance();
+  }
+
+  Future<void> _refresh({bool lms = true, bool app = true}) async {
+    setState(() {
+      if (lms) _lms = widget.api.getStudentAttendance(courseId: widget.courseId);
+      if (app) _app = widget.api.getMyAttendance();
+    });
+    // Each FutureBuilder reports its own error; the other source remains usable.
+    await Future.wait([
+      if (lms) _lms.then<void>((_) {}, onError: (Object _) {}),
+      if (app) _app.then<void>((_) {}, onError: (Object _) {}),
+    ]);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: CourseTabList(
+        children: [
+          _source<StudentAttendance?>(
+            id: 'lms',
+            title: 'Chuyên cần trên LMS',
+            future: _lms,
+            refresh: () => _refresh(app: false),
+            children: _lmsAttendance,
+          ),
+          _source<MyAttendance>(
+            id: 'app',
+            title: 'Điểm danh trên ứng dụng',
+            future: _app,
+            refresh: () => _refresh(lms: false),
+            children: _appAttendance,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _source<T>({
+    required String id,
+    required String title,
+    required Future<T> future,
+    required VoidCallback refresh,
+    required List<Widget> Function(T) children,
+  }) => FutureBuilder<T>(
+    future: future,
+    builder: (context, snapshot) {
+      final loading = snapshot.connectionState != ConnectionState.done;
+      return DetailCard(
+        key: Key('attendance-source-$id'),
+        title: title,
+        trailing: IconButton(
+          key: Key('attendance-refresh-$id'),
+          tooltip: 'Cập nhật $title',
+          onPressed: loading ? null : refresh,
+          icon: const Icon(Icons.refresh),
+        ),
+        children: [
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (snapshot.hasError) ...[
+            Text('Chưa tải được ${title.toLowerCase()}. Vui lòng thử lại.'),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                key: Key('attendance-retry-$id'),
+                onPressed: refresh,
+                icon: const Icon(Icons.refresh),
+                label: const Text('Thử lại'),
+              ),
+            ),
+          ] else
+            ...children(snapshot.data as T),
+        ],
+      );
+    },
+  );
 
   List<Widget> _lmsAttendance(StudentAttendance? data) => data == null
-      ? [DetailCard(title: DataProfile.noAttendanceForCourse)]
+      ? [Text(DataProfile.noAttendanceForCourse)]
       : [
-          DetailCard(
-            title: DataProfile.attendance,
-            children: [
               DetailLine(
                 DataProfile.attendanceRate,
                 detailValue(data.percentage, suffix: '%'),
               ),
+              if (DataProfile.isReal)
+                const Text('Điểm chuyên cần từ LMS; không phải tỷ lệ có mặt theo buổi.'),
               // Real export: no session tables, so no per-session breakdown is shown.
               if (!DataProfile.isReal) ...[
                 DetailLine('Tổng số buổi', detailValue(data.totalSessions)),
@@ -400,7 +576,61 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
                   DetailLine('Có phép', detailValue(data.excused)),
                 DetailLine('Vắng', detailValue(data.absent)),
               ],
-            ],
-          ),
         ];
+
+  List<Widget> _appAttendance(MyAttendance data) {
+    if (!data.appAvailable) {
+      return [const Text('Điểm danh trên ứng dụng hiện chưa khả dụng.')];
+    }
+    final courseAttendance = data.forCourse(widget.courseId);
+    final stats = courseAttendance?.stats;
+    final sessions = courseAttendance?.sessions ?? const <MySession>[];
+    return [
+      if (data.testData)
+        const Text('Dữ liệu điểm danh thử nghiệm, chưa dùng để đánh giá.'),
+      Container(
+        key: const Key('my-attendance-app'),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (sessions.isEmpty)
+              const Text('Chưa có buổi đã chốt cho học phần này.')
+            else if (stats == null)
+              const Text('Chưa có thống kê chuyên cần. Bạn vẫn có thể xem từng buổi bên dưới.')
+            else ...[
+              DetailLine('Tỷ lệ có mặt', detailValue(stats.rate, suffix: '%')),
+              DetailLine('Buổi đã chốt được tính', '${stats.countedSessions}'),
+              Text('Có mặt ${stats.present} · Đi trễ ${stats.late} · '
+                  'Vắng có phép ${stats.excused} · Vắng ${stats.absent} · '
+                  'Chưa ghi nhận ${stats.unmarked}'),
+              const SizedBox(height: 8),
+              const Text('Tỷ lệ tính từ lượt có mặt và đi trễ trên tổng lượt có mặt, đi trễ và vắng. Buổi chưa tới không được tính.'),
+            ],
+          ],
+        ),
+      ),
+      if (sessions.isNotEmpty)
+        _CourseSection(
+          key: PageStorageKey('attendance-sessions-${widget.courseId}'),
+          title: 'Lịch sử điểm danh',
+          summary: '${sessions.length} buổi',
+          initiallyExpanded: sessions.length <= 5,
+          children: [
+            for (final session in sessions)
+              ListTile(
+                key: Key('my-session-${session.sessionId}'),
+                title: Text([
+                  viDate(session.date),
+                  ?session.startTime,
+                  ?session.title,
+                ].join(' · ')),
+                subtitle: Text([
+                  session.status?.label ?? 'Chưa ghi nhận',
+                  if (!session.counted) 'Buổi chưa tới, chưa tính',
+                ].join(' · ')),
+              ),
+          ],
+        ),
+    ];
+  }
 }

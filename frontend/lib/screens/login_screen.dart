@@ -6,7 +6,7 @@ import '../services/api_exception.dart';
 import '../services/api_service.dart';
 import '../services/reminder_service.dart';
 import 'onboarding_screen.dart';
-import 'role_selection_screen.dart';
+import 'role_selection_screen.dart' show ThemeModeMenu;
 import 'student/student_main_screen.dart';
 import 'teacher/teacher_main_screen.dart';
 
@@ -59,22 +59,9 @@ class _LoginScreenState extends State<LoginScreen> {
   bool _busy = false;
   String? _error;
 
-  /// Shown only once the server confirms it serves demonstration data. 14/11: it used to be shown by default and
-  /// hidden when /health said "real", so a slow or failed first /health call left it visible on real data
-  /// (seen on the emulator; the server still refused demo-login with 403).
-  bool _demoAllowed = false;
-
   @override
   void initState() {
     super.initState();
-    // 17/11 (owner): no "test mode" banner on the sign-in screen, even when the server runs DEMO_MODE.
-    if (_api.localDevelopment) {
-      _api.serverDataProfile().then((p) {
-        if (mounted && p != null && p != 'real') {
-          setState(() => _demoAllowed = true);
-        }
-      });
-    }
     widget.memory
         .read()
         .then((v) {
@@ -172,7 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Dùng tài khoản LMS của trường',
+                        'Theo dõi việc học và lớp học của bạn',
                         textAlign: TextAlign.center,
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
@@ -239,7 +226,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         onChanged: _busy
                             ? null
                             : (v) => setState(() => _remember = v ?? false),
-                        title: const Text('Ghi nhớ mã số'),
+                        title: const Text('Ghi nhớ tên đăng nhập'),
                       ),
                       if (_error != null)
                         Padding(
@@ -263,22 +250,6 @@ class _LoginScreenState extends State<LoginScreen> {
                               )
                             : const Text('Đăng nhập'),
                       ),
-                      if (_api.localDevelopment && _demoAllowed) ...[
-                        const SizedBox(height: 20),
-                        TextButton(
-                          key: const Key('login-demo-mode'),
-                          onPressed: _busy
-                              ? null
-                              : () => Navigator.push<void>(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) =>
-                                        RoleSelectionScreen(apiService: _api),
-                                  ),
-                                ),
-                          child: const Text('Chế độ demo'),
-                        ),
-                      ],
                     ],
                   ),
                 ),

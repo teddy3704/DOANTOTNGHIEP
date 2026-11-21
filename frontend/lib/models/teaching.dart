@@ -173,7 +173,7 @@ class RosterStudent {
   });
   factory RosterStudent.fromJson(Map<String, dynamic> j) => RosterStudent(
     userId: _i(j['userId']),
-    code: _s(j['student_code']) ?? 'Thiếu MSSV',
+    code: _s(j['student_code']) ?? noStudentCode(_i(j['userId'])),
     enrolMethods: _strings(j['enrolMethods']),
     level: _s(j['level']),
     topReason: _s(j['topReason']),
@@ -401,7 +401,7 @@ class AttendanceRecord {
   });
   factory AttendanceRecord.fromJson(Map<String, dynamic> j) => AttendanceRecord(
     userId: _i(j['userId']),
-    code: _s(j['student_code']) ?? 'Thiếu MSSV',
+    code: _s(j['student_code']) ?? noStudentCode(_i(j['userId'])),
     status: AttendanceStatus.parse(j['status']),
   );
 }
@@ -487,7 +487,11 @@ class AuditEntry {
     changes: [
       for (final c in _maps(j['changes']))
         (
-          code: _s(c['student_code']) ?? 'Thiếu MSSV',
+          code:
+              _s(c['student_code']) ??
+              (c['userId'] == null
+                  ? 'Không có MSSV'
+                  : noStudentCode(_i(c['userId']))),
           before: _s(c['before']),
           after: _s(c['after']),
         ),
@@ -591,6 +595,10 @@ class MyAttendance {
     return null;
   }
 }
+
+/// Nhãn cho sinh viên mà dữ liệu nguồn không có MSSV: kèm ID tài khoản LMS để các dòng vẫn phân biệt được.
+/// Không tạo hay đoán mã (tên đăng nhập không phải dạng mã số).
+String noStudentCode(int userId) => 'Không có MSSV · ID LMS $userId';
 
 /// "dd/MM/yyyy" từ "yyyy-MM-dd" (không đổi múi giờ: ngày buổi là ngày lịch ở Việt Nam).
 String viDate(String iso) {

@@ -18,11 +18,15 @@ class PortalView<T> extends StatefulWidget {
   /// Nằm trong một danh sách cuộn khác (tab GPA dự kiến): không tự cuộn, không chiếm hết chiều cao.
   final bool embedded;
 
+  /// Each notification reloads with `refresh: true` (used by a parent pull-to-refresh).
+  final Listenable? reload;
+
   const PortalView({
     super.key,
     required this.load,
     required this.builder,
     this.embedded = false,
+    this.reload,
   });
 
   @override
@@ -35,6 +39,27 @@ class _PortalViewState<T> extends State<PortalView<T>>
 
   @override
   bool get wantKeepAlive => true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.reload?.addListener(_refresh);
+  }
+
+  @override
+  void didUpdateWidget(covariant PortalView<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reload != widget.reload) {
+      oldWidget.reload?.removeListener(_refresh);
+      widget.reload?.addListener(_refresh);
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.reload?.removeListener(_refresh);
+    super.dispose();
+  }
 
   Future<void> _refresh() async {
     setState(() {
@@ -53,7 +78,12 @@ class _PortalViewState<T> extends State<PortalView<T>>
     return FutureBuilder<T>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
+        final loading = snapshot.connectionState != ConnectionState.done;
+        // While reloading, keep the previous data on screen so the view keeps its state (e.g. GPA choices).
+        if (loading && snapshot.hasData) {
+          return widget.builder(context, snapshot.data as T, _refresh);
+        }
+        if (loading) {
           return const Padding(
             padding: EdgeInsets.all(24),
             child: Center(child: CircularProgressIndicator()),

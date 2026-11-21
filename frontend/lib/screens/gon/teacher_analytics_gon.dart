@@ -90,7 +90,9 @@ class _AnalyticsTabState extends State<AnalyticsTab> {
           return CourseTabList(
             children: [
               CourseLoadError(
-                onRetry: () => setState(() => _courses = _loadCourses()),
+                onRetry: () => setState(() {
+      _courses = _loadCourses();
+    }),
               ),
             ],
           );

@@ -1,4 +1,12 @@
-# HANDOFF — hiện trạng (cập nhật 2026-11-21)
+# HANDOFF — hiện trạng (cập nhật 2026-11-21, đợt c)
+
+Đợt c (tối 21/11, CHƯA COMMIT): docs/BAO_CAO_DOT_C_21-11.md (khôi phục/hoàn thiện/bổ sung chức năng, ba tầng),
+docs/KIEM_KE_CHUC_NANG_21-11.md, docs/KIEM_TOAN_DU_LIEU_21-11.md (danh mục xin cô).
+
+Đợt b (chiều 21/11, CHƯA COMMIT): docs/BAO_CAO_NANG_CAP_21-11_B.md — sửa lỗi hành trình SV/GV, giao diện, MSSV roster
+(migration 2026-11-21_roster_student_code.sql đã áp dụng trên v3/55499), E2E. Checkpoint: docs/RESUME_STATE.md.
+
+---
 
 Hiện hành: đợt nâng cấp sau góp ý 20/11 — docs/BAO_CAO_SAU_GOP_Y_20-11.md (thay đổi, API, schema, chạy lại/quay về),
 docs/NGHIEM_THU_21-11.md (ma trận, kết quả, hiệu năng), docs/BAN_DO_NGUON_DU_LIEU.md, docs/HUONG_DAN_DIEM_DANH_VA_HANH_TRINH.md.

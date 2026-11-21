@@ -9,22 +9,22 @@ class _Step {
   const _Step(this.icon, this.title, this.text);
 }
 
-/// GỌN: bản gọn giới thiệu đúng ba điểm nổi bật — "Ứng dụng làm gì mà LMS và Portal chưa có".
+/// Introduce the main tasks without exposing implementation or product comparisons.
 const _gonSteps = [
   _Step(
     Icons.monitor_heart_outlined,
-    'Cảnh báo sớm kèm lý do',
-    'Biết học phần nào đang có nguy cơ, vì sao, và nộp bài nào để lên mức Xanh.',
+    'Biết việc cần làm hôm nay',
+    'Xem hạn nộp, học phần cần chú ý và lý do cảnh báo. Mở từng việc để xem bước thực hiện.',
   ),
   _Step(
     Icons.calculate_outlined,
     'Điểm cần đạt và GPA dự kiến',
-    'Biết cần bao nhiêu điểm ở các bài còn lại, và GPA của bạn sẽ ra sao.',
+    'Chọn mục tiêu, xem điểm cần đạt và thử các phương án GPA. Điểm dự kiến được phân biệt với điểm đã ghi nhận.',
   ),
   _Step(
     Icons.query_stats_outlined,
-    'Giảng viên: ai cần giúp, ai khó qua môn',
-    'Giảng viên thấy sinh viên nào cần hỗ trợ, vì sao, và gửi lời nhắc soạn sẵn.',
+    'Quản lý lớp và hỗ trợ sinh viên',
+    'Giảng viên chọn lớp để theo dõi tiến độ, điểm danh và hỗ trợ sinh viên. Điểm danh trên ứng dụng và từ LMS có nguồn riêng.',
   ),
 ];
 
@@ -48,7 +48,7 @@ const _fullSteps = [
   ),
 ];
 
-/// V2-N18 three-step introduction shown once, after the first role choice.
+/// Three-step introduction shown once after the first successful sign-in.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -86,7 +86,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     child: Padding(
                       padding: const EdgeInsets.only(left: 16),
                       child: Text(
-                        'Ứng dụng làm gì mà LMS và Portal chưa có',
+                        'Bắt đầu với việc học và lớp học',
                         key: const Key('onboarding-heading'),
                         style: theme.textTheme.titleSmall,
                       ),
@@ -107,11 +107,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 onPageChanged: (i) => setState(() => _page = i),
                 children: [
                   for (final s in _steps)
-                    Padding(
-                      padding: const EdgeInsets.all(32),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) => SingleChildScrollView(
+                        padding: const EdgeInsets.all(32),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: (constraints.maxHeight - 64).clamp(0.0, double.infinity),
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
                           Icon(
                             s.icon,
                             size: 72,
@@ -129,7 +134,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             textAlign: TextAlign.center,
                             style: theme.textTheme.bodyLarge,
                           ),
-                        ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                 ],

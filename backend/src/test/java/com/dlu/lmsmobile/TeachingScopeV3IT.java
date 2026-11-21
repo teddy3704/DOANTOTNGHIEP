@@ -78,6 +78,24 @@ class TeachingScopeV3IT {
         }
     }
 
+    /** 21/11 (b): MSSV của roster theo đúng một quy tắc; không đoán từ mẫu khác. */
+    @Test
+    @Order(0)
+    void rosterStudentCodeFollowsTheVerifiedRuleOnly() {
+        assertEquals("9990001", jdbc.queryForObject("SELECT derived.student_code_of(NULL, '9990001')", String.class));
+        assertEquals("9990001",
+            jdbc.queryForObject("SELECT derived.student_code_of('', '9990001@dlu.edu.vn')", String.class));
+        assertEquals("9990002", jdbc.queryForObject("SELECT derived.student_code_of(' 9990002 ', 'x')", String.class));
+        assertNull(jdbc.queryForObject("SELECT derived.student_code_of(NULL, 'sv9990001')", String.class));
+        assertNull(jdbc.queryForObject("SELECT derived.student_code_of(NULL, 'nguyenvana')", String.class));
+        // Không còn ai có tên đăng nhập là MSSV (hoặc MSSV@dlu.edu.vn) mà bị thiếu MSSV trên danh sách lớp.
+        Integer missed = jdbc.queryForObject("""
+            SELECT count(*) FROM derived.class_roster
+            WHERE student_code IS NULL AND (username ~ '^\\d{7}$' OR lower(username) ~ '^\\d{7}@dlu\\.edu\\.vn$')""",
+            Integer.class);
+        assertEquals(0, missed);
+    }
+
     @Test
     @Order(1)
     @SuppressWarnings("unchecked")

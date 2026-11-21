@@ -159,7 +159,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         ),
         IconButton(
           key: const Key('open-calendar'),
-          tooltip: 'Lịch học',
+          tooltip: 'Lịch hạn nộp và kế hoạch',
           icon: const Icon(Icons.calendar_month_outlined),
           onPressed: () => Navigator.push(
             context,

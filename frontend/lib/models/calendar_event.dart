@@ -16,6 +16,9 @@ class CalendarEvent {
   final CalendarKind kind;
   final String title;
   final String? courseName;
+
+  /// LMS course of the event (deadline / attendance), so a tap can open that course.
+  final int? courseId;
   final DateTime start;
   final DateTime? end;
   final bool allDay, done;
@@ -30,6 +33,7 @@ class CalendarEvent {
     required this.start,
     this.end,
     this.courseName,
+    this.courseId,
     this.allDay = false,
     this.done = false,
     this.minutes,
@@ -48,6 +52,7 @@ class CalendarEvent {
       kind: CalendarKind.parse(j['type']),
       title: j['title']?.toString() ?? '',
       courseName: j['courseName'] as String?,
+      courseId: j['courseId'] is num ? (j['courseId'] as num).toInt() : null,
       // All-day items are a local date; never shift them through a time zone.
       start: allDay && date != null
           ? DateTime(date.year, date.month, date.day)

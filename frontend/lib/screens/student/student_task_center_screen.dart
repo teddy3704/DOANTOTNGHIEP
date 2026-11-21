@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/data_profile.dart';
-
+import '../../core/text_search.dart';
 import '../../models/student_course_detail.dart';
 import '../../services/api_service.dart';
 import '../../widgets/async_tab.dart';
@@ -8,30 +8,96 @@ import '../../widgets/learning_widgets.dart';
 
 enum TaskFilter { all, pending, soon, overdue, done }
 
+enum TaskGrouping { deadline, course }
+
+String taskCourseKey(StudentTask task) => task.courseId != null
+    ? 'id:${task.courseId}'
+    : 'name:${task.courseName?.trim() ?? ''}';
+
 List<StudentTask> filterTasks(
   List<StudentTask> tasks,
   TaskFilter filter,
-  DateTime now,
-) => StudentTask.sorted(
-  tasks
-      .where(
-        (t) => switch (filter) {
-          TaskFilter.all => true,
-          TaskFilter.pending => t.isPending,
-          TaskFilter.soon => t.isDueSoon(now),
-          TaskFilter.overdue => t.isOverdue(now),
-          TaskFilter.done => t.isDone,
-        },
-      )
-      .toList(),
-  now,
-);
+  DateTime now, {
+  String query = '',
+  String? courseKey,
+}) {
+  return StudentTask.sorted(
+    tasks.where((task) {
+      if (courseKey != null && taskCourseKey(task) != courseKey) return false;
+      if (!matchesSearch(query, [task.title, task.courseName])) return false;
+      return switch (filter) {
+        TaskFilter.all => true,
+        TaskFilter.pending => task.isPending,
+        TaskFilter.soon => task.isDueSoon(now),
+        TaskFilter.overdue => task.isOverdue(now),
+        TaskFilter.done => task.isDone,
+      };
+    }).toList(),
+    now,
+  );
+}
+
+class StudentTaskGroup {
+  final String title;
+  final List<StudentTask> tasks;
+  const StudentTaskGroup(this.title, this.tasks);
+}
+
+/// Each task belongs to exactly one section, including undated/unknown-status work.
+List<StudentTaskGroup> groupStudentTasks(
+  List<StudentTask> tasks,
+  DateTime now, {
+  TaskGrouping grouping = TaskGrouping.deadline,
+}) {
+  final groups = <String, List<StudentTask>>{};
+  final titles = <String, String>{};
+  if (grouping == TaskGrouping.deadline) {
+    for (final title in [
+      'Quá hạn', 'Hôm nay', '48 giờ tới', '7 ngày tới',
+      'Sắp tới', 'Chưa có hạn', 'Chưa rõ trạng thái', 'Đã hoàn thành',
+    ]) {
+      groups[title] = [];
+      titles[title] = title;
+    }
+  }
+  for (final task in StudentTask.sorted(tasks, now)) {
+    String key;
+    if (grouping == TaskGrouping.course) {
+      key = taskCourseKey(task);
+      titles[key] = task.courseName?.trim().isNotEmpty == true
+          ? task.courseName!.trim()
+          : 'Chưa có tên môn học';
+    } else {
+      final due = task.deadline;
+      key = task.isDone
+          ? 'Đã hoàn thành'
+          : task.isOverdue(now)
+          ? 'Quá hạn'
+          // Neither pending nor done on LMS: never guessed as upcoming.
+          : !task.isPending
+          ? 'Chưa rõ trạng thái'
+          : due == null
+          ? 'Chưa có hạn'
+          : DateUtils.isSameDay(due, now)
+          ? 'Hôm nay'
+          : !due.isBefore(now) && due.difference(now) <= const Duration(hours: 48)
+          ? '48 giờ tới'
+          : !due.isBefore(now) && due.difference(now) <= const Duration(days: 7)
+          ? '7 ngày tới'
+          : 'Sắp tới';
+    }
+    (groups[key] ??= []).add(task);
+  }
+  return [
+    for (final entry in groups.entries)
+      if (entry.value.isNotEmpty)
+        StudentTaskGroup(titles[entry.key]!, entry.value),
+  ];
+}
 
 class StudentTaskCenterScreen extends StatefulWidget {
   final ApiService api;
   final bool reminders;
-
-  /// 21/11: dùng làm tab "Việc cần làm" của bản gọn (nút Cá nhân, chuông thông báo).
   final Widget? leading;
   final List<Widget>? actions;
   const StudentTaskCenterScreen({
@@ -42,154 +108,286 @@ class StudentTaskCenterScreen extends StatefulWidget {
     this.actions,
   });
   @override
-  State<StudentTaskCenterScreen> createState() =>
-      _StudentTaskCenterScreenState();
+  State<StudentTaskCenterScreen> createState() => _StudentTaskCenterScreenState();
 }
 
-class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen> {
+class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
+    with AutomaticKeepAliveClientMixin {
   TaskFilter _filter = TaskFilter.all;
+  TaskGrouping _grouping = TaskGrouping.deadline;
+  String? _courseKey;
+  final _search = TextEditingController();
+  late Future<List<StudentTask>> _future;
+
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: widget.leading,
-      title: Text(
-        widget.reminders ? 'Nhắc hạn học tập' : DataProfile.tasksTitle,
-      ),
-      actions: widget.actions,
-    ),
-    body: AsyncTab<List<StudentTask>>(
-      load: widget.api.getAllStudentTasks,
-      children: (tasks) {
-        final now = DateTime.now();
-        final visible = widget.reminders
-            ? StudentTask.sorted(
-                tasks
-                    .where((t) => t.isOverdue(now) || t.isDueSoon(now))
-                    .toList(),
-                now,
-              )
-            : filterTasks(tasks, _filter, now);
+  bool get wantKeepAlive => true;
 
-        final overdue = visible
-            .where((t) => t.isOverdue(now) && !t.isDone)
-            .toList();
-        final today = visible.where((t) {
-          if (t.isDone || t.deadline == null || t.isOverdue(now)) return false;
-          final hours = t.deadline!.difference(now).inHours;
-          return hours >= 0 && hours <= 24 && t.deadline!.day == now.day;
-        }).toList();
+  @override
+  void initState() {
+    super.initState();
+    _future = widget.api.getAllStudentTasks();
+  }
 
-        final next48h = visible.where((t) {
-          if (t.isDone ||
-              t.deadline == null ||
-              t.isOverdue(now) ||
-              today.contains(t)) {
-            return false;
-          }
-          final hours = t.deadline!.difference(now).inHours;
-          return hours >= 0 && hours <= 48;
-        }).toList();
+  @override
+  void didUpdateWidget(covariant StudentTaskCenterScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.api != widget.api) {
+      _future = widget.api.getAllStudentTasks();
+    }
+  }
 
-        final thisWeek = visible.where((t) {
-          if (t.isDone ||
-              t.deadline == null ||
-              t.isOverdue(now) ||
-              today.contains(t) ||
-              next48h.contains(t)) {
-            return false;
-          }
-          final days = t.deadline!.difference(now).inDays;
-          return days >= 0 && days <= 7;
-        }).toList();
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
-        final later = visible.where((t) {
-          if (t.isDone ||
-              t.deadline == null ||
-              t.isOverdue(now) ||
-              today.contains(t) ||
-              next48h.contains(t) ||
-              thisWeek.contains(t)) {
-            return false;
-          }
-          return true;
-        }).toList();
+  Future<void> _refresh() async {
+    setState(() {
+      _future = widget.api.getAllStudentTasks();
+    });
+    try {
+      await _future;
+    } catch (_) {
+      // FutureBuilder keeps the retry action visible.
+    }
+  }
 
-        final done = visible.where((t) => t.isDone).toList();
+  void _clearFilters() => setState(() {
+    _search.clear();
+    _courseKey = null;
+    _filter = TaskFilter.all;
+  });
 
-        return [
-          if (widget.reminders)
-            const Text(
-              'Tổng hợp từ hạn nộp trong các khóa học. Cập nhật khi tải lại.',
-            ),
-          if (!widget.reminders)
-            LearningFilterBar(
-              wrap: true,
-              children: [
-                for (final (filter, label) in [
-                  (TaskFilter.all, 'Tất cả'),
-                  (TaskFilter.pending, 'Chưa làm'),
-                  (TaskFilter.soon, 'Sắp hạn'),
-                  (TaskFilter.overdue, 'Quá hạn'),
-                  (TaskFilter.done, 'Đã xong'),
-                ])
-                  Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: ChoiceChip(
-                      label: Text(label),
-                      selectedColor: Theme.of(
-                        context,
-                      ).colorScheme.primaryContainer,
-                      selected: _filter == filter,
-                      onSelected: (_) => setState(() => _filter = filter),
+  Widget _tasks(List<StudentTask> tasks) {
+    final now = DateTime.now();
+    final courses = <String, String>{};
+    for (final task in tasks) {
+      courses[taskCourseKey(task)] = task.courseName?.trim().isNotEmpty == true
+          ? task.courseName!.trim()
+          : 'Chưa có tên môn học';
+    }
+    // A course removed by refresh must not leave an invisible, stale filter.
+    final courseKey = courses.containsKey(_courseKey) ? _courseKey : null;
+    final matching = filterTasks(
+      tasks, widget.reminders ? TaskFilter.all : _filter, now,
+      query: _search.text, courseKey: courseKey,
+    );
+    final visible = widget.reminders
+        ? matching.where((t) => t.isOverdue(now) || t.isDueSoon(now)).toList()
+        : matching;
+    final groups = groupStudentTasks(visible, now, grouping: _grouping);
+    final rows = <Object>[
+      for (final group in groups) ...[group, ...group.tasks],
+    ];
+    final hasFilters = _search.text.trim().isNotEmpty ||
+        courseKey != null ||
+        (!widget.reminders && _filter != TaskFilter.all);
+    final courseOptions = courses.entries.toList()
+      ..sort((a, b) => a.value.compareTo(b.value));
+
+    return ListView.builder(
+      key: const PageStorageKey('student-task-list'),
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.all(16),
+      itemCount: 1 + (rows.isEmpty ? 1 : rows.length),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.reminders)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text('Các việc quá hạn và đến hạn trong 48 giờ tới.'),
+                ),
+              TextField(
+                key: const Key('task-search'),
+                controller: _search,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  labelText: 'Tìm việc hoặc môn học',
+                  prefixIcon: const Icon(Icons.search),
+                  suffixIcon: _search.text.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: 'Xóa tìm kiếm',
+                          icon: const Icon(Icons.close),
+                          onPressed: () => setState(_search.clear),
+                        ),
+                  border: const OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 8),
+              // One row: course filter + grouping, so the list starts higher on a phone.
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      key: ValueKey('task-course-$courseKey'),
+                      initialValue: courseKey,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Môn học',
+                        isDense: true,
+                      ),
+                      items: [
+                        const DropdownMenuItem(
+                          value: null,
+                          child: Text('Tất cả môn học'),
+                        ),
+                        for (final entry in courseOptions)
+                          DropdownMenuItem(
+                            value: entry.key,
+                            child: Text(
+                              entry.value,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                      ],
+                      onChanged: (value) => setState(() => _courseKey = value),
                     ),
                   ),
+                  const SizedBox(width: 8),
+                  PopupMenuButton<TaskGrouping>(
+                    key: const Key('task-grouping'),
+                    tooltip: 'Cách nhóm công việc',
+                    initialValue: _grouping,
+                    onSelected: (value) => setState(() => _grouping = value),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: TaskGrouping.deadline,
+                        child: Text('Nhóm theo hạn'),
+                      ),
+                      PopupMenuItem(
+                        value: TaskGrouping.course,
+                        child: Text('Nhóm theo môn'),
+                      ),
+                    ],
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 48),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.sort, size: 20),
+                          const SizedBox(width: 4),
+                          Text(
+                            _grouping == TaskGrouping.deadline
+                                ? 'Theo hạn'
+                                : 'Theo môn',
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (!widget.reminders) ...[
+                const SizedBox(height: 4),
+                // All chips stay visible (wrap): no filter hidden at the end of a sideways strip.
+                LearningFilterBar(
+                  wrap: true,
+                  children: [
+                    for (final (filter, label) in [
+                      (TaskFilter.all, 'Tất cả'),
+                      (TaskFilter.pending, 'Chưa làm'),
+                      (TaskFilter.soon, 'Sắp hạn'),
+                      (TaskFilter.overdue, 'Quá hạn'),
+                      (TaskFilter.done, 'Đã xong'),
+                    ])
+                      ChoiceChip(
+                        label: Text(label),
+                        selected: _filter == filter,
+                        onSelected: (_) => setState(() => _filter = filter),
+                      ),
+                  ],
+                ),
               ],
-            ),
-          const SizedBox(height: 12),
-          if (visible.isEmpty)
-            EmptyState(
-              widget.reminders
-                  ? 'Bạn chưa có việc sắp hạn hoặc quá hạn'
-                  : !tasks.any((t) => t.isPending) &&
-                        (_filter == TaskFilter.pending ||
-                            _filter == TaskFilter.all)
-                  ? 'Bạn đã hoàn thành tất cả việc cần làm'
-                  : 'Không có việc trong bộ lọc này',
-            ),
-
-          if (_filter == TaskFilter.all ||
-              _filter == TaskFilter.pending ||
-              widget.reminders) ...[
-            if (overdue.isNotEmpty) ...[
-              SectionHeader('Quá hạn (${overdue.length})'),
-              ...overdue.map(TaskCard.new),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        hasFilters
+                            ? '${visible.length} / ${tasks.length} việc'
+                            : '${visible.length} việc',
+                        key: const Key('task-count'),
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ),
+                    if (hasFilters)
+                      TextButton(
+                        key: const Key('task-clear-filters'),
+                        onPressed: _clearFilters,
+                        child: const Text('Xóa bộ lọc'),
+                      ),
+                  ],
+                ),
+              ),
             ],
-            if (today.isNotEmpty) ...[
-              SectionHeader('Hôm nay (${today.length})'),
-              ...today.map(TaskCard.new),
+          );
+        }
+        if (rows.isEmpty) {
+          return Column(
+            children: [
+              EmptyState(
+                tasks.isEmpty
+                    ? 'Chưa có việc cần làm'
+                    : hasFilters
+                    ? 'Không tìm thấy việc phù hợp'
+                    : widget.reminders
+                    ? 'Chưa có việc sắp hạn hoặc quá hạn'
+                    : 'Chưa có việc cần làm',
+              ),
+              if (hasFilters)
+                TextButton(onPressed: _clearFilters, child: const Text('Xóa bộ lọc')),
             ],
-            if (next48h.isNotEmpty) ...[
-              SectionHeader('48 giờ tới (${next48h.length})'),
-              ...next48h.map(TaskCard.new),
-            ],
-            if (thisWeek.isNotEmpty) ...[
-              SectionHeader('Tuần này (${thisWeek.length})'),
-              ...thisWeek.map(TaskCard.new),
-            ],
-            if (later.isNotEmpty) ...[
-              SectionHeader('Sắp tới (${later.length})'),
-              ...later.map(TaskCard.new),
-            ],
-          ] else ...[
-            ...visible.map(TaskCard.new),
-          ],
-
-          if (_filter == TaskFilter.all && done.isNotEmpty) ...[
-            SectionHeader('Đã hoàn thành (${done.length})'),
-            ...done.map(TaskCard.new),
-          ],
-        ];
+          );
+        }
+        final row = rows[index - 1];
+        return row is StudentTaskGroup
+            ? SectionHeader('${row.title} (${row.tasks.length})')
+            : TaskCard(row as StudentTask);
       },
-    ),
-  );
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return Scaffold(
+      appBar: AppBar(
+        leading: widget.leading,
+        title: Text(widget.reminders ? 'Nhắc hạn học tập' : DataProfile.tasksTitle),
+        actions: widget.actions,
+      ),
+      body: Align(
+        alignment: Alignment.topCenter,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 900),
+          child: FutureBuilder<List<StudentTask>>(
+            future: _future,
+            builder: (context, snapshot) => RefreshIndicator(
+              onRefresh: _refresh,
+              child: snapshot.connectionState == ConnectionState.done && !snapshot.hasError
+                  ? _tasks(snapshot.data ?? [])
+                  : ListView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      children: [
+                        if (snapshot.hasError)
+                          CourseLoadError(onRetry: _refresh)
+                        else
+                          const Padding(
+                            padding: EdgeInsets.all(32),
+                            child: Center(child: CircularProgressIndicator()),
+                          ),
+                      ],
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

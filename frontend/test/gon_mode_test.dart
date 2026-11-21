@@ -176,8 +176,8 @@ MockClient _studentApi({bool portalLinked = true, bool healthFails = false, Obje
   return _json({'message': 'not mocked $p'}, 404);
 });
 
-Future<void> _phone(WidgetTester tester, {double textScale = 1.0}) async {
-  tester.view.physicalSize = const Size(384, 832);
+Future<void> _phone(WidgetTester tester, {double textScale = 1.0, double width = 384}) async {
+  tester.view.physicalSize = Size(width, 832);
   tester.view.devicePixelRatio = 1;
   tester.platformDispatcher.textScaleFactorTestValue = textScale;
   addTearDown(tester.view.reset);
@@ -233,10 +233,14 @@ void main() {
       expect(find.byKey(const Key('nav-courses')), findsOneWidget);
       expect(find.byKey(const Key('nav-tasks')), findsOneWidget);
       expect(find.byKey(const Key('student-account')), findsOneWidget);
-      for (final hidden in ['Phân tích', 'Khóa học', 'Lịch học', 'Tìm kiếm']) {
+      for (final hidden in ['Khóa học', 'Lịch học']) {
         expect(find.text(hidden), findsNothing, reason: hidden);
       }
-      expect(find.byTooltip('Tìm kiếm'), findsNothing);
+      // Tìm kiếm (có từ bản đầy đủ) được khôi phục trên Tổng quan; công cụ học tập có lối tắt ngay trên Tổng quan.
+      expect(find.byTooltip('Tìm kiếm'), findsOneWidget);
+      await _see(tester, find.byKey(const Key('overview-tools')));
+      expect(find.byKey(const Key('quick-calendar')), findsOneWidget);
+      expect(find.text('Lịch hạn nộp'), findsOneWidget);
       expect(find.byKey(const Key('notification-bell')), findsOneWidget);
     });
 
@@ -250,19 +254,32 @@ void main() {
       expect(find.byTooltip('Tìm kiếm'), findsOneWidget);
     });
 
-    testWidgets('chức năng phụ chỉ nằm trong Cá nhân › Tiện ích khác', (tester) async {
+    testWidgets('công cụ học tập: màn riêng theo nhóm (lối tắt ở Tổng quan và Cá nhân); Cá nhân chỉ tài khoản, cài đặt, trợ giúp', (tester) async {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
       await tester.pumpAndSettle();
+      await _see(tester, find.byKey(const Key('overview-tools')));
+      await tester.tap(find.text('Tất cả').last);
+      await tester.pumpAndSettle();
+      expect(find.text('Công cụ học tập'), findsOneWidget);
+      expect(find.text('Lập kế hoạch'), findsOneWidget);
+      expect(find.text('Lịch hạn nộp và kế hoạch'), findsOneWidget);
+      for (final key in ['tool-focus', 'tool-flashcards', 'tool-analytics', 'tool-achievements', 'tool-attendance']) {
+        await _see(tester, find.byKey(Key(key)));
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(find.text('Hẹn giờ cho một phiên học'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('student-account')));
       await tester.pumpAndSettle();
-      expect(find.text('Rèn luyện'), findsOneWidget);
-      expect(find.text('Đăng xuất'), findsOneWidget);
-      expect(find.text('Phân tích học tập'), findsNothing);
-      await tester.tap(find.byKey(const Key('personal-other-tools')));
-      await tester.pumpAndSettle();
-      expect(find.text('Phân tích học tập'), findsOneWidget);
-      expect(find.text('Học tập trung'), findsOneWidget);
+      expect(find.byKey(const Key('personal-tools')), findsOneWidget);
+      expect(find.byKey(const Key('personal-other-tools')), findsNothing);
+      for (final key in ['personal-reminders', 'personal-sources', 'personal-intro', 'logout']) {
+        await _see(tester, find.byKey(Key(key)));
+        expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+      }
+      expect(tester.takeException(), isNull);
     });
   });
 
@@ -280,8 +297,10 @@ void main() {
         // 1,5 màn ở cỡ chữ 1,0; chữ phóng to 1,3 thì nội dung cao thêm tương ứng.
         expect(scrollable.position.maxScrollExtent + viewport, lessThanOrEqualTo(832 * 1.5 * scale + 1),
             reason: 'Tổng quan dài ${scrollable.position.maxScrollExtent + viewport} dp');
+        expect(find.text('Việc ưu tiên'), findsOneWidget);
+        // Đường đến toàn bộ việc cần làm.
+        expect(find.text('Xem tất cả'), findsOneWidget);
         await _see(tester, find.byKey(const Key('gpa-card')));
-        expect(find.text('Việc ưu tiên · đã xong 1'), findsOneWidget);
         expect(tester.takeException(), isNull);
         // 14/11: tối đa 3 thẻ ở Tổng quan (cảnh báo, việc ưu tiên gộp một thẻ, GPA).
         final list = find.byType(CourseTabList);
@@ -310,12 +329,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('không có bảng điểm Portal: "Chưa nhập bảng điểm Portal"', (tester) async {
+    testWidgets('không có bảng điểm Portal: báo chưa liên kết (khác với lỗi tải)', (tester) async {
       await _phone(tester);
       await tester.pumpWidget(MaterialApp(
           home: StudentMainScreen(apiService: testApi(client: _studentApi(portalLinked: false)))));
       await tester.pumpAndSettle();
-      await _see(tester, find.text('Chưa nhập bảng điểm Portal'));
+      await _see(tester, find.text('Tài khoản chưa liên kết bảng điểm Portal'));
     });
 
     testWidgets('lỗi tải cảnh báo có nút thử lại, không hiện màn trắng', (tester) async {
@@ -703,12 +722,16 @@ void main() {
     });
   });
 
-  group('Chế độ tối, 384 dp', () {
-    for (final scale in [1.0, 1.3]) {
-      testWidgets('các màn chính không tràn (chữ $scale)', (tester) async {
-        await _phone(tester, textScale: scale);
+  group('Sáng/tối, 360/390/430 dp', () {
+    for (final (width, dark, scale) in [
+      for (final w in [360.0, 390.0, 430.0])
+        for (final d in [false, true])
+          for (final sc in [1.0, 1.3]) (w, d, sc),
+    ]) {
+      testWidgets('các màn chính không tràn ($width dp, ${dark ? 'tối' : 'sáng'}, chữ $scale)', (tester) async {
+        await _phone(tester, textScale: scale, width: width);
         await tester.pumpWidget(MaterialApp(
-          theme: AppTheme.darkTheme,
+          theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
           home: StudentMainScreen(apiService: testApi(client: _studentApi())),
         ));
         await tester.pumpAndSettle();
@@ -726,22 +749,23 @@ void main() {
     }
   });
 
-  testWidgets('giới thiệu bản gọn: 3 trang về điểm khác LMS, có Bỏ qua', (tester) async {
+  testWidgets('giới thiệu bản gọn: 3 trang về việc chính, không so sánh với LMS, có Bỏ qua', (tester) async {
     await _phone(tester);
     await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('student-account')));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byKey(const Key('personal-intro')));
+    await _see(tester, find.byKey(const Key('personal-intro')));
     await tester.tap(find.byKey(const Key('personal-intro')));
     await tester.pumpAndSettle();
-    expect(find.text('Ứng dụng làm gì mà LMS và Portal chưa có'), findsOneWidget);
-    expect(find.text('Cảnh báo sớm kèm lý do'), findsOneWidget);
+    expect(find.text('Bắt đầu với việc học và lớp học'), findsOneWidget);
+    expect(find.text('Biết việc cần làm hôm nay'), findsOneWidget);
+    expect(find.textContaining('LMS và Portal chưa có'), findsNothing);
     expect(find.byKey(const Key('onboarding-skip')), findsOneWidget);
   });
 
   for (final scale in [1.0, 1.3]) {
-    testWidgets('Lớp cố vấn: có câu hỏi của màn và dòng "Khác LMS", không tràn ở 384 dp (chữ $scale)', (tester) async {
+    testWidgets('Lớp cố vấn: tiêu đề ngắn, hướng dẫn mở khi cần, không tràn ở 384 dp (chữ $scale)', (tester) async {
       await _phone(tester, textScale: scale);
       final api = testApi(client: MockClient((_) async => http.Response('', 404)));
       await tester.pumpWidget(MaterialApp(home: AdvisorTab(
@@ -749,20 +773,21 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(find.byKey(const Key('screen-question')), findsOneWidget);
-      expect(find.text('Lớp cố vấn của tôi học thế nào, em nào cần quan tâm?'), findsOneWidget);
-      expect(find.textContaining('Khác LMS: LMS và Portal tách rời'), findsOneWidget);
+      expect(find.text('Theo dõi lớp cố vấn'), findsOneWidget);
+      expect(find.textContaining('Khác LMS'), findsNothing);
+      expect(find.byKey(const Key('screen-help')), findsOneWidget);
       expect(find.text('Lớp cố vấn CTK46A'), findsOneWidget);
     });
   }
 
-  testWidgets('dòng "Khác LMS" mặc định hiện, ẩn được trong Cá nhân', (tester) async {
+  testWidgets('không còn dòng "Khác LMS" hay công tắc của nó (nội dung phục vụ báo cáo)', (tester) async {
     await _phone(tester);
     await tester.pumpWidget(MaterialApp(home: StudentMainScreen(apiService: testApi(client: _studentApi()))));
     await tester.pumpAndSettle();
-    expect(find.text('Khác LMS: LMS không cho bạn biết học phần nào đang nguy cơ và vì sao.'), findsOneWidget);
-    AppSettings.showLmsDiff.value = false;
-    await tester.pumpAndSettle();
+    expect(find.textContaining('Khác LMS'), findsNothing);
     expect(find.byKey(const Key('lms-diff')), findsNothing);
-    AppSettings.showLmsDiff.value = true;
+    await tester.tap(find.byKey(const Key('student-account')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('setting-lms-diff')), findsNothing);
   });
 }

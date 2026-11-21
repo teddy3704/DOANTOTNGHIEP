@@ -156,7 +156,7 @@ void main() {
     testWidgets('học phần học kỳ hiện tại lên đầu, đổi học phần thì tải lại', (tester) async {
       await openForecast(tester);
       expect(tester.takeException(), isNull);
-      expect(find.text('Sinh viên nào có khả năng không qua môn?'), findsOneWidget);
+      expect(find.text('Theo dõi mục tiêu qua môn'), findsOneWidget);
       final dropdown = find.byKey(const Key('teacher-forecast-course'));
       expect(find.descendant(of: dropdown, matching: find.text('Học phần đang dạy')), findsOneWidget);
       final before = backend.forecastGets;

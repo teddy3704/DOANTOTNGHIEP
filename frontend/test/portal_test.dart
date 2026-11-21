@@ -649,10 +649,16 @@ void main() {
       );
       await tester.pumpWidget(_app(PortalSourcesScreen(api: api)));
       await tester.pumpAndSettle();
-      expect(find.text('Hoạt động'), findsNWidgets(2));
+      expect(find.text('Sẵn sàng'), findsNWidgets(2));
+      // Details are grouped and open on demand.
+      await tester.tap(find.byKey(const Key('source-not-used')));
+      await tester.pumpAndSettle();
       expect(find.text('Miễn giảm học phí'), findsOneWidget);
+      await tester.scrollUntilVisible(find.byKey(const Key('source-links')), 200);
+      expect(find.text('Liên kết mô phỏng, cần đối chiếu'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('source-links')));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Học phần TIN3206'), 200);
-      expect(find.text('Liên kết (ánh xạ demo)'), findsOneWidget);
     });
   });
 

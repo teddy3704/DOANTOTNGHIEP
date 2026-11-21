@@ -20,23 +20,18 @@ class SectionHeader extends StatelessWidget {
     final colors = Theme.of(context).colorScheme;
     return Padding(
       padding: const EdgeInsets.only(top: 16, bottom: 8),
+      // A plain heading: the same decorative icon on every section carried no meaning.
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.all(4),
-            margin: const EdgeInsets.only(right: 8),
-            decoration: BoxDecoration(
-              color: colors.primary,
-              borderRadius: BorderRadius.circular(4),
-            ),
-            child: Icon(Icons.star, color: colors.onPrimary, size: 16),
-          ),
           Expanded(
-            child: Text(
-              title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: colors.primary,
+            child: Semantics(
+              header: true,
+              child: Text(
+                title,
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  color: colors.onSurface,
+                ),
               ),
             ),
           ),
@@ -107,14 +102,19 @@ class EmptyState extends StatelessWidget {
     this.title, {
     super.key,
     this.subtitle,
-    this.icon = Icons.check_circle_outline,
+    // Neutral by default: an empty list is not a success (a tick read as "done").
+    this.icon = Icons.inbox_outlined,
   });
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 12),
     child: Column(
       children: [
-        Icon(icon, size: 40, color: Theme.of(context).colorScheme.primary),
+        Icon(
+          icon,
+          size: 40,
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
         const SizedBox(height: 12),
         Text(
           title,
@@ -123,7 +123,13 @@ class EmptyState extends StatelessWidget {
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 8),
-          Text(subtitle!, textAlign: TextAlign.center),
+          Text(
+            subtitle!,
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ],
     ),
@@ -383,11 +389,15 @@ class ActivityCard extends StatelessWidget {
   final StudentLearningItem item;
   final String action;
   final VoidCallback? onFallback;
+
+  /// false inside a course screen, where the course name is already the title.
+  final bool showCourse;
   const ActivityCard(
     this.item, {
     super.key,
     this.action = 'Mở trên LMS',
     this.onFallback,
+    this.showCourse = true,
   });
   @override
   Widget build(BuildContext context) {
@@ -415,7 +425,7 @@ class ActivityCard extends StatelessWidget {
     return DetailCard(
       title: DemoDisplayNames.activity(item.name),
       children: [
-        if (item.courseName != null)
+        if (showCourse && item.courseName != null)
           Text(
             DemoDisplayNames.course(item.courseName!),
             style: Theme.of(context).textTheme.bodySmall,
