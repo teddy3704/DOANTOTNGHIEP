@@ -147,12 +147,19 @@ if (Test-Port $pgPort) {
     Ok 'đang chạy, dùng lại'
 } else {
     if ((FreeC) -lt 15) { Fail "Ổ C còn $(FreeC) GiB (< 15)" 'Dọn ổ C (Thùng rác, %TEMP%, bản tải về) rồi chạy lại.' }
-    $pgCmd = if ($pgPort -eq 55499) {
-        "`$env:TEMP='D:\DLU-LMS\Temp'; `$env:TMP=`$env:TEMP; & '$pgBin\pg_ctl.exe' -D 'D:\DLU-LMS\RealData\pgtest\data' -l 'D:\DLU-LMS\RealData\pgtest\pg.log' -w start"
-    } else { "& '$tools\Use-LocalPostgres.ps1' -Action Start" }
-    $p = Open-Window 'DLU Demo - PostgreSQL' $pgCmd
-    Save-Pid 'postgresWindow' $p.Id
-    Ok "mở cửa sổ PostgreSQL (PID $($p.Id))"
+    if ($pgPort -eq 55499) {
+        # 23/11: cụm thử 55499 chạy TÁCH RỜI (console ẩn riêng, không gắn cửa sổ/terminal nào). Trước đây nó nằm trong
+        # cửa sổ 'DLU Demo - PostgreSQL': đóng cửa sổ hoặc Stop-Demo (kill cửa sổ) làm PostgreSQL chết không sạch
+        # (pg.log: 0xC000013A). Dừng đúng cách: Stop-Demo (pg_ctl stop -m fast). Không dùng -Wait (chờ cả cây tiến trình).
+        $env:TEMP = 'D:\DLU-LMS\Temp'; $env:TMP = $env:TEMP
+        Start-Process -FilePath (Join-Path $pgBin 'pg_ctl.exe') -WindowStyle Hidden -ArgumentList @(
+            '-D', 'D:\DLU-LMS\RealData\pgtest\data', '-l', 'D:\DLU-LMS\RealData\pgtest\pg.log', '-w', 'start') | Out-Null
+        Ok 'khởi động PostgreSQL 55499 tách rời (log D:\DLU-LMS\RealData\pgtest\pg.log)'
+    } else {
+        $p = Open-Window 'DLU Demo - PostgreSQL' "& '$tools\Use-LocalPostgres.ps1' -Action Start"
+        Save-Pid 'postgresWindow' $p.Id
+        Ok "mở cửa sổ PostgreSQL (PID $($p.Id))"
+    }
 }
 Step '2/8' 'Chờ PostgreSQL nhận kết nối'
 $ready = $false

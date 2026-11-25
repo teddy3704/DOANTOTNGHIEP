@@ -8,7 +8,9 @@ param(
     [string]$ExpectedDir = 'D:\DLU-LMS\RealData\doi-chieu-20-11',
     [string]$Serial = 'emulator-5554',
     # Chỉ chạy các kịch bản này (chẩn đoán); lượt nghiệm thu không dùng.
-    [string[]]$Only = @()
+    [string[]]$Only = @(),
+    # 24/11: SV có việc chưa xong, dùng cho kịch bản kế hoạch cá nhân (S3). Đăng nhập bằng MSSV có trong danh sách lớp.
+    [string]$SvPlan = '2212472'
 )
 $ErrorActionPreference = 'Stop'
 # 21/11 — E2E bản gọn trên emulator, dữ liệu real_v3 (cụm thử 55499), backend chạy -AttendanceTestData.
@@ -20,10 +22,13 @@ $ErrorActionPreference = 'Stop'
 #   G5 khởi động lại app, đăng nhập lại → buổi vẫn còn (API) ; đăng xuất
 #   S1 SV trong danh sách buổi đăng nhập → Học phần (theo học kỳ), Việc cần làm, Điểm cần đạt, GPA dự kiến
 #   S2 SV mở học phần → Chuyên cần: thấy buổi đã chốt với trạng thái của mình; API của SV khác bị 403
+#   G6 sửa sau chốt có lý do + lịch sử · G7 hai phiên (app + API), mất mạng, hủy buổi · G8 so sánh lớp · S3 kế hoạch cá nhân
 #   A* (-AllTeachers) mỗi GV: đăng nhập UI, số tổng = API, đăng xuất
 # Bằng chứng: D:\DLU-LMS\RealData\e2e\<RunLabel>\ (JSON kết quả) và D:\DLU-LMS\RealData\screens\v3\<RunLabel>\ (ảnh).
 # Không in mã đăng nhập/MSSV; mật khẩu thử từ $env:DLU_TEST_PASSWORD.
 . (Join-Path $PSScriptRoot 'e2e\AdbUi.ps1')
+. (Join-Path $PSScriptRoot 'e2e\Scenarios-24-11.ps1')
+. (Join-Path $PSScriptRoot 'e2e\Scenarios-25-11.ps1')
 $script:Serial = $Serial
 $Api = 'http://127.0.0.1:8081/api/v1'
 $package = 'com.example.lms_mobile_app'
@@ -94,8 +99,11 @@ function Restart-App {
 function Sign-Out {
     # Trang tài khoản: GV có "Giao diện"; SV có các nhóm (Đăng xuất ở cuối trang). Có thể đang đứng sẵn ở đó.
     $page = '^Đăng xuất$|Giao diện|^Cài đặt$|^Trợ giúp$'
+    Ensure-App
+    if (Wait-Ui '^Đăng nhập$' 3 -Clickable) { return }   # đã ở màn đăng nhập: không bấm Back (sẽ thoát app)
     $opened = [bool](Find-Ui $page)
     for ($k = 0; $k -lt 3 -and -not $opened -and @(Find-Ui '^Tài khoản$|^Cá nhân$' -Clickable).Count -eq 0; $k++) {
+        if (Find-Ui '^Đăng nhập$' -Clickable) { return }
         Back; Start-Sleep 1
     }
     for ($t = 1; $t -le 3 -and -not $opened; $t++) {
@@ -110,8 +118,18 @@ function Sign-Out {
     $c = @(Find-Ui '^Đăng xuất$' -Clickable); if ($c.Count -gt 0) { Tap-Node $c[-1] }
     Assert ([bool](Wait-Ui '^Đăng nhập$' 30 -Clickable)) 'back at sign-in after sign-out'
 }
+# 23/11: app không ở tiền cảnh (đã thoát về màn hình chính) → mở lại, không coi là lỗi của kịch bản trước.
+function Ensure-App {
+    $top = ((Adb shell dumpsys activity activities) | Select-String 'mResumedActivity|topResumedActivity' | Select-Object -First 1) -join ''
+    if ($top -notmatch [regex]::Escape($package)) {
+        Adb-Ok shell monkey -p $package -c android.intent.category.LAUNCHER 1 | Out-Null
+        Wait-Ui '^Đăng nhập$|Lớp tôi dạy|Tổng quan' 40 | Out-Null
+    }
+}
 function Sign-In([string]$login, [string]$ready, [string]$what) {
-    if (-not (Find-Ui '^Đăng nhập$' -Clickable)) { Sign-Out }
+    Ensure-App
+    # Một lần dump UI có thể rỗng khi đang chuyển cảnh: chờ vài giây trước khi kết luận chưa đăng xuất.
+    if (-not (Wait-Ui '^Đăng nhập$' 6 -Clickable)) { Sign-Out }
     # Bản debug khởi động nguội chậm: chờ đủ hai ô nhập trước khi gõ (không chạm vào khoảng trống).
     $ed = @()
     for ($w = 0; $w -lt 20 -and $ed.Count -lt 2; $w++) {
@@ -213,8 +231,10 @@ Scenario 'G3-ghi-luu-chot' {
     Assert ($d.counts.absent -eq 1 -and $d.counts.unmarked -eq $d.counts.total - 4) 'chưa ghi nhận không thành vắng'
     $state.marked = @((Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)?limit=100" $state.gv).items | Where-Object { $_.status })
     Shot 'G3-da-chot'
-    Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1; Hide-Keyboard; Start-Sleep 1
+    # 24/11: G6 tiếp tục trên màn này (sửa sau chốt), rồi mới quay lại.
 }
+Run-G6
+if ($results['G6-sua-sau-chot'] -ne 'PASS') { Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1; Hide-Keyboard; Start-Sleep 1 }
 
 Scenario 'G4-can-ho-tro-theo-lop' {
     Hide-Keyboard; Start-Sleep 1; Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
@@ -245,13 +265,8 @@ Scenario 'G4-can-ho-tro-theo-lop' {
     Shot 'G4-can-ho-tro'
 }
 
-Scenario 'G5-mo-lai-app' {
-    Restart-App
-    if (Find-Ui '^Đăng nhập$' -Clickable) { Sign-In $tLogin 'lượt ghi danh' 'GV đăng nhập lại' }
-    $d = Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)?limit=5" $state.gv
-    Assert ($d.session.status -eq 'FINAL' -and $d.counts.excused -eq 1) 'buổi còn nguyên sau khi mở lại app'
-    Sign-Out
-}
+# 25/11: G5 mở lại đúng buổi trên giao diện (Scenarios-25-11.ps1).
+Run-G5Strict
 
 Scenario 'S1-sinh-vien-luong-chinh' {
     $sv = @($state.marked | Where-Object { $_.student_code -match '^\d{7}$' })[0]
@@ -268,7 +283,7 @@ Scenario 'S1-sinh-vien-luong-chinh' {
     Tap-Ui '^Xóa bộ lọc$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui '(^|\s)\d+ học phần' 10)) 'xóa bộ lọc: hiện lại danh sách'
     Shot 'S1-hoc-phan'
-    Timed 'Việc cần làm' { Tap-Node (Nav 2) } '^\d+ việc$|Chưa có việc' 40 | Out-Null
+    Timed 'Việc cần làm' { Tap-Node (Nav 2) } '^\d+ việc|Chưa có việc' 40 | Out-Null
     Shot 'S1-viec-can-lam'
     Timed 'Điểm cần đạt' { Tap-Node (Nav 3) } 'Điểm cần đạt' 40 | Out-Null
     Timed 'Học vụ' { Tap-Node (Nav 4) } '^Học vụ$' 40 | Out-Null
@@ -322,26 +337,19 @@ Scenario 'S2-sinh-vien-diem-danh' {
     Sign-Out
 }
 
-if ($AllTeachers) {
-    $k = 0
-    foreach ($f in $files) {
-        $k++
-        Scenario "A$k-GV-$k" {
-            $l = LoginOf $f
-            Sign-In $l 'lượt ghi danh' "GV-$k đăng nhập"
-            $s = Login-Api $l
-            $sum = Get-Api "/dev/teachers/$($s.userId)/classes/summary?groupBy=term" $s
-            $want = @((Get-Content -Raw $f.FullName | ConvertFrom-Json).course_ids).Count
-            Assert ([bool](Find-Ui ([regex]::Escape((TotalsText $sum))))) 'số tổng trên màn = API'
-            Assert ($sum.totals.classes -eq $want) 'API = CSV gốc'
-            Shot "A$k-GV"
-            Sign-Out
-        }
-    }
-}
+# 24/11: xung đột hai phiên (app + API), mất mạng, hủy buổi; so sánh lớp; kế hoạch cá nhân của SV.
+Run-Extra
+
+# 25/11: so sánh nhiều lớp, học vụ theo nội dung.
+Run-G9ManyClasses
+Run-S4HocVu
+
+# 25/11: đủ các trang, so TẬP lớp với nguồn phân công.
+if ($AllTeachers) { Run-AllTeachersStrict }
 
 $meta.finishedAt = (Get-Date).ToString('s')
 $meta.results = $results; $meta.notes = $notes; $meta.timings = $timings; $meta.screens = $shots
+$meta.uiDump = $script:DumpStats
 $meta | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath (Join-Path $out 'result.json') -Encoding utf8
 $pass = @($results.Values | Where-Object { $_ -eq 'PASS' }).Count
 Write-Host ("E2E {0}: {1}/{2} PASS · APK {3} · runner {4}" -f $RunLabel, $pass, $results.Count, $apkSha.Substring(0, 8), $meta.runnerCommit)

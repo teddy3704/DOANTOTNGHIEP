@@ -33,8 +33,15 @@ else {
     $status = & 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\pg_ctl.exe' status -D 'D:\DLU-LMS\PostgreSQL\data' 2>$null
     if ($LASTEXITCODE -eq 0) {
         & (Join-Path $PSScriptRoot 'Use-LocalPostgres.ps1') -Action Stop | Out-Null
-        Write-Host '  đã tắt (pg_ctl stop -m fast)'
-    } else { Write-Host '  không chạy' }
+        Write-Host '  55432 đã tắt (pg_ctl stop -m fast)'
+    } else { Write-Host '  55432 không chạy' }
+    # 23/11: cụm thử 55499 (real_v3) cũng dừng sạch TRƯỚC khi đóng cửa sổ (kill cửa sổ = PostgreSQL chết không sạch).
+    $testData = 'D:\DLU-LMS\RealData\pgtest\data'
+    & 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\pg_ctl.exe' status -D $testData 2>$null | Out-Null
+    if ($LASTEXITCODE -eq 0) {
+        & 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\pg_ctl.exe' stop -D $testData -m fast 2>$null | Out-Null
+        Write-Host '  55499 đã tắt (pg_ctl stop -m fast)'
+    } else { Write-Host '  55499 không chạy' }
 }
 
 Step 'Cửa sổ Start-Demo'

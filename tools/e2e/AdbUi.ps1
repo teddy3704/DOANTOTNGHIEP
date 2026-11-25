@@ -14,11 +14,24 @@ function Adb-Ok {
     return $out
 }
 
+# 25/11: counters so a run can tell "app did not show X" from "the dump itself failed" (environment/runner).
+$script:DumpStats = @{ ok = 0; timeout = 0; failed = 0 }
 function Get-UiNodes {
     # Dump to the device, read back as UTF-8 text (binary-safe: no PowerShell redirection of raw bytes).
-    Adb shell uiautomator dump /sdcard/ui.xml 2>$null | Out-Null
+    # 24/11: `uiautomator dump` waits for the UI to be idle and can hang for minutes; cap it at 20 s (empty result → callers retry).
+    # 25/11: the previous /sdcard/ui.xml is deleted FIRST and the dump must exit 0 and report "dumped": a failed or
+    # timed-out dump can never be answered with an older screen's XML.
+    Adb shell rm -f /sdcard/ui.xml 2>$null | Out-Null
+    $outFile = 'D:\DLU-LMS\Temp\adbui-dump.out'
+    $p = Start-Process -FilePath $script:AdbExe -ArgumentList @('-s', $script:Serial, 'shell', 'uiautomator', 'dump', '/sdcard/ui.xml') `
+        -NoNewWindow -PassThru -RedirectStandardOutput $outFile -RedirectStandardError 'D:\DLU-LMS\Temp\adbui-dump.err'
+    if (-not $p.WaitForExit(20000)) { try { $p.Kill() } catch { }; $script:DumpStats.timeout++; return @() }
+    $p.WaitForExit()
+    $said = (Get-Content -LiteralPath $outFile -Raw -ErrorAction SilentlyContinue) ?? ''
+    if ($p.ExitCode -ne 0 -or $said -notmatch 'dumped to') { $script:DumpStats.failed++; return @() }
     $xml = (Adb shell cat /sdcard/ui.xml 2>$null) -join "`n"
-    if (-not $xml -or $xml -notmatch '<hierarchy') { return @() }
+    if (-not $xml -or $xml -notmatch '<hierarchy') { $script:DumpStats.failed++; return @() }
+    $script:DumpStats.ok++
     $doc = [xml]$xml
     $out = foreach ($n in $doc.SelectNodes('//node')) {
         $b = [regex]::Match($n.bounds, '\[(\d+),(\d+)\]\[(\d+),(\d+)\]')
@@ -29,7 +42,7 @@ function Get-UiNodes {
             Label = ((($n.'content-desc', $n.text) | Where-Object { $_ }) -join ' | ') -replace '\s*\r?\n\s*', ' '
             Class = $n.class; Clickable = $n.clickable -eq 'true'; Focused = $n.focused -eq 'true'
             X = [int](($x1 + $x2) / 2); Y = [int](($y1 + $y2) / 2); W = $x2 - $x1; H = $y2 - $y1
-            Editable = $n.class -match 'EditText'; Checked = $n.checked -eq 'true'
+            Editable = $n.class -match 'EditText'; Checked = $n.checked -eq 'true'; Selected = $n.selected -eq 'true'
         }
     }
     return @($out)
