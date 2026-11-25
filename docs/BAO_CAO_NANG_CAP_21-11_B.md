@@ -2,7 +2,7 @@
 
 Tài liệu hiện hành, nối tiếp [`BAO_CAO_SAU_GOP_Y_20-11.md`](BAO_CAO_SAU_GOP_Y_20-11.md). Không có tên đăng nhập, MSSV hay dữ liệu
 cá nhân; giảng viên gọi GV-1..GV-4, sinh viên SV-1. Ảnh nghiệm thu (có MSSV thật) ở `D:\DLU-LMS\RealData\screens\v3\` (ngoài Git,
-chưa che: không đưa vào báo cáo công khai). **Chưa commit** (theo yêu cầu đợt này).
+chưa che: không đưa vào báo cáo công khai). **Đã commit trong eccbaeb** (đính chính 23/11; lúc viết là "chưa commit").
 
 ## 1. Lỗi thật đã tìm thấy → nguyên nhân → sửa → kiểm chứng
 
@@ -71,7 +71,7 @@ chưa có, nên phải cài tay bản mới).
 
 ## 6. E2E và trạng thái cuối
 
-Runner `tools/Run-E2E-V3.ps1` (thay đổi đợt này, chưa commit; trường `runner` trong kết quả ghi HEAD 3a66505). Kịch bản SV mở rộng:
+Runner `tools/Run-E2E-V3.ps1` (thay đổi đợt này, nay nằm trong eccbaeb; trường `runner` trong kết quả các lượt 21/11 ghi HEAD 3a66505). Kịch bản SV mở rộng:
 Tổng quan → Học phần (gõ ASCII "zzqx" → "Không tìm thấy", Xóa bộ lọc) → Việc cần làm → Điểm cần đạt → Học vụ (mở và quay lại
 Bảng điểm, Chương trình đào tạo, Rèn luyện, Quyết định học vụ) → Cá nhân → Điểm danh; S2 tìm học phần không dấu → Chuyên cần
 hai khối, buổi đã chốt đúng trạng thái; API SV khác → 403.

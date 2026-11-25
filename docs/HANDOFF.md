@@ -1,10 +1,25 @@
-# HANDOFF — hiện trạng (cập nhật 2026-11-21, đợt c)
+# HANDOFF — hiện trạng (cập nhật 2026-11-25)
 
-Đợt c (tối 21/11, CHƯA COMMIT): docs/BAO_CAO_DOT_C_21-11.md (khôi phục/hoàn thiện/bổ sung chức năng, ba tầng),
-docs/KIEM_KE_CHUC_NANG_21-11.md, docs/KIEM_TOAN_DU_LIEU_21-11.md (danh mục xin cô).
+Đợt 25/11 (CHƯA COMMIT): docs/BAO_CAO_25-11.md. Bài có hạn LMS trước ngày mở lớp (lớp sao chép nội dung cũ) → trạng thái
+due_unclear thay vì quá hạn (migration 2026-11-24_due_before_course_start.sql + rollback, ĐÃ ÁP DỤNG real_v3/55499); nhãn
+"Lớp đang học"; E2E chặt hơn (Scenarios-25-11.ps1, AdbUi chống đọc dump cũ), lỗi có kiểm soát (FaultProxy + Run-Faults),
+đo khung hình bản profile (frame_stats + Measure-Frames). Lỗi app thật đã sửa: thông báo có nút không tự tắt / còn sau đăng xuất,
+"Chưa có mã môn" bị xếp hạng chung, lỗi tạo mục tiêu bị che, ô số liệu/thanh điều hướng bản đầy đủ. APK cuối v3n-2BCFB6B3
+(1.2.0+12): E2E 17/17, D1–D5 PASS; flutter 530/530 × 2; mvn 432/0/1 + IT 9/9.
 
-Đợt b (chiều 21/11, CHƯA COMMIT): docs/BAO_CAO_NANG_CAP_21-11_B.md — sửa lỗi hành trình SV/GV, giao diện, MSSV roster
-(migration 2026-11-21_roster_student_code.sql đã áp dụng trên v3/55499), E2E. Checkpoint: docs/RESUME_STATE.md.
+Đợt 24/11 (CHƯA COMMIT): docs/BAO_CAO_24-11.md — nghiệm thu qua app trên emulator (4 GV + SV đối chiếu MSSV), 20 sửa UI/câu chữ/
+lỗi (có 1 lỗi app thật: màn đỏ khi xác nhận lý do), kịch bản E2E mới tools/e2e/Scenarios-24-11.ps1, ma trận tách tự động / UI /
+thiết bị thật. APK cuối v3h-B4B98CBC (1.1.4+6). E2E trên đúng APK cuối: 15/15 PASS (final2-24-11).
+
+
+Đợt 23/11 (CHƯA COMMIT, không tự commit): docs/BAO_CAO_23-11.md (lỗi dữ liệu/trạng thái mục C, kế hoạch cá nhân, so sánh
+tiến độ các lớp, bản cài, ma trận nghiệm thu), docs/BANG_CHI_SO_23-11.md, docs/BAN_CAI_VA_KET_NOI.md,
+docs/KICH_BAN_PHAN_BIEN_23-11.md; đính chính KIEM_TOAN_DU_LIEU_21-11 mục 3 (187 + 784 + 47 = 1.018, truy vấn lưu ở
+database/audit/). Migration 2026-11-23_personal_plan_and_session_idempotency.sql (+ rollback) ĐÃ ÁP DỤNG trên
+real_v3/55499. PostgreSQL 55499 giờ chạy tách rời (Start-Demo/Stop-Demo đã sửa). Checkpoint: docs/RESUME_STATE.md.
+
+Đợt b và c (21/11): đã commit trong eccbaeb (các dòng "CHƯA COMMIT" lúc viết không còn đúng) — docs/BAO_CAO_DOT_C_21-11.md,
+docs/KIEM_KE_CHUC_NANG_21-11.md, docs/KIEM_TOAN_DU_LIEU_21-11.md, docs/BAO_CAO_NANG_CAP_21-11_B.md.
 
 ---
 

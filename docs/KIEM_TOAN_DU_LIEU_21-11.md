@@ -37,12 +37,28 @@ Bản xuất Moodle 11/2026 (theo `query.txt` cô gửi): `dlu_course` (toàn tr
 
 ## 3. 1.018 tài khoản chưa có MSSV (đo theo vai trò và phạm vi)
 
-| Nhóm | Số tài khoản |
+> **Đính chính 23/11.** Bảng 21/11 ghi nhóm giảng dạy = 182, nên 182 + 784 + 47 = 1.013 ≠ 1.018. Truy vấn 21/11 không được lưu;
+> không định nghĩa nào kiểm được trên dữ liệu hiện tại cho ra 182 (vai trò `editingteacher` → 183; mọi vai trò giảng dạy → 187;
+> "dạy lớp khác lớp mình học" → 187). Số dưới đây lấy từ truy vấn **đã lưu và chạy lại được**:
+> `database/audit/2026-11-23_missing_student_code.sql` (chỉ số đếm), kết quả `D:\DLU-LMS\Logs\audit-mssv-23-11.txt`.
+
+Ba đơn vị đếm khác nhau: **lượt ghi danh** (dòng danh sách lớp) 58.971, trong đó 3.741 lượt chưa có MSSV · **tài khoản**
+(userid duy nhất) 23.181, trong đó 1.018 chưa có MSSV · **sinh viên duy nhất**: không xác định được cho nhóm chưa có MSSV
+(một người có thể có nhiều tài khoản; không ghép theo tên). MSSV là thuộc tính của tài khoản: 0 tài khoản lúc có lúc không.
+
+| Nhóm (phân hoạch đầy đủ, mỗi tài khoản đúng một nhóm theo thứ tự) | Số tài khoản |
 | --- | ---: |
-| Có vai trò giảng dạy ở lớp khác (tài khoản cán bộ/GV, được ghi danh vai trò student) | 182 |
-| Không dạy lớp nào, chỉ ở lớp ngoài CNTT (chỉ có ghi danh) | 784 |
-| Không dạy lớp nào, có ở lớp CNTT đầy đủ | 47 |
-| Trong đó (đếm chồng) ở lớp ôn thi / chứng chỉ / tập huấn — chỉ để mô tả, xếp theo tên lớp | ≈ 383 |
+| A. Có vai trò giảng dạy ở ít nhất một lớp (tài khoản cán bộ/GV được ghi danh vai trò student ở lớp khác) | 187 |
+| B. Không dạy lớp nào, chỉ ở lớp chỉ có ghi danh (ngoài CNTT) | 784 |
+| C. Không dạy lớp nào, có ở ít nhất một lớp đủ dữ liệu | 47 |
+| Còn lại | 0 |
+| **Tổng** | **1.018** |
+| Theo lớp (đếm chồng): ở lớp chỉ ghi danh 991 tài khoản / 184 lớp; ở lớp đủ dữ liệu 61 tài khoản / 22 lớp | — |
+| Dạng tên đăng nhập: chỉ chữ 377 · 2 chữ + 7 số 291 · chữ + số khác 256 · dạng email 94 | — |
+| (Mô tả, đếm chồng, theo tên lớp 21/11) ở lớp ôn thi / chứng chỉ / tập huấn | ≈ 383 |
+
+Hệ quả: không nói "1.018 sinh viên thiếu MSSV". Đúng là "1.018 tài khoản trong danh sách lớp chưa có MSSV, trong đó 187 là
+tài khoản có vai trò giảng dạy"; số sinh viên thật sự thiếu MSSV ≤ 831 (B + C) và chỉ xác định được khi có bảng userid → MSSV.
 
 Tên đăng nhập của nhóm này không phải mã số (dạng chữ, chữ + số, email); 291 có dạng "2 chữ + 7 số" nhưng **không** được coi là MSSV khi
 chưa có quy tắc chính thức. Không ghép theo tên. App hiện "Không có MSSV · ID LMS n" để vẫn phân biệt được khi điểm danh.

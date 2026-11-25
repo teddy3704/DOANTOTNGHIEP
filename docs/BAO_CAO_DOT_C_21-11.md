@@ -1,7 +1,7 @@
 # Đợt c (21/11): đủ chức năng, rõ từng công việc, gọn trên điện thoại
 
 Nối tiếp [`BAO_CAO_NANG_CAP_21-11_B.md`](BAO_CAO_NANG_CAP_21-11_B.md). Kiểm kê: [`KIEM_KE_CHUC_NANG_21-11.md`](KIEM_KE_CHUC_NANG_21-11.md).
-Kiểm toán dữ liệu + danh mục xin cô: [`KIEM_TOAN_DU_LIEU_21-11.md`](KIEM_TOAN_DU_LIEU_21-11.md). **Chưa commit.**
+Kiểm toán dữ liệu + danh mục xin cô: [`KIEM_TOAN_DU_LIEU_21-11.md`](KIEM_TOAN_DU_LIEU_21-11.md). **Đã commit trong eccbaeb** (đính chính 23/11: dòng "Chưa commit" cũ không còn đúng).
 
 ## Tổ chức ba tầng
 
@@ -67,7 +67,7 @@ một việc cụ thể; làm phần giao diện mà không lưu được là tr
 
 ## 6. Dữ liệu thực sự cần xin cô
 
-Xem `KIEM_TOAN_DU_LIEU_21-11.md` mục 4 (ưu tiên): (1) userid → MSSV chính thức cho 1.018 tài khoản (182 là tài khoản giảng dạy);
+Xem `KIEM_TOAN_DU_LIEU_21-11.md` mục 4 (ưu tiên): (1) userid → MSSV chính thức cho 1.018 tài khoản (187 là tài khoản giảng dạy — đính chính 23/11, xem KIEM_TOAN mục 3);
 (2) khóa tuyển, ngành, lớp sinh hoạt theo SV (cohort/cohort_members, user_info_data, hoặc bảng của phòng đào tạo theo MSSV);
 (3) danh mục khóa học đầy đủ; (4) hoạt động của 501 lớp ngoài CNTT; (5) completion + log rút gọn; (6) điểm danh Moodle theo buổi;
 (7) Portal thật; (8) thời khóa biểu chính thức.
