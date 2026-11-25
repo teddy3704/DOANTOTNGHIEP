@@ -83,6 +83,9 @@ try {
     Step 'Migration điểm danh trên app (2026-11-21_attendance.sql)'
     $code = Invoke-Native $psql ($conn + @('-d', $database, '-f', (Join-Path $root 'database\migrations\2026-11-21_attendance.sql'))) "$logBase-attendance.log"
     if ($code -ne 0) { Fail "Migration điểm danh lỗi; xem $logBase-attendance.log." }
+    Step 'Migration kế hoạch cá nhân + phiên học không trùng (2026-11-23_personal_plan_and_session_idempotency.sql)'
+    $code = Invoke-Native $psql ($conn + @('-d', $database, '-v', 'ON_ERROR_STOP=1', '-f', (Join-Path $root 'database\migrations\2026-11-23_personal_plan_and_session_idempotency.sql'))) "$logBase-personal-plan.log"
+    if ($code -ne 0) { Fail "Migration kế hoạch cá nhân lỗi; xem $logBase-personal-plan.log." }
     $code = Invoke-Native $psql ($conn + @('-d', $database, '-c', 'VACUUM ANALYZE')) "$logBase-vacuum.log"
     Get-Content -LiteralPath $report
     Write-Host "XONG: $database trên cổng $Port. Báo cáo: $report. backend.json không đổi." -ForegroundColor Green

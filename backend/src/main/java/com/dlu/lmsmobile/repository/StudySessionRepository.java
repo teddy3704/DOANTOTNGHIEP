@@ -27,6 +27,18 @@ public class StudySessionRepository {
         return id == null ? 0 : id;
     }
 
+    /**
+     * 23/11 (C5): the session this student already saved for this start instant, if any. The phone
+     * resends the same start time when it did not hear the answer, so this makes saving idempotent.
+     */
+    public java.util.Optional<Map<String, Object>> findByStart(Long userId, Instant startedAt) {
+        List<Map<String, Object>> rows = jdbc.queryForList("""
+            SELECT id, course_id, plan_item_id, started_at, ended_at, focus_minutes
+            FROM app.study_sessions WHERE user_id = ? AND started_at = ?
+            """, userId, Timestamp.from(startedAt));
+        return rows.stream().findFirst();
+    }
+
     /** Focus minutes per local day and course for sessions started in [from, to). */
     public List<Map<String, Object>> minutesByDayAndCourse(Long userId, Instant from, Instant to) {
         return jdbc.queryForList("""

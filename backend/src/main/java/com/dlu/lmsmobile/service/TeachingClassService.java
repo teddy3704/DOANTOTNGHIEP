@@ -37,6 +37,86 @@ public class TeachingClassService {
         this.handInsOnly = profile.handInsOnly();
     }
 
+    // ------------------------------------------------------------------ 23/11 (E): so sánh tiến độ giữa các lớp
+
+    /** Lớp có ít hơn tỷ lệ này sinh viên có số liệu tiến độ thì không xếp cùng nhóm với lớp đủ dữ liệu. */
+    static final double MIN_COVERAGE = 0.5;
+
+    /**
+     * Tiến độ của các lớp trong một phạm vi (học kỳ và/hoặc mã môn), tách ba nhóm để không so sánh các lớp có mức
+     * bao phủ khác nhau như nhau:
+     * <ul>
+     *   <li>comparable: có hoạt động có chấm điểm và ≥ 50% sinh viên của lớp có số liệu;</li>
+     *   <li>lowCoverage: có số liệu nhưng < 50% sinh viên (con số chỉ đại diện phần nhỏ của lớp);</li>
+     *   <li>noData: lớp chỉ có ghi danh, hoặc không có hoạt động có chấm điểm / không sinh viên nào có số liệu.</li>
+     * </ul>
+     * Mỗi lớp mang mẫu số (withProgress/roster), số hoạt động và phân bố (đủ, ≥ 50%, < 50%).
+     */
+    public Map<String, Object> comparison(long teacherId, String term, String subject) {
+        List<Map<String, Object>> all = repo.classes(teacherId).stream().map(TeachingClassService::item).toList();
+        Map<Long, Map<String, Object>> progress = new HashMap<>();
+        for (Map<String, Object> r : repo.progressByClass(teacherId)) progress.put(lng(r.get("courseid")), r);
+        List<Map<String, Object>> comparable = new ArrayList<>(), low = new ArrayList<>(), none = new ArrayList<>();
+        Map<String, Integer> terms = new LinkedHashMap<>(), subjects = new LinkedHashMap<>();
+        for (Map<String, Object> c : all) {
+            terms.merge(keyOf(c, "term"), 1, Integer::sum);
+            if (!inTerm(c, term)) continue;
+            subjects.merge(keyOf(c, "subject"), 1, Integer::sum);
+            if (subject != null && !subject.isBlank() && !"all".equals(subject) && !subject.equals(keyOf(c, "subject"))) {
+                continue;
+            }
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("courseId", c.get("courseId"));
+            row.put("courseName", c.get("courseName"));
+            row.put("courseCode", c.get("courseCode"));
+            row.put("termLabel", c.get("termLabel"));
+            row.put("termEstimated", c.get("termEstimated"));
+            row.put("dataScope", c.get("dataScope"));
+            long roster = lng(c.get("studentCount"));
+            row.put("roster", roster);
+            Map<String, Object> p = progress.get(lng(c.get("courseId")));
+            long with = p == null ? 0 : lng(p.get("with_progress"));
+            long tracked = p == null ? 0 : lng(p.get("tracked"));
+            row.put("withProgress", with);
+            row.put("trackedActivities", tracked);
+            boolean full = "DAY_DU".equals(c.get("dataScope"));
+            if (!full || tracked == 0 || with == 0) {
+                row.put("reason", !full ? "ROSTER_ONLY" : tracked == 0 ? "NO_GRADED_ACTIVITY" : "NO_STUDENT_DATA");
+                none.add(row);
+                continue;
+            }
+            double avg = ((Number) p.get("avg_progress")).doubleValue();
+            row.put("averageProgress", Math.round(avg * 10) / 10.0);
+            row.put("allDone", lng(p.get("all_done")));
+            row.put("atLeastHalf", lng(p.get("half")));
+            row.put("belowHalf", lng(p.get("below_half")));
+            double coverage = roster == 0 ? 0 : (double) with / roster;
+            row.put("coverage", Math.round(coverage * 1000) / 10.0);
+            (coverage >= MIN_COVERAGE ? comparable : low).add(row);
+        }
+        Comparator<Map<String, Object>> byProgress = Comparator.comparingDouble(
+            (Map<String, Object> r) -> ((Number) r.get("averageProgress")).doubleValue()).reversed();
+        comparable.sort(byProgress);
+        low.sort(byProgress);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("term", term == null || term.isBlank() ? "all" : term);
+        out.put("subject", subject == null || subject.isBlank() ? "all" : subject);
+        out.put("terms", terms.entrySet().stream().map(e -> Map.<String, Object>of(
+            "key", e.getKey(), "label", termLabel(e.getKey()), "classes", e.getValue())).toList());
+        out.put("subjects", subjects.entrySet().stream().map(e -> Map.<String, Object>of(
+            "key", e.getKey(), "label", NO_CODE.equals(e.getKey()) ? "Chưa có mã môn" : e.getKey(),
+            "classes", e.getValue())).toList());
+        out.put("minCoverage", (int) (MIN_COVERAGE * 100));
+        out.put("dataAsOf", repo.latestLmsActivity());
+        out.put("basis", handInsOnly
+            ? "Tiến độ của một sinh viên = % hoạt động có chấm điểm đã nộp bài hoặc làm bài kiểm tra; tiến độ lớp = trung bình của các sinh viên có số liệu."
+            : "Tiến độ của một sinh viên = % hoạt động được theo dõi đã hoàn thành; tiến độ lớp = trung bình của các sinh viên có số liệu.");
+        out.put("comparable", comparable);
+        out.put("lowCoverage", low);
+        out.put("noData", none);
+        return out;
+    }
+
     // ------------------------------------------------------------------ summary + classes
 
     public Map<String, Object> summary(long teacherId, String term, String q, String groupBy) {

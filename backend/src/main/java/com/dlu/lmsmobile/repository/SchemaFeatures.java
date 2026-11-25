@@ -9,6 +9,7 @@ import org.springframework.stereotype.Component;
  * <ul>
  *   <li>{@link #teachingScope()}: derived.teaching_assignments (database/real/80_teaching_scope.sql, real_v3).</li>
  *   <li>{@link #appAttendance()}: app.attendance_sessions (database/migrations/2026-11-21_attendance.sql).</li>
+ *   <li>{@link #personalPlan()}: app.study_plan_items.origin (database/migrations/2026-11-23_personal_plan_and_session_idempotency.sql).</li>
  * </ul>
  */
 @Component
@@ -16,6 +17,7 @@ public class SchemaFeatures {
     private final JdbcTemplate jdbc;
     private volatile Boolean teaching;
     private volatile Boolean attendance;
+    private volatile Boolean personalPlan;
 
     public SchemaFeatures(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -30,6 +32,17 @@ public class SchemaFeatures {
     public boolean appAttendance() {
         Boolean v = attendance;
         if (v == null) attendance = v = exists("app.attendance_sessions");
+        return v;
+    }
+
+    public boolean personalPlan() {
+        Boolean v = personalPlan;
+        if (v == null) {
+            personalPlan = v = Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM information_schema.columns
+                WHERE table_schema = 'app' AND table_name = 'study_plan_items' AND column_name = 'origin')
+                """, Boolean.class));
+        }
         return v;
     }
 

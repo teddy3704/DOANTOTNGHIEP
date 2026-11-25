@@ -38,6 +38,13 @@ public class TeachingClassController {
         return service.classes(teacherId, term, q, groupBy, group, offset, limit);
     }
 
+    /** 23/11 (E): so sánh tiến độ các lớp trong một phạm vi (học kỳ, mã môn), tách theo mức đầy đủ dữ liệu. */
+    @GetMapping("/comparison")
+    public Map<String, Object> comparison(@PathVariable Long teacherId, @RequestParam(required = false) String term,
+                                          @RequestParam(required = false) String subject) {
+        return service.comparison(teacherId, term, subject);
+    }
+
     @GetMapping("/{courseId}")
     public Map<String, Object> detail(@PathVariable Long teacherId, @PathVariable Long courseId) {
         return service.classDetail(teacherId, courseId);

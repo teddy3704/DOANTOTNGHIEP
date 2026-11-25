@@ -62,11 +62,28 @@ public class AttendanceService {
     public record Create(String requestId, String title, String date, String startTime) {
     }
 
-    public record Mark(Long userId, String status) {
+    /**
+     * One student's new status. {@code expected} (23/11) = the status the teacher saw when making the change
+     * ("UNMARKED" for none); used by a merge save to detect that someone else changed the same student.
+     */
+    public record Mark(Long userId, String status, String expected) {
+        public Mark(Long userId, String status) {
+            this(userId, status, null);
+        }
     }
 
-    public record Save(String requestId, Integer version, List<Mark> marks, String reason) {
+    /**
+     * {@code merge} (23/11): the client's version may be older. Each mark is then applied only if that
+     * student's status on the server still equals {@code expected} (or already equals the new status);
+     * otherwise nothing is written and 409 MARK_CONFLICT lists the students changed elsewhere.
+     */
+    public record Save(String requestId, Integer version, List<Mark> marks, String reason, Boolean merge) {
+        public Save(String requestId, Integer version, List<Mark> marks, String reason) {
+            this(requestId, version, marks, reason, null);
+        }
     }
+
+    static final String UNMARKED = "UNMARKED";
 
     public record Finalize(String requestId, Integer version, Boolean allowUnmarked) {
     }
@@ -211,7 +228,8 @@ public class AttendanceService {
 
     @Transactional
     public Map<String, Object> save(long teacherId, long sessionId, Save req) {
-        Write w = begin(teacherId, sessionId, req.requestId(), req.version());
+        boolean merge = Boolean.TRUE.equals(req.merge());
+        Write w = begin(teacherId, sessionId, req.requestId(), req.version(), merge);
         if (w.replay != null) return w.replay;
         if ("CANCELLED".equals(w.status)) throw new ConflictException("SESSION_CANCELLED", Map.of());
         List<Mark> marks = req.marks() == null ? List.of() : req.marks();
@@ -221,13 +239,38 @@ public class AttendanceService {
         String reason = reason(req.reason());
         if (finalEdit && reason == null) throw new InvalidRequestException("REASON_REQUIRED");
         Map<Long, String> wanted = new LinkedHashMap<>();
+        Map<Long, String> expected = new HashMap<>();
         for (Mark m : marks) {
             if (m == null || m.userId() == null) throw new InvalidRequestException("USER_REQUIRED");
             if (m.status() != null && !STATUSES.contains(m.status())) throw new InvalidRequestException("UNKNOWN_STATUS");
+            if (m.expected() != null && !UNMARKED.equals(m.expected()) && !STATUSES.contains(m.expected())) {
+                throw new InvalidRequestException("UNKNOWN_STATUS");
+            }
+            if (merge && m.expected() == null) throw new InvalidRequestException("EXPECTED_REQUIRED");
             wanted.put(m.userId(), m.status());
+            if (m.expected() != null) expected.put(m.userId(), UNMARKED.equals(m.expected()) ? null : m.expected());
         }
         Map<Long, String> before = repo.statuses(sessionId, new ArrayList<>(wanted.keySet()));
         if (before.size() != wanted.size()) throw new InvalidRequestException("NOT_IN_SESSION");
+        // Per-student compare-and-set: a student changed elsewhere since the teacher saw them is never
+        // overwritten silently (same new value from both sides is not a conflict).
+        List<Map<String, Object>> conflicts = new ArrayList<>();
+        for (Map.Entry<Long, String> e : wanted.entrySet()) {
+            if (!expected.containsKey(e.getKey())) continue;
+            String now = before.get(e.getKey());
+            if (!Objects.equals(now, expected.get(e.getKey())) && !Objects.equals(now, e.getValue())) {
+                Map<String, Object> c = new LinkedHashMap<>();
+                c.put("userId", e.getKey());
+                c.put("expected", expected.get(e.getKey()) == null ? UNMARKED : expected.get(e.getKey()));
+                c.put("current", now == null ? UNMARKED : now);
+                c.put("mine", e.getValue() == null ? UNMARKED : e.getValue());
+                conflicts.add(c);
+            }
+        }
+        if (!conflicts.isEmpty()) {
+            throw new ConflictException("MARK_CONFLICT", Map.of("currentVersion", w.version(), "sessionStatus", w.status(),
+                "conflicts", conflicts));
+        }
         List<Map<String, Object>> changes = new ArrayList<>();
         for (Map.Entry<Long, String> e : wanted.entrySet()) {
             String old = before.get(e.getKey());
@@ -281,6 +324,11 @@ public class AttendanceService {
 
     /** Khóa buổi, kiểm quyền, xử lý retry (requestId đã xử lý → trả trạng thái hiện tại) và version. */
     private Write begin(long teacherId, long sessionId, String requestId, Integer version) {
+        return begin(teacherId, sessionId, requestId, version, false);
+    }
+
+    /** {@code staleAllowed}: a merge save checks each student instead of the whole-session version. */
+    private Write begin(long teacherId, long sessionId, String requestId, Integer version, boolean staleAllowed) {
         requireApp();
         String rid = uuid(requestId);
         Map<String, Object> s = repo.lockSession(sessionId, test).orElseThrow(() -> new ResourceNotFoundException("SESSION_NOT_FOUND"));
@@ -296,7 +344,7 @@ public class AttendanceService {
         }
         if (version == null) throw new InvalidRequestException("VERSION_REQUIRED");
         int current = ((Number) s.get("version")).intValue();
-        if (current != version) {
+        if (current != version && !staleAllowed) {
             throw new ConflictException("VERSION_CONFLICT", Map.of("currentVersion", current, "sessionStatus", str(s.get("status"))));
         }
         return new Write(sessionId, current, str(s.get("status")), null);

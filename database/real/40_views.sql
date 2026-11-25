@@ -95,6 +95,11 @@ LEFT JOIN lms.course_completions cc ON cc.userid = se.userid AND cc.course = se.
 -- activities only with evidence of access (a submission row of any status, an attempt or a grade). "completed" = submitted
 -- (quiz: finished attempt) OR already graded. Quizzes: since the 12/11 file dlu_quiz_cntt.csv, 116/150 have a close
 -- time; a quiz is overdue like an assignment (close time passed, no finished attempt, no grade). timeclose = 0 never is.
+-- 24/11: 'due_unclear' = deadline earlier than the course start date. Courses of the current term are often copied
+-- from last year's course on LMS and keep the old dates (e.g. 13895 started 08/10/2026 with a 27/05/2024 deadline,
+-- identical in dlu_assign.csv). Such a date cannot be this class's deadline, so the task is neither "overdue" nor
+-- "pending" for counts, priorities, reminders and risk; the app shows it apart with the LMS date. course_start is
+-- appended for that explanation.
 CREATE OR REPLACE VIEW derived.unified_tasks AS
 WITH student_enrolments AS (
     SELECT se.userid, se.courseid FROM derived.real_student_enrolments se
@@ -125,9 +130,11 @@ SELECT se.userid, a.course AS courseid, c.fullname AS course_name, 'assignment':
        a.id AS source_id, a.name AS title, a.duedate AS due_time,
        CASE WHEN las.status::text = 'submitted'::text THEN 'completed'::text
             WHEN EXISTS (SELECT 1 FROM graded g WHERE g.itemmodule = 'assign' AND g.iteminstance = a.id AND g.userid = se.userid) THEN 'completed'::text
+            WHEN a.duedate > 0 AND a.duedate < c.startdate THEN 'due_unclear'::text
             WHEN a.duedate > 0 AND a.duedate < EXTRACT(epoch FROM CURRENT_TIMESTAMP)::bigint THEN 'overdue'::text
             ELSE 'pending'::text END AS task_status,
-       las.status AS source_status, las.attemptnumber, NULL::integer AS quiz_attempt, NULL::character varying AS quiz_state
+       las.status AS source_status, las.attemptnumber, NULL::integer AS quiz_attempt, NULL::character varying AS quiz_state,
+       c.startdate AS course_start
 FROM student_enrolments se
 JOIN lms.assign a ON a.course = se.courseid
 JOIN lms.course c ON c.id = a.course
@@ -141,9 +148,11 @@ SELECT se.userid, q.course AS courseid, c.fullname AS course_name, 'quiz'::chara
        q.id AS source_id, q.name AS title, q.timeclose AS due_time,
        CASE WHEN lqa.state::text = 'finished'::text THEN 'completed'::text
             WHEN EXISTS (SELECT 1 FROM graded g WHERE g.itemmodule = 'quiz' AND g.iteminstance = q.id AND g.userid = se.userid) THEN 'completed'::text
+            WHEN q.timeclose > 0 AND q.timeclose < c.startdate THEN 'due_unclear'::text
             WHEN q.timeclose > 0 AND q.timeclose < EXTRACT(epoch FROM CURRENT_TIMESTAMP)::bigint THEN 'overdue'::text
             ELSE 'pending'::text END AS task_status,
-       lqa.state AS source_status, NULL::bigint AS attemptnumber, lqa.attempt AS quiz_attempt, lqa.state AS quiz_state
+       lqa.state AS source_status, NULL::bigint AS attemptnumber, lqa.attempt AS quiz_attempt, lqa.state AS quiz_state,
+       c.startdate AS course_start
 FROM student_enrolments se
 JOIN lms.quiz q ON q.course = se.courseid
 JOIN lms.course c ON c.id = q.course

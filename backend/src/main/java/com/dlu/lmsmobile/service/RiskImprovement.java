@@ -91,7 +91,8 @@ public final class RiskImprovement {
         m.put("scoreTo", to);
         m.put("levelFrom", levelName(rank(from)));
         m.put("levelTo", levelName(rank(to)));
-        m.put("title", what + " thì điểm theo dõi giảm từ " + from + " xuống " + to + ", lên mức " + levelName(rank(to)) + ".");
+        // 23/11: câu chữ tự nhiên (không nói "điểm giảm từ … xuống …"); con số vẫn có ở scoreFrom/scoreTo cho phần Cách tính.
+        m.put("title", what + " thì sẽ chuyển lên mức " + levelName(rank(to)) + ".");
         return m;
     }
 }

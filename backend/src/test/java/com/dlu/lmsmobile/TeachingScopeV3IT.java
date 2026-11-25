@@ -303,4 +303,141 @@ class TeachingScopeV3IT {
         assertTrue(((List<?>) ((Map<String, Object>) realView.get("app")).get("sessions")).stream()
             .noneMatch(x -> ((Number) ((Map<?, ?>) x).get("sessionId")).longValue() == session));
     }
+
+    /**
+     * 23/11 (C6): two devices of the same teacher. A changes student X at version 1 (not saved); B saves X
+     * (version 2); A then loads a page and sees version 2; A saves its old change. The server must not
+     * overwrite B: a merge save checks each student against what A saw.
+     */
+    @Test
+    @Order(6)
+    @SuppressWarnings("unchecked")
+    void twoDevicesNeverOverwriteEachOtherSilently() {
+        List<Map<String, Object>> pick = jdbc.queryForList("""
+            SELECT a.teacherid, a.courseid FROM derived.teaching_assignments a
+            JOIN derived.teaching_courses c ON c.courseid = a.courseid AND c.data_scope = 'DAY_DU'
+            WHERE (SELECT count(*) FROM derived.class_roster r WHERE r.courseid = a.courseid) BETWEEN 5 AND 200
+            ORDER BY a.courseid LIMIT 1""");
+        long teacher = ((Number) pick.get(0).get("teacherid")).longValue();
+        long course = ((Number) pick.get(0).get("courseid")).longValue();
+        String today = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).toString();
+        long session = ((Number) attendance.create(teacher, course,
+            new AttendanceService.Create(UUID.randomUUID().toString(), "IT hai thiết bị", today, "09:30"))
+            .get("sessionId")).longValue();
+        List<Map<String, Object>> items = (List<Map<String, Object>>)
+            attendance.session(teacher, session, null, null, 0, 10, false).get("items");
+        long x = ((Number) items.get(0).get("userId")).longValue();
+        long y = ((Number) items.get(1).get("userId")).longValue();
+
+        // B saves X = ABSENT at version 1 → version 2.
+        attendance.save(teacher, session, new AttendanceService.Save(UUID.randomUUID().toString(), 1,
+            List.of(new AttendanceService.Mark(x, "ABSENT", "UNMARKED")), null, true));
+        // A still holds version 1 with X = PRESENT (saw UNMARKED) and Y = LATE.
+        List<AttendanceService.Mark> aMarks = List.of(
+            new AttendanceService.Mark(x, "PRESENT", "UNMARKED"),
+            new AttendanceService.Mark(y, "LATE", "UNMARKED"));
+        // Plain save with the old version: whole-session conflict (as before).
+        assertEquals("VERSION_CONFLICT", assertThrows(ConflictException.class, () -> attendance.save(teacher, session,
+            new AttendanceService.Save(UUID.randomUUID().toString(), 1, aMarks, null))).code());
+        // Merge save: X was changed elsewhere → MARK_CONFLICT naming X only; nothing written.
+        ConflictException c = assertThrows(ConflictException.class, () -> attendance.save(teacher, session,
+            new AttendanceService.Save(UUID.randomUUID().toString(), 1, aMarks, null, true)));
+        assertEquals("MARK_CONFLICT", c.code());
+        List<Map<String, Object>> conflicts = (List<Map<String, Object>>) c.details().get("conflicts");
+        assertEquals(1, conflicts.size());
+        assertEquals(x, ((Number) conflicts.get(0).get("userId")).longValue());
+        assertEquals("ABSENT", conflicts.get(0).get("current"));
+        assertEquals("PRESENT", conflicts.get(0).get("mine"));
+        Map<Long, String> now = attendanceRepo.statuses(session, List.of(x, y));
+        assertEquals("ABSENT", now.get(x), "B's value kept");
+        assertNull(now.get(y), "nothing of A written while unresolved");
+
+        // A decides: keep B's X, save only Y → merged without touching X.
+        Map<String, Object> merged = attendance.save(teacher, session, new AttendanceService.Save(
+            UUID.randomUUID().toString(), 1, List.of(aMarks.get(1)), null, true));
+        assertEquals(1, merged.get("changed"));
+        assertEquals(3, ((Map<String, Object>) merged.get("session")).get("version"));
+        now = attendanceRepo.statuses(session, List.of(x, y));
+        assertEquals("ABSENT", now.get(x));
+        assertEquals("LATE", now.get(y));
+
+        // Or A decides to use its own value for X, knowing B's (expected = what B saved): applied.
+        attendance.save(teacher, session, new AttendanceService.Save(UUID.randomUUID().toString(), 3,
+            List.of(new AttendanceService.Mark(x, "PRESENT", "ABSENT")), null, true));
+        assertEquals("PRESENT", attendanceRepo.statuses(session, List.of(x)).get(x));
+        // Audit keeps every step with before/after.
+        assertTrue(attendance.audit(teacher, session).size() >= 4);
+        attendance.cancel(teacher, session, new AttendanceService.Cancel(UUID.randomUUID().toString(), 4, "Nghiệm thu IT"));
+    }
+
+    /** 23/11 (E): on real data every class of a teacher lands in exactly one group; denominators are consistent. */
+    @Test
+    @Order(8)
+    @SuppressWarnings("unchecked")
+    void classComparisonCoversEveryClassOnceWithConsistentDenominators() {
+        Long teacher = jdbc.queryForObject("""
+            SELECT teacherid FROM derived.teaching_assignments GROUP BY teacherid ORDER BY count(*) DESC LIMIT 1""", Long.class);
+        Map<String, Object> out = classes.comparison(teacher, "all", null);
+        List<Map<String, Object>> rows = new ArrayList<>();
+        for (String k : List.of("comparable", "lowCoverage", "noData")) rows.addAll((List<Map<String, Object>>) out.get(k));
+        long assigned = jdbc.queryForObject("SELECT count(DISTINCT courseid) FROM derived.teaching_assignments WHERE teacherid = ?",
+            Long.class, teacher);
+        assertEquals(assigned, rows.size());
+        assertEquals(assigned, rows.stream().map(r -> r.get("courseId")).distinct().count());
+        for (Map<String, Object> r : rows) {
+            assertTrue(((Number) r.get("withProgress")).longValue() <= ((Number) r.get("roster")).longValue(), "numerator ≤ roster");
+        }
+        for (Map<String, Object> r : (List<Map<String, Object>>) out.get("comparable")) {
+            assertTrue(((Number) r.get("coverage")).doubleValue() >= 50.0);
+            double avg = ((Number) r.get("averageProgress")).doubleValue();
+            assertTrue(avg >= 0 && avg <= 100);
+        }
+        assertNotNull(out.get("dataAsOf"), "the export date is known");
+    }
+
+    /**
+     * 23/11 (D3, C5) under the runtime role: a personal item survives "generate" (replacePlanned), the same
+     * task twice on one day is refused by the unique index, and a focus session with the same start is one row.
+     * Rows written here are removed at the end (owner-scoped deletes the app role is granted).
+     */
+    @Test
+    @Order(7)
+    void personalPlanItemsAndFocusSessionsUnderTheRuntimeRole() {
+        com.dlu.lmsmobile.repository.StudyPlanRepository plans =
+            new com.dlu.lmsmobile.repository.StudyPlanRepository(jdbc, new SchemaFeatures(jdbc));
+        com.dlu.lmsmobile.repository.StudySessionRepository sessions =
+            new com.dlu.lmsmobile.repository.StudySessionRepository(jdbc);
+        assertTrue(plans.supportsPersonalItems(), "migration 2026-11-23 applied on v3");
+        long user = jdbc.queryForObject("SELECT min(userid) FROM derived.class_roster", Long.class);
+        LocalDate day = LocalDate.now(java.time.ZoneId.of("Asia/Ho_Chi_Minh")).plusDays(1);
+        List<Long> made = new ArrayList<>();
+        java.time.Instant start = java.time.Instant.now().minusSeconds(3600).truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
+        try {
+            long mine = plans.insertManual(user,
+                new com.dlu.lmsmobile.repository.StudyPlanRepository.NewItem(null, day, "assign", 987654321L, "IT việc", 30), "ghi chú");
+            made.add(mine);
+            assertThrows(org.springframework.dao.DuplicateKeyException.class, () -> plans.insertManual(user,
+                new com.dlu.lmsmobile.repository.StudyPlanRepository.NewItem(null, day, "assign", 987654321L, "IT việc", 30), null));
+            // Generate replaces open automatic items only.
+            plans.replacePlanned(user, day, List.of(
+                new com.dlu.lmsmobile.repository.StudyPlanRepository.NewItem(null, day, "quiz", 1L, "IT tự động", 20)));
+            List<Map<String, Object>> rows = plans.findRange(user, day, day);
+            rows.forEach(r -> made.add(((Number) r.get("id")).longValue()));
+            assertTrue(rows.stream().anyMatch(r -> ((Number) r.get("id")).longValue() == mine && "manual".equals(r.get("origin"))));
+            plans.replacePlanned(user, day, List.of());
+            assertEquals(1, plans.findRange(user, day, day).size(), "second generate removed only the automatic item");
+            assertEquals(1, plans.updateManual(user, mine, day.plusDays(1), 45, "IT việc", null));
+            assertEquals(1, plans.deleteManual(user, mine));
+
+            long first = sessions.insert(user, null, null, start, start.plusSeconds(1500), 25);
+            assertThrows(org.springframework.dao.DuplicateKeyException.class,
+                () -> sessions.insert(user, null, null, start, start.plusSeconds(1500), 25));
+            assertEquals(first, ((Number) sessions.findByStart(user, start).orElseThrow().get("id")).longValue());
+        } finally {
+            for (Long id : made) jdbc.update("DELETE FROM app.study_plan_items WHERE id = ? AND user_id = ?", id, user);
+            jdbc.execute("RESET ROLE");
+            jdbc.update("DELETE FROM app.study_sessions WHERE user_id = ? AND started_at = ?", user, java.sql.Timestamp.from(start));
+            jdbc.execute("SET ROLE lms_group_app");
+        }
+    }
 }

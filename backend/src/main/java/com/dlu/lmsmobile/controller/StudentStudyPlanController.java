@@ -31,4 +31,24 @@ public class StudentStudyPlanController {
                                       @RequestBody Map<String, Object> body) {
         return plans.setStatus(userId, id, body.get("status"));
     }
+
+    /** 23/11 (D3): add an LMS task or a personal study item to the plan. */
+    @PostMapping("/items")
+    public Map<String, Object> add(@PathVariable Long userId, @RequestBody Map<String, Object> body) {
+        return plans.add(userId, body);
+    }
+
+    /** 23/11 (D3): move to another day / change minutes / title and note of a personal item. */
+    @PutMapping("/items/{id}")
+    public Map<String, Object> update(@PathVariable Long userId, @PathVariable Long id,
+                                      @RequestBody Map<String, Object> body) {
+        return plans.update(userId, id, body);
+    }
+
+    /** 23/11 (D3): remove one of the student's own items. */
+    @DeleteMapping("/items/{id}")
+    public org.springframework.http.ResponseEntity<Void> delete(@PathVariable Long userId, @PathVariable Long id) {
+        plans.delete(userId, id);
+        return org.springframework.http.ResponseEntity.noContent().build();
+    }
 }

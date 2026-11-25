@@ -738,22 +738,25 @@ public class ClassInsightsService {
     }
 
     static Map<String, Object> taskDistribution(List<Map<String, Object>> rows) {
-        long completed = 0, pending = 0, overdue = 0;
+        long completed = 0, pending = 0, overdue = 0, dueUnclear = 0;
         for (Map<String, Object> r : rows) {
             long n = lng(r.get("tasks"));
             switch (str(r.get("task_status")) == null ? "" : str(r.get("task_status"))) {
                 case "completed" -> completed += n;
                 case "overdue" -> overdue += n;
                 case "pending" -> pending += n;
+                // 24/11: hạn trên LMS trước ngày mở lớp (sao chép từ lớp cũ) — không tính quá hạn, vẫn tính vào tổng.
+                case "due_unclear" -> dueUnclear += n;
                 default -> {
                 }
             }
         }
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("total", completed + pending + overdue);
+        out.put("total", completed + pending + overdue + dueUnclear);
         out.put("completed", completed);
         out.put("pending", pending);
         out.put("overdue", overdue);
+        out.put("dueUnclear", dueUnclear);
         out.put("unit", "lượt giao bài (sinh viên × bài tập/bài kiểm tra)");
         return out;
     }

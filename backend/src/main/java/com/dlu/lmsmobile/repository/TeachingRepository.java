@@ -74,6 +74,60 @@ public class TeachingRepository {
     }
 
     /**
+     * 23/11 (E): tiến độ theo lớp cho mọi lớp của giảng viên (một truy vấn). Chỉ sinh viên trong danh sách lớp;
+     * "có số liệu" = có progress_percentage (tỷ lệ hoạt động có chấm điểm đã nộp/làm). Không có dòng → không có dữ liệu.
+     */
+    public List<Map<String, Object>> progressByClass(long teacherId) {
+        if (!fullScope()) {
+            // Trước v3: danh sách lớp = sinh viên giảng viên theo dõi (derived.teacher_student_monitoring).
+            return jdbc.queryForList("""
+                SELECT s.courseid,
+                       count(o.userid) FILTER (WHERE o.progress_percentage IS NOT NULL) AS with_progress,
+                       avg(o.progress_percentage) AS avg_progress,
+                       max(o.total_tracked_activities) AS tracked,
+                       count(*) FILTER (WHERE o.progress_percentage >= 100) AS all_done,
+                       count(*) FILTER (WHERE o.progress_percentage >= 50 AND o.progress_percentage < 100) AS half,
+                       count(*) FILTER (WHERE o.progress_percentage < 50) AS below_half
+                FROM (SELECT DISTINCT courseid, studentid FROM derived.teacher_student_monitoring WHERE teacherid = ?) s
+                JOIN derived.student_course_overview o ON o.courseid = s.courseid AND o.userid = s.studentid
+                GROUP BY s.courseid""", teacherId);
+        }
+        String mine = "SELECT courseid FROM derived.teaching_assignments WHERE teacherid = ?";
+        return jdbc.queryForList("""
+            WITH mine AS (%s)
+            SELECT r.courseid,
+                   count(o.userid) FILTER (WHERE o.progress_percentage IS NOT NULL) AS with_progress,
+                   avg(o.progress_percentage) AS avg_progress,
+                   max(o.total_tracked_activities) AS tracked,
+                   count(*) FILTER (WHERE o.progress_percentage >= 100) AS all_done,
+                   count(*) FILTER (WHERE o.progress_percentage >= 50 AND o.progress_percentage < 100) AS half,
+                   count(*) FILTER (WHERE o.progress_percentage < 50) AS below_half
+            FROM derived.class_roster r
+            JOIN derived.student_course_overview o ON o.courseid = r.courseid AND o.userid = r.userid
+            WHERE r.courseid IN (SELECT courseid FROM mine)
+            GROUP BY r.courseid""".formatted(mine), teacherId);
+    }
+
+    private volatile Long latestLms;
+
+    /**
+     * Thời điểm của bài nộp mới nhất trong bản xuất LMS (= dữ liệu mới nhất có trong CSDL; không phải đồng bộ
+     * trực tiếp). Đọc một lần mỗi tiến trình; null khi không có quyền/không có dữ liệu.
+     */
+    public Long latestLmsActivity() {
+        Long v = latestLms;
+        if (v == null) {
+            try {
+                v = jdbc.queryForObject("SELECT COALESCE(max(timemodified), 0) FROM lms.assign_submission", Long.class);
+            } catch (org.springframework.dao.DataAccessException e) {
+                v = 0L;
+            }
+            latestLms = v;
+        }
+        return v == null || v <= 0 ? null : v;
+    }
+
+    /**
      * Số sinh viên duy nhất theo từng nhóm và của cả tập (một truy vấn). keys[i] là nhóm của courseIds[i].
      * Kết quả: nhóm → số người; khóa "" = tổng duy nhất của mọi lớp truyền vào.
      */

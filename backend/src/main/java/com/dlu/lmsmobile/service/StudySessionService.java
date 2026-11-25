@@ -70,10 +70,26 @@ public class StudySessionService {
         if (planItemId != null && plans.findOwned(userId, planItemId).isEmpty()) {
             throw new ResourceNotFoundException("Plan item not found");
         }
-        long id = sessions.insert(userId, courseId, planItemId, started, ended, focus);
+        // C5: a retry of a session that was already saved (lost response) returns it, never a second row.
+        var existing = sessions.findByStart(userId, started);
+        boolean duplicate = existing.isPresent();
+        long id;
+        if (duplicate) {
+            id = ((Number) existing.get().get("id")).longValue();
+        } else {
+            try {
+                id = sessions.insert(userId, courseId, planItemId, started, ended, focus);
+            } catch (org.springframework.dao.DuplicateKeyException race) {
+                // Two copies of the same save arrived together (unique index of migration 2026-11-23).
+                duplicate = true;
+                id = sessions.findByStart(userId, started)
+                    .map(r -> ((Number) r.get("id")).longValue()).orElseThrow(() -> race);
+            }
+        }
         if (markDone) plans.updateStatus(userId, planItemId, "done");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("id", id);
+        out.put("alreadySaved", duplicate);
         out.put("courseId", courseId);
         out.put("planItemId", planItemId);
         out.put("startedAt", started.toString());

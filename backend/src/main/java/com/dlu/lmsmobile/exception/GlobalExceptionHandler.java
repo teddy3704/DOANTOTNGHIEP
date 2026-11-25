@@ -28,6 +28,8 @@ public class GlobalExceptionHandler {
         body.put("status", HttpStatus.BAD_REQUEST.value());
         body.put("error", "Bad Request");
         body.put("message", ex.getMessage());
+        // 23/11: machine-readable reasons (e.g. REASON_REQUIRED) also as "code", like 403/409 bodies.
+        if (ex.getMessage() != null && ex.getMessage().matches("[A-Z][A-Z0-9_]{2,63}")) body.put("code", ex.getMessage());
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 

@@ -21,7 +21,7 @@ class RiskImprovementTest {
         assertEquals(1L, s.get(0).get("count"));
         assertEquals(15, s.get(0).get("scoreTo"));
         assertEquals("Xanh", s.get(0).get("levelTo"));
-        assertEquals("Nộp 1 trong 3 bài quá hạn thì điểm theo dõi giảm từ 90 xuống 15, lên mức Xanh.", s.get(0).get("title"));
+        assertEquals("Nộp 1 trong 3 bài quá hạn thì sẽ chuyển lên mức Xanh.", s.get(0).get("title"));
         assertEquals(RiskScore.total(RiskScore.breakdown(0, 2, 60.0, 1, true)), s.get(0).get("scoreTo"));
     }
 
