@@ -3,6 +3,7 @@ import '../../core/data_profile.dart';
 import '../../core/relative_days.dart';
 import '../../core/reminder_templates.dart';
 import 'package:flutter/material.dart';
+import '../../core/risk_text.dart';
 
 import '../../models/class_insights.dart';
 
@@ -16,10 +17,10 @@ Color watchGroupColor(WatchGroup g) => switch (g) {
 /// What each group means, in words a teacher can act on.
 String watchGroupMeaning(WatchGroup g) => switch (g) {
   WatchGroup.needsSupport =>
-    'Điểm theo dõi từ 60 trở lên: nên liên hệ, hỗ trợ sớm.',
+    'Chỉ số cần chú ý từ 60 trở lên: nên liên hệ, hỗ trợ sớm.',
   WatchGroup.watch =>
-    'Điểm theo dõi 30–59: có dấu hiệu chậm, một lời nhắc thường là đủ.',
-  WatchGroup.onTrack => 'Điểm theo dõi dưới 30: đang học ổn định.',
+    'Chỉ số cần chú ý 30–59: có dấu hiệu chậm, một lời nhắc thường là đủ.',
+  WatchGroup.onTrack => 'Chỉ số cần chú ý dưới 30: đang học ổn định.',
   WatchGroup.unknown => 'Chưa đủ dữ liệu để đánh giá.',
 };
 
@@ -224,7 +225,7 @@ class _ScoreExplanation extends StatelessWidget {
           Text.rich(
             TextSpan(
               children: [
-                const TextSpan(text: 'Điểm theo dõi: '),
+                const TextSpan(text: 'Chỉ số cần chú ý: '),
                 TextSpan(
                   text: '$score/100',
                   style: TextStyle(fontWeight: FontWeight.bold, color: color),
@@ -246,7 +247,7 @@ class _ScoreExplanation extends StatelessWidget {
           const SizedBox(height: 6),
           if (student.scoreBreakdown.isEmpty)
             Text(
-              'Không có tiêu chí nào bị cộng điểm.',
+              'Không có dấu hiệu cần chú ý.',
               style: TextStyle(fontSize: 12, color: Colors.green.shade700),
             )
           else ...[
@@ -256,21 +257,10 @@ class _ScoreExplanation extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    SizedBox(
-                      width: 34,
-                      child: Text(
-                        '+${p.points}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: color,
-                        ),
-                      ),
-                    ),
                     Expanded(
                       child: Text(
-                        p.label,
-                        style: const TextStyle(fontSize: 12),
+                        '• ${p.label} · ${impactLabel(p.points).toLowerCase()}',
+                        style: Theme.of(context).textTheme.bodySmall,
                       ),
                     ),
                   ],
@@ -280,7 +270,7 @@ class _ScoreExplanation extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: Text(
-                  'Tổng $sum điểm, tính tối đa 100.',
+                  'Chỉ số tính tối đa 100.',
                   style: TextStyle(fontSize: 11, color: context.muted),
                 ),
               ),
@@ -296,6 +286,7 @@ class _ScoreExplanation extends StatelessWidget {
   TaskState.completed => ('Đã nộp / đã làm', Colors.green.shade700),
   TaskState.pending => ('Chưa nộp, còn hạn', Colors.orange.shade800),
   TaskState.overdue => ('Quá hạn, chưa nộp', Colors.red.shade700),
+  TaskState.dueUnclear => ('Hạn trước ngày mở lớp', Colors.blueGrey.shade600),
 };
 
 /// The student's tasks in one state, by name, e.g. "Đã nộp / đã làm: 1/4 bài".

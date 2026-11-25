@@ -139,13 +139,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Chưa có kế hoạch'), findsOneWidget);
     expect(find.text('Lập kế hoạch 60 phút/ngày'), findsOneWidget);
-    await tester.tap(find.text('90′'));
+    await tester.tap(find.text('90'));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('plan-generate')));
     await tester.pumpAndSettle();
     expect(body, '{"dailyMinutes":90}');
     expect(find.text('Bài tập 1 (phần 1/2)'), findsOneWidget);
-    expect(find.text('51/90 phút'), findsOneWidget);
+    expect(find.text('Đã học 0/51 phút'), findsOneWidget);
     expect(find.text('Quá tải: 1 việc không kịp trước hạn'), findsOneWidget);
     expect(find.text('• Bài tập lớn (hạn 18/11)'), findsOneWidget);
     await tester.tap(find.text('T3'));

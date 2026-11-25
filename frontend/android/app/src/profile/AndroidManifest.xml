@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- 25/11: profile build (performance measurement) reaches the local backend over HTTP, like debug. Release has no such config. -->
+    <application android:networkSecurityConfig="@xml/local_network_security_config" />
 </manifest>

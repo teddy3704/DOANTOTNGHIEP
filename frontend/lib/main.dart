@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import 'core/app_settings.dart';
+import 'core/frame_stats.dart';
 import 'core/theme/app_theme.dart';
 import 'core/vietnamese_localizations.dart';
 import 'screens/login_screen.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  startFrameStatsIfProfile();
   await AppSettings.load();
   runApp(const LMSApp());
 }

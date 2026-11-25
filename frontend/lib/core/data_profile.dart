@@ -60,20 +60,26 @@ class DataProfile {
   static const transcriptSource = 'Bảng điểm: sinh viên nhập từ Portal đào tạo';
 
   static String get learningHealthIntro => isReal
-      ? 'Đây là đúng điểm theo dõi giảng viên thấy về bạn, tính từ lần nộp bài hoặc làm bài kiểm tra gần nhất, '
+      ? 'Giảng viên thấy đúng mức này của bạn. Mức dựa trên lần nộp bài hoặc làm bài kiểm tra gần nhất, '
             'bài quá hạn, tiến độ theo hoạt động có chấm điểm và số lượt nộp bài, làm bài kiểm tra trong 7 ngày; '
-            'chỉ xét các học phần của học kỳ hiện tại; "lâu chưa nộp bài" chỉ tính khi bạn có bài đã quá hạn. '
-            'Xanh: dưới 30 · Vàng: 30–59 · Đỏ: từ 60.'
-      : 'Đây là đúng điểm theo dõi giảng viên thấy về bạn, tính từ truy cập, '
+            'chỉ xét các lớp đang học (mở từ 15/07/2026, chưa kết thúc); "lâu chưa nộp bài" chỉ tính khi bạn có bài đã quá hạn. '
+            'Chỉ số cần chú ý: Xanh dưới 30 · Vàng 30–59 · Đỏ từ 60.'
+      : 'Giảng viên thấy đúng mức này của bạn. Mức dựa trên lần truy cập gần nhất, '
             'bài quá hạn, tiến độ và hoạt động 7 ngày gần nhất. '
-            'Xanh: dưới 30 · Vàng: 30–59 · Đỏ: từ 60.';
+            'Chỉ số cần chú ý: Xanh dưới 30 · Vàng 30–59 · Đỏ từ 60.';
 
-  /// Real export: tasks and warnings cover the current term only (courses from 15/07/2026).
-  static String get tasksTitle =>
-      isReal ? 'Việc cần làm · Học kỳ hiện tại' : 'Việc cần làm';
+  /// Real export: tasks and warnings cover courses in progress = started on/after 15/07/2026 and not ended
+  /// (derived.real_courses_in_progress). A date rule, not an official "current term" from the school:
+  /// 24/11 the title says "Lớp đang học" and the list states the rule in one short line.
+  // 25/11: "Việc cần làm · Lớp đang học" bị cắt ở 360 dp chữ 1,3 (mất đúng phần phạm vi) → tiêu đề ngắn,
+  // phạm vi nói đủ ở dòng đếm ngay dưới.
+  static String get tasksTitle => 'Việc cần làm';
+
+  static String? get tasksScope =>
+      isReal ? 'lớp đang học: mở từ 15/07/2026, chưa kết thúc' : null;
 
   static String get todayPriority =>
-      isReal ? 'Ưu tiên hôm nay · Học kỳ hiện tại' : 'Ưu tiên hôm nay';
+      isReal ? 'Ưu tiên hôm nay · Lớp đang học' : 'Ưu tiên hôm nay';
 
   /// Days with at least one event in the selected range (real: a hand-in).
   static String get activeDays => isReal ? 'Ngày có nộp bài' : 'Ngày hoạt động';
@@ -100,7 +106,10 @@ class DataProfile {
       'số lượt hoạt động trong 7 ngày',
       'số lượt nộp bài, làm bài kiểm tra trong 7 ngày',
     ),
-    ('ngày em chưa vào lớp trên LMS', 'ngày em chưa nộp bài hoặc làm bài kiểm tra'),
+    (
+      'ngày em chưa vào lớp trên LMS',
+      'ngày em chưa nộp bài hoặc làm bài kiểm tra',
+    ),
     ('em chưa truy cập', 'em chưa nộp bài hoặc làm bài kiểm tra ở'),
     ('Lâu không truy cập', 'Lâu chưa nộp bài'),
     ('Chưa truy cập', 'Chưa nộp bài'),

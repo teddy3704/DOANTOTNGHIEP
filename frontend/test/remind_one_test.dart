@@ -107,7 +107,7 @@ void main() {
       final text = utf8.decode(bytes.skip(3).toList());
       expect(
         text,
-        'MSSV,Họ tên,Điểm theo dõi,Lý do,Dự báo qua môn,Ghi chú gần nhất\r\n'
+        'MSSV,Họ tên,Chỉ số cần chú ý,Lý do,Dự báo qua môn,Ghi chú gần nhất\r\n'
         '2312005,Nguyễn Văn Ánh,70,77 ngày không truy cập; 2 bài quá hạn,Nguy cơ cao,'
         '"Đã gọi, hẹn ""tuần sau"""\r\n',
       );

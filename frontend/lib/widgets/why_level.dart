@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../core/data_profile.dart';
 import '../core/display_text.dart';
 import '../models/learning_health.dart';
+import '../core/risk_text.dart';
 import 'learning_health_widgets.dart';
 
-/// TINH-GON 3.1: bảng "Vì sao ở mức này" — từng dấu hiệu, giá trị thật, số điểm cộng, tổng và ngưỡng
+/// TINH-GON 3.1: bảng "Vì sao ở mức này" — từng dấu hiệu, giá trị thật, mức ảnh hưởng (trọng số), chỉ số và ngưỡng
 /// (ngưỡng lấy từ server, không gõ cứng). Dùng chung cho sinh viên và giảng viên nên hai bên luôn thấy cùng số.
 class WhyLevelTable extends StatelessWidget {
   final int score;
@@ -23,9 +24,8 @@ class WhyLevelTable extends StatelessWidget {
     required this.thresholds,
   });
 
-  int _points(String code) => reasons
-      .where((r) => r.code == code)
-      .fold(0, (sum, r) => sum + r.points);
+  int _points(String code) =>
+      reasons.where((r) => r.code == code).fold(0, (sum, r) => sum + r.points);
 
   @override
   Widget build(BuildContext context) {
@@ -77,10 +77,7 @@ class WhyLevelTable extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
-            child: Text(
-              'Vì sao ở mức này',
-              style: theme.textTheme.titleMedium,
-            ),
+            child: Text('Vì sao ở mức này', style: theme.textTheme.titleMedium),
           ),
           Table(
             columnWidths: const {
@@ -90,13 +87,17 @@ class WhyLevelTable extends StatelessWidget {
             },
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             children: [
-              row([b('Dấu hiệu'), b('Giá trị'), b('Điểm')], header: true),
+              row([
+                b('Dấu hiệu'),
+                b('Giá trị'),
+                b('Ảnh hưởng (trọng số)'),
+              ], header: true),
               for (final (label, value, points) in rows)
                 row([
                   Text(label),
                   Text(value),
                   Text(
-                    points > 0 ? '+$points' : '0',
+                    points > 0 ? '${impactShort(points)} ($points)' : 'Không',
                     textAlign: TextAlign.end,
                     style: points > 0
                         ? TextStyle(
@@ -115,19 +116,19 @@ class WhyLevelTable extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Tổng: $score/${thresholds.max} điểm · mức ${level?.label ?? 'chưa rõ'}',
+                  'Chỉ số cần chú ý $score/${thresholds.max} · mức ${level?.label ?? 'chưa rõ'}',
                   key: const Key('why-total'),
                   style: theme.textTheme.titleSmall?.copyWith(color: fg),
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  'Vàng từ ${thresholds.watch} điểm, Đỏ từ ${thresholds.needsSupport} điểm.',
+                  'Mức Vàng từ ${thresholds.watch}, mức Đỏ từ ${thresholds.needsSupport}.',
                   key: const Key('why-thresholds'),
                   style: theme.textTheme.bodySmall?.copyWith(color: fg),
                 ),
                 if (real && m.overdue == 0)
                   Text(
-                    'Không có bài quá hạn nên số ngày chưa nộp không bị tính điểm.',
+                    'Không có bài quá hạn nên số ngày chưa nộp không được tính.',
                     style: theme.textTheme.bodySmall?.copyWith(color: fg),
                   ),
               ],

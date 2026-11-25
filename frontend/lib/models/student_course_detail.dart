@@ -63,6 +63,9 @@ class StudentTask {
   final int? courseModuleId;
   final String? moodlePath;
 
+  /// Start date of the course (unified_tasks.course_start), for the "deadline before the class began" note.
+  final int? courseStart;
+
   StudentTask.fromJson(Map<String, dynamic> json)
     : courseId = _int(json['courseid']),
       courseName = json['course_name'] as String?,
@@ -74,22 +77,33 @@ class StudentTask {
       sourceStatus = json['source_status'] as String?,
       quizState = json['quiz_state'] as String?,
       courseModuleId = _int(json['coursemoduleid']),
-      moodlePath = json['moodle_path'] as String?;
+      moodlePath = json['moodle_path'] as String?,
+      courseStart = _int(json['course_start']);
 
   bool get isAssignment => type == 'assignment';
   bool get isSubmitted => isAssignment && sourceStatus == 'submitted';
   bool get isQuizFinished => type == 'quiz' && quizState == 'finished';
   bool get isDone => taskStatus == 'completed' || isSubmitted || isQuizFinished;
   bool get isPending =>
-      !isDone && (taskStatus == 'pending' || taskStatus == 'overdue');
+      !isDone &&
+      (taskStatus == 'pending' ||
+          taskStatus == 'overdue' ||
+          taskStatus == 'due_unclear');
+
+  /// 24/11: the LMS deadline is earlier than the course start (activity copied from an earlier course,
+  /// date not updated). Not done, but neither overdue nor upcoming: shown apart, no priority/reminder.
+  bool get isDueUnclear => !isDone && taskStatus == 'due_unclear';
   DateTime? get deadline => unixSeconds(dueTime);
+  DateTime? get courseStartDate => unixSeconds(courseStart);
 
   bool isOverdue(DateTime now) =>
       !isDone &&
+      !isDueUnclear &&
       (taskStatus == 'overdue' ||
           (isPending && deadline != null && deadline!.isBefore(now)));
   bool isDueSoon(DateTime now) =>
       isPending &&
+      !isDueUnclear &&
       !isOverdue(now) &&
       deadline != null &&
       !deadline!.isBefore(now) &&
@@ -99,6 +113,7 @@ class StudentTask {
     if (isSubmitted) return 'Đã nộp';
     if (isQuizFinished) return 'Đã làm';
     if (isDone) return 'Đã hoàn thành';
+    if (isDueUnclear) return 'Hạn trước ngày mở lớp';
     if (isPending) return 'Chưa hoàn thành';
     return 'Chưa có trạng thái';
   }
@@ -112,6 +127,8 @@ class StudentTask {
   }
 
   int priority(DateTime now) => isDone
+      ? 4
+      : isDueUnclear
       ? 3
       : isOverdue(now)
       ? 0

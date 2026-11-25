@@ -37,6 +37,7 @@ import '../models/search_hit.dart';
 import '../models/weekly_report.dart';
 import '../models/achievement.dart';
 import '../models/teaching.dart';
+import '../models/class_comparison.dart';
 
 class ApiService {
   /// Bumped after every study plan / focus session write so dashboard cards can refresh
@@ -136,13 +137,23 @@ class ApiService {
     this.requestTimeout = const Duration(seconds: 20),
     this.portalTimeout = const Duration(seconds: 60),
     OfflineStore? offlineStore,
-  }) : localDevelopment = kDebugMode && localDevelopment,
+  }) : localDevelopment = (kDebugMode || kProfileMode) && localDevelopment,
        _client = client ?? http.Client(),
        session = session ?? ApiSession(),
        offlineStore = offlineStore ?? SharedPrefsOfflineStore();
 
   int _studentId(int? explicitId) => explicitId ?? session.userIdFor('STUDENT');
   int _teacherId(int? explicitId) => explicitId ?? session.userIdFor('TEACHER');
+
+  /// Owner of data kept on this phone for the signed-in student (reminders, running focus session):
+  /// API environment + student id; null when no student is signed in.
+  String? deviceOwnerKey() {
+    try {
+      return '$baseUrl|STUDENT|${_studentId(null)}';
+    } catch (_) {
+      return null;
+    }
+  }
 
   void dispose() => _client.close();
   void signOut() {
@@ -675,6 +686,21 @@ class ApiService {
     );
   }
 
+  /// 23/11 (E): progress of the teacher's classes in a scope (term / subject code), by coverage group.
+  Future<ClassComparison> getClassComparison({
+    String? term,
+    String? subject,
+  }) async {
+    final q = <String, String>{'term': ?term, 'subject': ?subject};
+    return ClassComparison.fromJson(
+      _map(
+        await _getJson(
+          '${_teacherBase()}/classes/comparison${q.isEmpty ? '' : '?${Uri(queryParameters: q).query}'}',
+        ),
+      ),
+    );
+  }
+
   Future<ClassPage> getClasses({
     String? term,
     String? query,
@@ -787,6 +813,11 @@ class ApiService {
     required int version,
     required Map<int, AttendanceStatus?> marks,
     String? reason,
+
+    /// 23/11 (C6): the status the teacher saw for each changed student. Sent with `merge: true`: the
+    /// server applies a change only if that student was not changed elsewhere meanwhile
+    /// (409 MARK_CONFLICT lists those who were; nothing is written).
+    Map<int, AttendanceStatus?>? expected,
   }) async => AttendanceWrite.fromJson(
     _map(
       await _requestJson(
@@ -797,9 +828,15 @@ class ApiService {
           'version': version,
           'marks': [
             for (final e in marks.entries)
-              {'userId': e.key, 'status': e.value?.code},
+              {
+                'userId': e.key,
+                'status': e.value?.code,
+                if (expected != null)
+                  'expected': expected[e.key]?.code ?? 'UNMARKED',
+              },
           ],
           'reason': ?reason,
+          if (expected != null) 'merge': true,
         },
       ),
     ),
@@ -1248,6 +1285,69 @@ class ApiService {
     }
     _studyChanged();
     return StudyPlanWeek.fromJson(data);
+  }
+
+  /// 23/11 (D3): adds an LMS task (`sourceType` assign/quiz + `sourceId`) or a personal study item
+  /// (`custom` + `title`) to the plan. 409 PLAN_ALREADY_PLANNED (details.days) asks before another day;
+  /// resend with `allowAnotherDay`.
+  Future<PlanItem> addPlanItem({
+    required DateTime date,
+    required int minutes,
+    required String sourceType,
+    int? sourceId,
+    String? title,
+    int? courseId,
+    String? note,
+    bool allowAnotherDay = false,
+  }) async {
+    final data = await _postJson(
+      '$_planPath/items',
+      body: {
+        'date': _day(date),
+        'minutes': minutes,
+        'sourceType': sourceType,
+        'sourceId': ?sourceId,
+        'title': ?title,
+        'courseId': ?courseId,
+        'note': ?note,
+        if (allowAnotherDay) 'allowAnotherDay': true,
+      },
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected plan item');
+    }
+    _studyChanged();
+    return PlanItem.fromJson(data);
+  }
+
+  /// Moves/resizes an open item (and the title of a personal one); it becomes the student's own.
+  Future<PlanItem> updatePlanItem(
+    int id, {
+    DateTime? date,
+    int? minutes,
+    String? title,
+    String? note,
+  }) async {
+    final data = await _requestJson(
+      'PUT',
+      '$_planPath/items/$id',
+      body: {
+        if (date != null) 'date': _day(date),
+        'minutes': ?minutes,
+        'title': ?title,
+        'note': note ?? '',
+      },
+    );
+    if (data is! Map<String, dynamic>) {
+      throw const FormatException('Expected plan item');
+    }
+    _studyChanged();
+    return PlanItem.fromJson(data);
+  }
+
+  Future<void> deletePlanItem(int id) async {
+    await _requestJson('DELETE', '$_planPath/items/$id');
+    _studyChanged();
   }
 
   Future<PlanItem> setPlanItemStatus(int id, PlanStatus status) async {

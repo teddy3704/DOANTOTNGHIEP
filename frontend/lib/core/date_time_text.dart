@@ -8,6 +8,13 @@ String formatDeadline(DateTime? date, {bool quiz = false}) {
       '${two(date.hour)}:${two(date.minute)}';
 }
 
+/// dd/MM/yyyy, or '' when unknown.
+String formatDate(DateTime? date) {
+  if (date == null) return '';
+  String two(int value) => value.toString().padLeft(2, '0');
+  return '${two(date.day)}/${two(date.month)}/${date.year}';
+}
+
 /// Relative copy is presentation only; task completion still comes from the API.
 String relativeDeadline(DateTime? date, {DateTime? now}) {
   if (date == null) return 'Không có hạn';

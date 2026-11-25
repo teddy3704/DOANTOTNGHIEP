@@ -3,8 +3,10 @@ import 'package:flutter/foundation.dart';
 class ApiConstants {
   // No token/password belongs in dart-define: these values are bundled in APKs.
   static const String baseUrl = String.fromEnvironment('API_BASE_URL');
+  // 25/11: profile builds (performance measurement on the emulator) may also talk to the local backend over
+  // HTTP; release builds never (kDebugMode and kProfileMode are both false there).
   static const bool localDevelopment =
-      kDebugMode && bool.fromEnvironment('LOCAL_DEVELOPMENT');
+      (kDebugMode || kProfileMode) && bool.fromEnvironment('LOCAL_DEVELOPMENT');
   static const String moodleBaseUrl = 'https://lms.dlu.edu.vn';
 
   static Uri validateBaseUrl(String value, {required bool localDevelopment}) {

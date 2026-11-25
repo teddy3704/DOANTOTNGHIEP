@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 
 import '../../models/learning_goal.dart';
 import '../../models/student_course.dart';
+import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
+import '../../widgets/learning_widgets.dart';
 
 class StudentGoalsScreen extends StatefulWidget {
   final ApiService api;
@@ -59,9 +61,11 @@ class _StudentGoalsScreenState extends State<StudentGoalsScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Chưa hủy được mục tiêu. ${apiErrorMessage(e)}'),
+          ),
+        );
       }
     }
   }
@@ -78,9 +82,11 @@ class _StudentGoalsScreenState extends State<StudentGoalsScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(title: const Text('Mục tiêu học tập')),
-      floatingActionButton: FloatingActionButton(
+      floatingActionButton: FloatingActionButton.extended(
+        key: const Key('goal-add'),
         onPressed: _showCreateDialog,
-        child: const Icon(Icons.add),
+        icon: const Icon(Icons.add),
+        label: const Text('Thêm mục tiêu'),
       ),
       body: FutureBuilder<List<LearningGoal>>(
         future: _goalsFuture,
@@ -93,9 +99,21 @@ class _StudentGoalsScreenState extends State<StudentGoalsScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 48, color: Colors.red),
+                  Icon(
+                    Icons.cloud_off,
+                    size: 48,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
                   const SizedBox(height: 16),
-                  Text('Lỗi: ${snapshot.error}'),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: Text(
+                      'Chưa tải được mục tiêu. '
+                      '${apiErrorMessage(snapshot.error!)}',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   ElevatedButton(
                     onPressed: _loadGoals,
                     child: const Text('Thử lại'),
@@ -107,7 +125,12 @@ class _StudentGoalsScreenState extends State<StudentGoalsScreen> {
 
           final goals = snapshot.data;
           if (goals == null || goals.isEmpty) {
-            return const Center(child: Text('Chưa có mục tiêu học tập nào.'));
+            return const EmptyState(
+              'Chưa có mục tiêu học tập',
+              subtitle:
+                  'Đặt mục tiêu về tiến độ, điểm hoặc thời gian học cho một học phần hay cho cả học kỳ.',
+              icon: Icons.flag_outlined,
+            );
           }
 
           return RefreshIndicator(
@@ -269,7 +292,9 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
   final _targetController = TextEditingController(text: '100');
   DateTime? _endDate;
   bool _isLoading = false;
+  String? _saveError;
   List<StudentCourse>? _courses;
+  Object? _coursesError;
   int? _selectedCourseId;
 
   @override
@@ -278,12 +303,15 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
     _loadCourses();
   }
 
+  /// Loading, failed (with retry) or loaded; never an endless bar. Retrying keeps what was typed.
   Future<void> _loadCourses() async {
+    if (_coursesError != null) setState(() => _coursesError = null);
     try {
       final courses = await widget.api.getStudentCourses();
       if (mounted) setState(() => _courses = courses);
     } catch (e) {
-      // ignore
+      debugPrint('Goal courses: $e');
+      if (mounted) setState(() => _coursesError = e);
     }
   }
 
@@ -302,7 +330,10 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
       return;
     }
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+      _saveError = null;
+    });
 
     try {
       await widget.api.createStudentGoal({
@@ -319,11 +350,13 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
         widget.onCreated();
       }
     } catch (e) {
+      // 25/11 (emulator, máy chủ lỗi): thông báo cuối màn nằm sau hộp thoại và bàn phím nên không thấy.
+      // Báo ngay trong hộp thoại; nội dung đang nhập giữ nguyên để thử lại.
       if (mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text('Lỗi: $e')));
-        setState(() => _isLoading = false);
+        setState(() {
+          _saveError = 'Chưa tạo được mục tiêu. ${apiErrorMessage(e)}';
+          _isLoading = false;
+        });
       }
     }
   }
@@ -349,18 +382,43 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
               },
             ),
             const SizedBox(height: 16),
-            const Text('Khóa học (tùy chọn)'),
-            if (_courses == null)
-              const LinearProgressIndicator()
+            const Text('Học phần (tùy chọn)'),
+            if (_courses == null && _coursesError != null)
+              Row(
+                key: const Key('goal-courses-error'),
+                children: [
+                  const Expanded(
+                    child: Text(
+                      'Chưa tải được danh sách học phần. Vẫn có thể tạo mục tiêu '
+                      'chung cho tất cả học phần.',
+                    ),
+                  ),
+                  TextButton(
+                    key: const Key('goal-courses-retry'),
+                    onPressed: _loadCourses,
+                    child: const Text('Thử lại'),
+                  ),
+                ],
+              )
+            else if (_courses == null)
+              const LinearProgressIndicator(
+                semanticsLabel: 'Đang tải danh sách học phần',
+              )
+            else if (_courses!.isEmpty)
+              const Text(
+                'Chưa có học phần nào; mục tiêu sẽ tính trên tất cả học phần.',
+                key: Key('goal-courses-empty'),
+              )
             else
               DropdownButton<int?>(
+                key: const Key('goal-course-picker'),
                 isExpanded: true,
                 value: _selectedCourseId,
-                hint: const Text('Tất cả khóa học'),
+                hint: const Text('Tất cả học phần'),
                 items: [
                   const DropdownMenuItem<int?>(
                     value: null,
-                    child: Text('Tất cả khóa học'),
+                    child: Text('Tất cả học phần'),
                   ),
                   ..._courses!.map(
                     (c) => DropdownMenuItem<int?>(
@@ -412,6 +470,15 @@ class _CreateGoalDialogState extends State<_CreateGoalDialog> {
                   ),
               ],
             ),
+            if (_saveError != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _saveError!,
+                  key: const Key('goal-save-error'),
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ),
           ],
         ),
       ),

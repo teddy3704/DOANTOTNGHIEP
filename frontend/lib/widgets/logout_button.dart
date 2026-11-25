@@ -15,8 +15,12 @@ class LogoutButton extends StatelessWidget {
   );
 }
 
-void signOut(BuildContext context) =>
-    Navigator.of(context).popUntil((r) => r.isFirst);
+/// 25/11: also clears snack bars — the messenger sits above every route, so a message of the signed-out
+/// account (e.g. "Đã thêm vào kế hoạch … · Xem") must not stay on screen for the next account.
+void signOut(BuildContext context) {
+  ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+  Navigator.of(context).popUntil((r) => r.isFirst);
+}
 
 enum _AccountAction { system, light, dark, reminders, logout }
 

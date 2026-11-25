@@ -2,6 +2,7 @@ import '../../widgets/chart_axis.dart';
 import '../../core/data_profile.dart';
 import '../../core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/async_tab.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../core/display_text.dart';
@@ -45,19 +46,19 @@ const _criteria = [
 
 /// The rules of derived.student_risk_indicator, as the teacher should read them.
 const _scoreRules = [
-  ('Không truy cập khóa học 7–13 ngày', '+25'),
-  ('Không truy cập từ 14 ngày (hoặc chưa từng vào)', '+40'),
-  ('Có 1–2 bài quá hạn chưa nộp', '+15'),
-  ('Có từ 3 bài quá hạn chưa nộp', '+30'),
-  ('Tiến độ dưới 60%', '+10'),
-  ('Tiến độ dưới 30%', '+25'),
-  ('Không có hoạt động nào trong 7 ngày qua', '+10'),
+  ('Không truy cập khóa học 7–13 ngày', 'trọng số 25'),
+  ('Không truy cập từ 14 ngày (hoặc chưa từng vào)', 'trọng số 40'),
+  ('Có 1–2 bài quá hạn chưa nộp', 'trọng số 15'),
+  ('Có từ 3 bài quá hạn chưa nộp', 'trọng số 30'),
+  ('Tiến độ dưới 60%', 'trọng số 10'),
+  ('Tiến độ dưới 30%', 'trọng số 25'),
+  ('Không có hoạt động nào trong 7 ngày qua', 'trọng số 10'),
 ];
 
 const _groupRange = {
-  WatchGroup.needsSupport: '≥60 điểm',
-  WatchGroup.watch: '30–59 điểm',
-  WatchGroup.onTrack: 'dưới 30 điểm',
+  WatchGroup.needsSupport: 'chỉ số từ 60',
+  WatchGroup.watch: 'chỉ số 30–59',
+  WatchGroup.onTrack: 'chỉ số dưới 30',
   WatchGroup.unknown: 'thiếu dữ liệu',
 };
 
@@ -163,21 +164,9 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const Icon(
-                        Icons.error_outline,
-                        size: 48,
-                        color: Colors.red,
-                      ),
-                      const SizedBox(height: 16),
-                      Text('Lỗi: ${snapshot.error}'),
-                      ElevatedButton(
-                        onPressed: _loadData,
-                        child: const Text('Thử lại'),
-                      ),
-                    ],
+                  child: CourseLoadError(
+                    onRetry: _loadData,
+                    error: snapshot.error,
                   ),
                 );
               }
@@ -465,9 +454,9 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
               .toList(),
           filters: _signalFilters,
           howCalculated: const [
-            'Mỗi sinh viên có một "điểm theo dõi" từ 0 đến 100.',
-            'Từ 30 đến 59 điểm: Cần theo dõi. Từ 60 điểm: Cần hỗ trợ.',
-            'Mỗi thẻ bên dưới ghi rõ sinh viên bị cộng điểm vì lý do gì.',
+            'Mỗi sinh viên có một chỉ số cần chú ý từ 0 đến 100.',
+            'Chỉ số 30–59: cần theo dõi. Từ 60: cần hỗ trợ.',
+            'Mỗi thẻ bên dưới ghi rõ vì sao sinh viên ở mức này.',
           ],
           onDetail: _openDetail,
           onNote: _openNote,
@@ -525,13 +514,15 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        GridView.count(
-          crossAxisCount: 2,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
+        GridView(
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: metricTileExtent(context, subtitle: true),
+          ),
           shrinkWrap: true,
           physics: const NeverScrollableScrollPhysics(),
-          childAspectRatio: 1.15,
           children: [
             tappable(
               'total',
@@ -620,7 +611,7 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
     context,
     title: g.label,
     description:
-        '${watchGroupMeaning(g)} Mỗi thẻ ghi rõ sinh viên được cộng điểm vì lý do gì.',
+        '${watchGroupMeaning(g)} Mỗi thẻ ghi rõ vì sao sinh viên ở mức này.',
     color: watchGroupColor(g),
     students: data.students.where((s) => s.group == g).toList(),
     filters: _signalFilters,
@@ -656,20 +647,20 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
       color: Colors.deepOrange,
       title: 'Mức độ cần hỗ trợ',
       description:
-          'Sinh viên được chia 3 nhóm theo điểm theo dõi 0–100, tính tự động từ hoạt động '
+          'Sinh viên được chia 3 nhóm theo chỉ số cần chú ý 0–100, tính tự động từ hoạt động '
           'trên Moodle. Điểm càng cao càng cần quan tâm.',
       takeaway: _groupTakeaway(data, counts, total),
       hint: canOpen
           ? 'Nhấn vào một màu hoặc một dòng để xem danh sách sinh viên của nhóm.'
           : null,
       howCalculated: const [
-        'Điểm theo dõi là tổng điểm của các dấu hiệu dưới đây (tối đa 100):',
+        'Chỉ số là tổng trọng số của các dấu hiệu dưới đây (tối đa 100):',
       ],
       howCalculatedExtra: [
         for (final (rule, pts) in _scoreRules) _RuleRow(rule, pts),
         const SizedBox(height: 4),
         Text(
-          'Số buổi vắng và điểm số chỉ hiển thị để tham khảo, không cộng vào điểm theo dõi.',
+          'Số buổi vắng và điểm số chỉ hiển thị để tham khảo, không tính vào chỉ số.',
           style: TextStyle(fontSize: 12, color: context.muted),
         ),
       ],
@@ -1151,6 +1142,13 @@ class _TeacherAnalyticsTabState extends State<TeacherAnalyticsTab> {
         status.overdue,
         'Sinh viên có bài đã quá hạn mà chưa nộp, xếp theo số bài quá hạn. '
             'Mỗi thẻ liệt kê những bài đó và số ngày trễ.',
+      ),
+      (
+        TaskState.dueUnclear,
+        Colors.blueGrey,
+        status.dueUnclear,
+        'Bài có hạn trên LMS trước ngày mở lớp, thường do sao chép từ lớp cũ. '
+            'Không tính là quá hạn; nên cập nhật hạn trên LMS.',
       ),
     ];
     final visible = slices.where((s) => s.$3 > 0).toList();

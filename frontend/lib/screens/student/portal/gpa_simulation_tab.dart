@@ -29,14 +29,21 @@ class GpaSimulationTab extends StatelessWidget {
     load: (refresh) => api.getGpaSimulation(refresh: refresh),
     builder: (context, s, refresh) => embedded
         ? GpaSimulationView(sim: s, embedded: true)
-        : RefreshIndicator(onRefresh: refresh, child: GpaSimulationView(sim: s)),
+        : RefreshIndicator(
+            onRefresh: refresh,
+            child: GpaSimulationView(sim: s),
+          ),
   );
 }
 
 class GpaSimulationView extends StatefulWidget {
   final GpaSimulation sim;
   final bool embedded;
-  const GpaSimulationView({super.key, required this.sim, this.embedded = false});
+  const GpaSimulationView({
+    super.key,
+    required this.sim,
+    this.embedded = false,
+  });
 
   @override
   State<GpaSimulationView> createState() => _GpaSimulationViewState();
@@ -69,6 +76,13 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
   /// Courses the student changed (including cleared); kept across refreshes.
   final Set<String> _touched = {};
 
+  /// Course of each key in the current data (to explain what changed after a refresh).
+  Map<String, SimCourse> _courseByKey = {};
+
+  /// What a refresh did to the student's own assumptions (removed course, changed credits,
+  /// grade no longer on the scale). Shown until dismissed; never silent.
+  final List<String> _notices = [];
+
   @override
   void initState() {
     super.initState();
@@ -86,13 +100,41 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
     _engine = GpaSimulator.of(s);
     _keys = simCourseKeys(s.courses);
     final previous = Map.of(_chosenByKey);
+    final oldCourses = _courseByKey;
+    _courseByKey = {
+      for (var i = 0; i < s.courses.length; i++) _keys[i]: s.courses[i],
+    };
+    final letters = {for (final g in s.conversion) g.letter};
     _chosenByKey.clear();
     for (var i = 0; i < s.courses.length; i++) {
       final key = _keys[i];
-      final value = _touched.contains(key)
+      final course = s.courses[i];
+      var value = _touched.contains(key)
           ? previous[key]
-          : s.courses[i].forecastLetter;
+          : course.forecastLetter;
+      final old = oldCourses[key];
+      if (_touched.contains(key) && value != null) {
+        if (letters.isNotEmpty && !letters.contains(value)) {
+          _notices.add(
+            '${course.name}: điểm $value không còn trong thang quy đổi, đã bỏ giả định.',
+          );
+          value = null;
+        } else if (old != null && old.credits != course.credits) {
+          _notices.add(
+            '${course.name}: số tín chỉ đổi từ ${old.credits} thành ${course.credits}; '
+            'giữ điểm $value đã chọn và tính lại.',
+          );
+        }
+      }
       if (value != null) _chosenByKey[key] = value;
+    }
+    for (final key in _touched.difference(_courseByKey.keys.toSet())) {
+      final chosen = previous[key];
+      if (chosen == null) continue;
+      _notices.add(
+        '${oldCourses[key]?.name ?? 'Một học phần'}: không còn trong danh sách học phần, '
+        'đã bỏ giả định $chosen.',
+      );
     }
     _touched.retainAll(_keys);
   }
@@ -165,80 +207,113 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
     );
     final t = Theme.of(context).textTheme;
     final children = <Widget>[
+      if (_notices.isNotEmpty)
         Card(
-          color: Theme.of(context).colorScheme.primaryContainer,
+          key: const Key('gpa-assumption-notices'),
+          color: Theme.of(context).colorScheme.tertiaryContainer,
           child: Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Wrap(
-                  spacing: 24,
-                  runSpacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    PortalStat('GPA hiện tại', '${vn(s.gpa4)} / 4'),
-                    PortalStat('GPA dự kiến', '${vn(r.projectedGpa)} / 4'),
-                    if (s.gpa4 != null && r.projectedGpa != null)
-                      PortalStat(
-                        'Thay đổi',
-                        '${r.projectedGpa! - s.gpa4! >= 0 ? '+' : '−'}${vn((r.projectedGpa! - s.gpa4!).abs())}',
-                      ),
-                    // 14/11 (emulator review): a bare "Trung bình" chip read like a button; say what it is.
-                    if (r.band != null)
-                      Text(
-                        'Xếp loại dự kiến: ${r.band!}',
-                        key: const Key('gpa-projected-band'),
-                        style: Theme.of(context).textTheme.titleSmall,
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 12),
                 Text(
-                  _sentence(r),
-                  key: const Key('gpa-sentence'),
-                  style: t.bodyLarge,
+                  'Dữ liệu vừa cập nhật làm thay đổi giả định của bạn',
+                  style: t.titleSmall,
+                ),
+                for (final n in _notices)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('• $n'),
+                  ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    key: const Key('gpa-notices-ok'),
+                    onPressed: () => setState(_notices.clear),
+                    child: const Text('Đã hiểu'),
+                  ),
                 ),
               ],
             ),
           ),
         ),
-        DataUntilText(s.dataUntil),
-        const SectionHeader('Mục tiêu xếp loại'),
-        Card(
+      Card(
+        color: Theme.of(context).colorScheme.primaryContainer,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
           child: Column(
-            children: [for (final target in r.targets) _TargetRow(target)],
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 24,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  PortalStat('GPA hiện tại', '${vn(s.gpa4)} / 4'),
+                  PortalStat('GPA dự kiến', '${vn(r.projectedGpa)} / 4'),
+                  if (s.gpa4 != null && r.projectedGpa != null)
+                    PortalStat(
+                      'Thay đổi',
+                      '${r.projectedGpa! - s.gpa4! >= 0 ? '+' : '−'}${vn((r.projectedGpa! - s.gpa4!).abs())}',
+                    ),
+                  // 14/11 (emulator review): a bare "Trung bình" chip read like a button; say what it is.
+                  if (r.band != null)
+                    Text(
+                      'Xếp loại dự kiến: ${r.band!}',
+                      key: const Key('gpa-projected-band'),
+                      style: Theme.of(context).textTheme.titleSmall,
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                _sentence(r),
+                key: const Key('gpa-sentence'),
+                style: t.bodyLarge,
+              ),
+            ],
           ),
         ),
-        SectionHeader(
-          'Nếu tôi được… (${s.courses.length} học phần)',
-          action: _chosen.isEmpty ? null : 'Xóa giả định',
-          onAction: _chosen.isEmpty
-              ? null
-              : () => setState(() {
-                  _touched.addAll(_keys);
-                  _chosenByKey.clear();
-                }),
+      ),
+      DataUntilText(s.dataUntil),
+      const SectionHeader('Mục tiêu xếp loại'),
+      Card(
+        child: Column(
+          children: [for (final target in r.targets) _TargetRow(target)],
         ),
-        if (s.courses.isEmpty) const EmptyState('Không còn học phần nào'),
-        for (var i = 0; i < s.courses.length; i++)
-          _CoursePicker(
-            course: s.courses[i],
-            letters: [for (final g in s.conversion) g.letter],
-            value: _chosenByKey[_keys[i]],
-            onChanged: (v) => setState(() {
-              _touched.add(_keys[i]);
-              if (v == null) {
-                _chosenByKey.remove(_keys[i]);
-              } else {
-                _chosenByKey[_keys[i]] = v;
-              }
-            }),
-          ),
-        _method(s, r),
-      ];
+      ),
+      SectionHeader(
+        'Nếu tôi được… (${s.courses.length} học phần)',
+        action: _chosen.isEmpty ? null : 'Xóa giả định',
+        onAction: _chosen.isEmpty
+            ? null
+            : () => setState(() {
+                _touched.addAll(_keys);
+                _chosenByKey.clear();
+              }),
+      ),
+      if (s.courses.isEmpty) const EmptyState('Không còn học phần nào'),
+      for (var i = 0; i < s.courses.length; i++)
+        _CoursePicker(
+          course: s.courses[i],
+          letters: [for (final g in s.conversion) g.letter],
+          value: _chosenByKey[_keys[i]],
+          onChanged: (v) => setState(() {
+            _touched.add(_keys[i]);
+            if (v == null) {
+              _chosenByKey.remove(_keys[i]);
+            } else {
+              _chosenByKey[_keys[i]] = v;
+            }
+          }),
+        ),
+      _method(s, r),
+    ];
     return widget.embedded
-        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children)
+        ? Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: children,
+          )
         : ListView(padding: const EdgeInsets.all(16), children: children);
   }
 
@@ -301,10 +376,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
         expandedCrossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (final l in lines)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text(l),
-            ),
+            Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(l)),
         ],
       ),
     );

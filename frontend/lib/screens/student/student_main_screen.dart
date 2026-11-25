@@ -35,11 +35,12 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
   @override
   void initState() {
     super.initState();
-    // Bản gọn tự lo số thông báo chưa đọc; nhắc trên điện thoại chỉ làm mới từ Cài đặt nhắc nhở.
+    // V2-N7: keep phone reminders in step with the latest deadlines, cards and plan (both modes).
+    // Never asks permission; a failing source keeps its previous reminders (ReminderService).
+    _reminders.refreshQuietly(_api);
+    // Bản gọn tự lo số thông báo chưa đọc.
     if (AppFeatures.compact) return;
     _refreshUnread();
-    // V2-N7: keep phone reminders in step with the latest deadlines, cards and plan.
-    _reminders.refreshQuietly(_api);
   }
 
   void _select(int index) {
@@ -146,10 +147,12 @@ class _StudentMainScreenState extends State<StudentMainScreen> {
         selectedIndex: _index,
         onDestinationSelected: _select,
         height:
-            64 +
-            16 *
+            72 +
+            20 *
                 (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        // 25/11: luôn hiện nhãn như bản gọn — chỉ biểu tượng thì khó đoán; nhãn thẻ đang chọn bị xuống dòng sát
+        // mép ở 360 dp chữ 1,3 (quan sát trên emulator).
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.home_outlined),

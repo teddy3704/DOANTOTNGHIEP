@@ -448,7 +448,7 @@ void main() {
     expect(find.text('503 bài cần chấm'), findsNothing);
     expect(find.text('2 trường hợp cần theo dõi'), findsOneWidget);
     expect(
-      find.text('Được tổng hợp từ các khóa học · Học kỳ hiện tại'),
+      find.text('Được tổng hợp từ các lớp đang học'),
       findsOneWidget,
     );
     // Old course is not offered from the summary; with one match it opens directly.

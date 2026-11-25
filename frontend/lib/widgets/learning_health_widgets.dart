@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../core/risk_text.dart';
+
 import '../core/display_text.dart';
 import '../models/learning_health.dart';
 import 'moodle_button.dart';
@@ -128,7 +130,7 @@ class CourseHealthCard extends StatelessWidget {
                 ),
                 const Spacer(),
                 Text(
-                  'Điểm theo dõi ${health.score}/100',
+                  watchIndexText(health.score),
                   style: theme.textTheme.labelLarge,
                 ),
               ],
@@ -145,7 +147,7 @@ class CourseHealthCard extends StatelessWidget {
               const Text('Không có lý do cần chú ý ở học phần này.')
             else ...[
               Text(
-                'Vì sao có điểm này (giống điểm giảng viên đang thấy):',
+                'Vì sao ở mức này (giảng viên cũng thấy như vậy):',
                 style: theme.textTheme.bodySmall,
               ),
               for (final r in health.reasons)
@@ -154,25 +156,28 @@ class CourseHealthCard extends StatelessWidget {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      SizedBox(
-                        width: 44,
-                        child: Text(
-                          '+${r.points}',
-                          style: theme.textTheme.titleSmall?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6, right: 8),
+                        child: Icon(
+                          Icons.circle,
+                          size: 6,
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
                       ),
-                      Expanded(child: Text(r.label)),
+                      Expanded(
+                        child: Text(
+                          '${r.label} · ${impactLabel(r.points).toLowerCase()}',
+                        ),
+                      ),
                     ],
                   ),
                 ),
             ],
             if (health.actions.isNotEmpty) ...[
               const Divider(height: 20),
-              Text('Làm gì để lên Xanh', style: theme.textTheme.titleSmall),
+              Text('Làm gì để về mức Xanh', style: theme.textTheme.titleSmall),
               Text(
-                'Cần dưới 30 điểm. Mỗi việc dưới đây giảm số điểm ghi kèm.',
+                'Mỗi việc dưới đây giúp bạn ra khỏi mức cần chú ý.',
                 style: theme.textTheme.bodySmall,
               ),
               for (final a in health.actions) _action(context, a),
@@ -184,7 +189,7 @@ class CourseHealthCard extends StatelessWidget {
   }
 
   Widget _action(BuildContext context, HealthAction a) {
-    final label = '${a.title} (−${a.scoreDrop} điểm)';
+    final label = a.title;
     if (a.target == HealthTarget.openLms) {
       return Padding(
         padding: const EdgeInsets.only(top: 6),

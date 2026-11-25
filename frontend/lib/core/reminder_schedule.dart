@@ -66,6 +66,9 @@ class ReminderPrefs {
 
 /// An open LMS deadline (already filtered to not done).
 class DeadlineInput {
+  /// Stable identity of the LMS task (type + source id); the notification id is derived from it so
+  /// a changed due date replaces the same reminder instead of adding a second one.
+  final String key;
   final String title;
   final String? courseName;
   final DateTime due;
@@ -75,7 +78,30 @@ class DeadlineInput {
     required this.due,
     this.courseName,
     this.isQuiz = false,
-  });
+    String? key,
+  }) : key = key ?? title;
+
+  Map<String, dynamic> toJson() => {
+    'key': key,
+    'title': title,
+    'course': courseName,
+    'due': due.millisecondsSinceEpoch,
+    'quiz': isQuiz,
+  };
+
+  static DeadlineInput? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final due = j['due'];
+    final title = j['title'];
+    if (due is! int || title is! String) return null;
+    return DeadlineInput(
+      key: j['key'] is String ? j['key'] as String : title,
+      title: title,
+      courseName: j['course'] as String?,
+      due: DateTime.fromMillisecondsSinceEpoch(due),
+      isQuiz: j['quiz'] == true,
+    );
+  }
 }
 
 /// Planned (not done/skipped) work for one day of the N6 plan.
@@ -84,6 +110,21 @@ class PlanDayInput {
   final int openItems;
   final int openMinutes;
   const PlanDayInput(this.date, this.openItems, this.openMinutes);
+
+  Map<String, dynamic> toJson() => {
+    'date': date.millisecondsSinceEpoch,
+    'items': openItems,
+    'minutes': openMinutes,
+  };
+
+  static PlanDayInput? fromJson(Object? j) {
+    if (j is! Map || j['date'] is! int) return null;
+    return PlanDayInput(
+      DateTime.fromMillisecondsSinceEpoch(j['date'] as int),
+      j['items'] is int ? j['items'] as int : 0,
+      j['minutes'] is int ? j['minutes'] as int : 0,
+    );
+  }
 }
 
 enum ReminderKind { deadline, daily }
@@ -118,8 +159,26 @@ class ReminderPlan {
 
 const maxDeadlineReminders = 40;
 const dailyDays = 7;
-const _deadlineIdBase = 1000;
-const _dailyIdBase = 100;
+const _deadlineIdBase = 100000;
+const _deadlineIdSpan = 1000000000;
+const _dailyIdBase = 1000;
+
+/// FNV-1a (32 bit) of [key]: the same task always gets the same notification id on every device run.
+int deadlineReminderId(String key) {
+  var h = 0x811c9dc5;
+  for (final c in key.codeUnits) {
+    h ^= c;
+    h = (h * 0x01000193) & 0xffffffff;
+  }
+  return _deadlineIdBase + h % _deadlineIdSpan;
+}
+
+/// One id per calendar day (not per position), so tomorrow's reminder keeps its id after midnight.
+int dailyReminderId(DateTime day) =>
+    _dailyIdBase +
+    (DateTime.utc(day.year, day.month, day.day).millisecondsSinceEpoch ~/
+            Duration.millisecondsPerDay) %
+        50000;
 
 String _hm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
@@ -143,18 +202,28 @@ ReminderPlan planReminders({
     ..sort((a, b) => a.due.compareTo(b.due));
   if (!prefs.pushEnabled) return ReminderPlan(const [], upcoming.length);
   final out = <PlannedReminder>[];
+  final usedIds = <int>{};
+  int uniqueId(int id) {
+    while (!usedIds.add(id)) {
+      id++;
+    }
+    return id;
+  }
+
+  var deadlineCount = 0;
   final lead = Duration(hours: prefs.reminderBeforeHours);
   for (final d in upcoming) {
     if (d.isQuiz ? !prefs.quizReminder : !prefs.assignmentReminder) continue;
     final when = d.due.subtract(lead);
     if (!when.isAfter(now)) continue;
-    if (out.length >= maxDeadlineReminders) break;
+    if (deadlineCount >= maxDeadlineReminders) break;
+    deadlineCount++;
     final left = prefs.reminderBeforeHours == 0
         ? 'đến hạn bây giờ'
         : 'còn ${prefs.reminderBeforeHours} giờ';
     out.add(
       PlannedReminder(
-        id: _deadlineIdBase + out.length,
+        id: uniqueId(deadlineReminderId(d.key)),
         kind: ReminderKind.deadline,
         when: when,
         title: '${d.isQuiz ? 'Bài kiểm tra' : 'Bài tập'} $left: ${d.title}',
@@ -191,7 +260,7 @@ ReminderPlan planReminders({
       final text = parts.join(' · ');
       out.add(
         PlannedReminder(
-          id: _dailyIdBase + i,
+          id: uniqueId(dailyReminderId(when)),
           kind: ReminderKind.daily,
           when: when,
           title: 'Hôm nay học gì?',

@@ -57,7 +57,7 @@ Map<String, dynamic> _course(int id, String name, int score, String level, {int 
         'scoreFrom': score,
         'scoreTo': 15,
         'levelTo': 'Xanh',
-        'title': 'Nộp 1 trong 3 bài quá hạn thì điểm theo dõi giảm từ $score xuống 15, lên mức Xanh.',
+        'title': 'Nộp 1 trong 3 bài quá hạn thì sẽ chuyển lên mức Xanh.',
       },
   ],
 };
@@ -320,10 +320,11 @@ void main() {
       await tester.tap(find.byKey(const Key('overview-top-cause')));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('why-level')), findsOneWidget);
-      expect(find.text('Tổng: 80/100 điểm · mức Đỏ'), findsOneWidget);
-      expect(find.text('Vàng từ 30 điểm, Đỏ từ 60 điểm.'), findsOneWidget);
-      expect(find.text('+30'), findsOneWidget);
-      await _see(tester, find.textContaining('giảm từ 80 xuống 15, lên mức Xanh'));
+      expect(find.text('Chỉ số cần chú ý 80/100 · mức Đỏ'), findsOneWidget);
+      expect(find.text('Mức Vàng từ 30, mức Đỏ từ 60.'), findsOneWidget);
+      expect(find.text('Nhiều (30)'), findsOneWidget);
+      expect(find.textContaining('+30'), findsNothing, reason: 'không trình bày như bị cộng điểm');
+      await _see(tester, find.textContaining('thì sẽ chuyển lên mức Xanh'));
       await _see(tester, find.text('Bài quá hạn 1'));
       expect(find.byKey(const Key('confidence-line')), findsNothing);
       expect(tester.takeException(), isNull);

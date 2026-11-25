@@ -784,7 +784,7 @@ void main() {
         if (linked) {
           await tester.scrollUntilVisible(find.text('Software Testing'), 200);
           expect(
-            find.text('Điểm theo dõi 70 · Tiến độ 20% · 3 việc quá hạn'),
+            find.text('Chỉ số cần chú ý 70 · Tiến độ 20% · 3 việc quá hạn'),
             findsOneWidget,
           );
         } else {

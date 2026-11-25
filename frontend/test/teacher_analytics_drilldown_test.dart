@@ -418,24 +418,39 @@ void main() {
     // No chart is titled as a question any more.
     expect(find.textContaining('?'), findsNothing);
     expect(find.text('Hỗ trợ sinh viên'), findsOneWidget);
-    expect(find.text('Cần hỗ trợ (≥60 điểm)'), findsOneWidget);
+    expect(find.text('Cần hỗ trợ (chỉ số từ 60)'), findsOneWidget);
     expect(find.byType(BottomSheet), findsNothing);
 
     // A group opens in a sheet, with each student's score explained.
-    await tapVisible(tester, find.text('Cần hỗ trợ (≥60 điểm)'));
+    await tapVisible(tester, find.text('Cần hỗ trợ (chỉ số từ 60)'));
     await tester.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(inSheet('Cần hỗ trợ · 1 sinh viên'), findsOneWidget);
     expect(inSheet('Bùi Mai Oanh'), findsOneWidget);
-    expect(inSheet('+40'), findsOneWidget);
-    expect(inSheet('16 ngày không truy cập (≥14 ngày)'), findsOneWidget);
+    // 23/11: lý do nói bằng mức ảnh hưởng, không "+40".
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.text(
+          '• 16 ngày không truy cập (≥14 ngày) · ảnh hưởng nhiều',
+        ),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('+40'),
+      ),
+      findsNothing,
+    );
     expect(inSheet('2/20 hoạt động (10%)'), findsOneWidget);
     expect(inSheet('1/3 bài đã xong, 2 quá hạn'), findsOneWidget);
     expect(inSheet('Phạm Trọng Duy'), findsNothing);
     await closeSheet(tester);
     expect(find.byType(BottomSheet), findsNothing);
 
-    await tapVisible(tester, find.text('Cần theo dõi (30–59 điểm)'));
+    await tapVisible(tester, find.text('Cần theo dõi (chỉ số 30–59)'));
     await tester.pumpAndSettle();
     expect(inSheet('Cần theo dõi · 1 sinh viên'), findsOneWidget);
     expect(inSheet('Phạm Trọng Duy'), findsOneWidget);

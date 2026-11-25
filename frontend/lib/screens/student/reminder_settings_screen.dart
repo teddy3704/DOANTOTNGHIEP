@@ -141,6 +141,10 @@ class _ReminderSettingsScreenState extends State<ReminderSettingsScreen>
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('Ứng dụng chưa được phép gửi thông báo'),
+            // 25/11: có nút hành động thì Flutter mặc định giữ mãi (persist) — thông báo còn lại
+            // sang màn khác, cả sau khi đăng xuất. Tự tắt như thông báo thường.
+            persist: false,
+            duration: const Duration(seconds: 6),
             action: SnackBarAction(
               label: 'Mở cài đặt',
               onPressed: _openSettings,
@@ -299,6 +303,31 @@ class _Upcoming extends StatelessWidget {
           ] else if (!status.prefs.pushEnabled)
             const Text('Đã tắt thông báo')
           else ...[
+            for (final issue in status.issues)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Row(
+                  key: Key('reminder-stale-${issue.source.name}'),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      Icons.sync_problem,
+                      size: 20,
+                      color: theme.colorScheme.error,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        issue.lastLoaded == null
+                            ? 'Chưa tải được ${issue.source.label}: chưa đặt nhắc '
+                                  'cho mục này. Mở lại màn này khi có mạng.'
+                            : 'Chưa cập nhật được ${issue.source.label}: đang giữ '
+                                  'nhắc theo dữ liệu lúc ${_when(issue.lastLoaded!)}.',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             if (status.plan.upcomingDeadlines == 0)
               const Text(
                 'Không có hạn nộp sắp tới',

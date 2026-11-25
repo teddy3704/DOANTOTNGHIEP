@@ -284,7 +284,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             }),
             children: (tasks) {
               final priority = StudentTask.sorted(
-                tasks.where((t) => t.isPending).toList(),
+                tasks.where((t) => t.isPending && !t.isDueUnclear).toList(),
                 DateTime.now(),
               ).take(MediaQuery.sizeOf(context).width < 600 ? 2 : 3);
               return [

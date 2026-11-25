@@ -167,7 +167,7 @@ class _TeacherHomeScreenState extends State<TeacherHomeScreen> {
         const SectionHeader('Chi tiết công việc'),
         Text(
           courses.any((c) => c.currentTerm != null)
-              ? 'Được tổng hợp từ các khóa học · Học kỳ hiện tại'
+              ? 'Được tổng hợp từ các lớp đang học'
               : 'Được tổng hợp từ các khóa học',
           style: Theme.of(context).textTheme.bodySmall,
         ),

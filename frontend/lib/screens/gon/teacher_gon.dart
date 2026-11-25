@@ -112,10 +112,11 @@ class _TeacherGonShellState extends State<TeacherGonShell> {
         selectedIndex: _index,
         onDestinationSelected: _select,
         height:
-            64 +
-            16 *
+            72 +
+            20 *
                 (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        // 23/11: luôn hiện nhãn — biểu tượng không chữ khó hiểu (quan sát trên emulator).
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: [
           const NavigationDestination(
             key: Key('nav-classes'),
@@ -563,7 +564,7 @@ class _SupportTabState extends State<SupportTab> {
           EmptyState(
             'Không có sinh viên cần hỗ trợ',
             subtitle:
-                'Danh sách gồm sinh viên mức Vàng (từ ${data.thresholds.watch} điểm) và Đỏ ở các học phần của học kỳ hiện tại.',
+                'Danh sách gồm sinh viên ở mức Vàng và Đỏ trong các lớp đang học (mở từ 15/07/2026).',
           )
         else if (total == 0)
           const EmptyState(

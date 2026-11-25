@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'study_plan_screen.dart';
 
 import '../../models/student_course.dart';
 import 'student_course_detail_screen.dart';
@@ -376,8 +377,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _eventCard(BuildContext context, CalendarEvent e) => Card(
     child: ListTile(
       key: Key('calendar-event-${e.uid}'),
-      // Open the course on the matching tab (tasks for a deadline, attendance for a session).
-      onTap: e.courseId == null
+      // A plan item opens the plan on its day (23/11: also personal items without a course); a
+      // deadline / session opens the course on the matching tab (tasks, attendance).
+      onTap: e.kind == CalendarKind.plan
+          ? () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) =>
+                    StudyPlanScreen(api: widget.api, initialDate: e.start),
+              ),
+            )
+          : e.courseId == null
           ? null
           : () => Navigator.push(
               context,

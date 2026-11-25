@@ -165,10 +165,11 @@ class _StudentGonShellState extends State<StudentGonShell> {
         selectedIndex: _index,
         onDestinationSelected: _select,
         height:
-            64 +
-            16 *
+            72 +
+            20 *
                 (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
-        labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+        // 23/11: luôn hiện nhãn — biểu tượng không chữ khó hiểu (quan sát trên emulator).
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.monitor_heart_outlined),
@@ -366,7 +367,10 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
                 builder: (context, c) => _continueLearning(c.data ?? const []),
               ),
               // Kế hoạch hôm nay (same card and data as Kế hoạch tuần).
-              TodayPlanCard(key: const Key('overview-today-plan'), api: widget.api),
+              TodayPlanCard(
+                key: const Key('overview-today-plan'),
+                api: widget.api,
+              ),
               _toolsStrip(context),
               const SizedBox(height: 4),
               FutureBuilder<AsyncSnapshot<PortalSummary?>>(
@@ -411,29 +415,49 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
         SectionHeader(
           'Công cụ học tập',
           action: 'Tất cả',
-          onAction: () => open(
-            StudyToolsScreen(api: widget.api, reminders: reminders()),
-          ),
+          onAction: () =>
+              open(StudyToolsScreen(api: widget.api, reminders: reminders())),
         ),
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final key in StudyToolsScreen.quick)
-              () {
-                final e = StudyToolsScreen.entry(key);
-                return OutlinedButton.icon(
-                  key: Key('quick-$key'),
-                  onPressed: () =>
-                      open(StudyToolsScreen.page(key, widget.api, reminders())),
-                  icon: Icon(e.$2, size: 18),
-                  label: Text(switch (key) {
-                    'calendar' => 'Lịch hạn nộp',
-                    _ => e.$3,
-                  }),
-                );
-              }(),
-          ],
+        // 23/11: lưới 2 cột bằng nhau (trước: nút rộng hẹp khác nhau, mép phải nham nhở).
+        LayoutBuilder(
+          builder: (context, box) {
+            final w = (box.maxWidth - 8) / 2;
+            return Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final key in StudyToolsScreen.quick)
+                  () {
+                    final e = StudyToolsScreen.entry(key);
+                    return SizedBox(
+                      width: w,
+                      child: OutlinedButton.icon(
+                        key: Key('quick-$key'),
+                        style: OutlinedButton.styleFrom(
+                          alignment: Alignment.centerLeft,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 12,
+                          ),
+                        ),
+                        onPressed: () => open(
+                          StudyToolsScreen.page(key, widget.api, reminders()),
+                        ),
+                        icon: Icon(e.$2, size: 18),
+                        label: Text(
+                          switch (key) {
+                            'calendar' => 'Lịch hạn nộp',
+                            _ => e.$3,
+                          },
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                    );
+                  }(),
+              ],
+            );
+          },
         ),
       ],
     );
@@ -591,13 +615,16 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
   List<Widget> _priority(List<StudentTask> tasks) {
     final now = DateTime.now();
     final pending = StudentTask.sorted(
-      tasks.where((t) => t.isPending).toList(),
+      // 25/11: hạn trước ngày mở lớp không phải việc ưu tiên (xem ở Việc cần làm).
+      tasks.where((t) => t.isPending && !t.isDueUnclear).toList(),
       now,
     ).take(3).toList();
     // 14/11 (emulator review): the up-to-3 tasks share ONE card, so the overview shows at most 3 cards before scrolling
     // (warning, priority tasks, GPA).
     final now2 = now;
-    final undated = tasks.where((t) => !t.isDone && !t.isPending).length;
+    final undated = tasks
+        .where((t) => !t.isDone && (!t.isPending || t.isDueUnclear))
+        .length;
     return [
       if (tasks.isEmpty)
         const EmptyState('Chưa có việc cần làm trên LMS')
@@ -611,7 +638,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
         EmptyState(
           'Không có việc đến hạn',
           subtitle:
-              '$undated việc chưa có hạn hoặc chưa rõ trạng thái. Xem trong Việc cần làm.',
+              '$undated việc chưa có hạn rõ ràng hoặc chưa rõ trạng thái. Xem trong Việc cần làm.',
         )
       else
         Card(
@@ -725,7 +752,9 @@ class CourseStatusScreen extends StatelessWidget {
       now,
     );
     final soon = StudentTask.sorted(
-      tasks.where((t) => t.isPending && !t.isOverdue(now)).toList(),
+      tasks
+          .where((t) => t.isPending && !t.isDueUnclear && !t.isOverdue(now))
+          .toList(),
       now,
     ).take(2).toList();
     final lms = health.actions
@@ -1026,10 +1055,30 @@ class AcademicRecordsSection extends StatelessWidget {
   const AcademicRecordsSection({super.key, required this.api});
 
   static const entries = [
-    ('transcript', Icons.list_alt_outlined, 'Bảng điểm', 'Điểm từng học phần theo học kỳ'),
-    ('program', Icons.account_tree_outlined, 'Chương trình đào tạo', 'Học phần đã học, đang học, còn lại'),
-    ('conduct', Icons.emoji_events_outlined, 'Rèn luyện', 'Điểm rèn luyện theo học kỳ'),
-    ('decisions', Icons.gavel_outlined, 'Quyết định học vụ', 'Khen thưởng, cảnh báo, quyết định khác'),
+    (
+      'transcript',
+      Icons.list_alt_outlined,
+      'Bảng điểm',
+      'Điểm từng học phần theo học kỳ',
+    ),
+    (
+      'program',
+      Icons.account_tree_outlined,
+      'Chương trình đào tạo',
+      'Học phần đã học, đang học, còn lại',
+    ),
+    (
+      'conduct',
+      Icons.emoji_events_outlined,
+      'Rèn luyện',
+      'Điểm rèn luyện theo học kỳ',
+    ),
+    (
+      'decisions',
+      Icons.gavel_outlined,
+      'Quyết định học vụ',
+      'Khen thưởng, cảnh báo, quyết định khác',
+    ),
   ];
 
   Widget _page(BuildContext context, String id) => switch (id) {
@@ -1084,32 +1133,81 @@ class AcademicRecordsSection extends StatelessWidget {
 class StudyToolsScreen extends StatelessWidget {
   final ApiService api;
   final ReminderService reminders;
-  const StudyToolsScreen({super.key, required this.api, required this.reminders});
+  const StudyToolsScreen({
+    super.key,
+    required this.api,
+    required this.reminders,
+  });
 
   /// (group, [(key, icon, title, description)]). Every existing student tool keeps an entry here.
   static const groups = [
     (
       'Lập kế hoạch',
       [
-        ('calendar', Icons.calendar_month_outlined, 'Lịch hạn nộp và kế hoạch', 'Hạn nộp, buổi điểm danh và kế hoạch theo ngày (không phải lịch học chính thức)'),
-        ('plan', Icons.view_week_outlined, 'Kế hoạch tuần', 'Chia việc học theo ngày, đánh dấu đã làm'),
-        ('goals', Icons.flag_outlined, 'Mục tiêu học tập', 'Đặt mục tiêu điểm/tiến độ và theo dõi'),
-        ('reminders', Icons.notifications_active_outlined, 'Nhắc nhở', 'Thời điểm nhắc hạn nộp trên điện thoại'),
+        (
+          'calendar',
+          Icons.calendar_month_outlined,
+          'Lịch hạn nộp và kế hoạch',
+          'Hạn nộp, buổi điểm danh và kế hoạch theo ngày (không phải lịch học chính thức)',
+        ),
+        (
+          'plan',
+          Icons.view_week_outlined,
+          'Kế hoạch tuần',
+          'Chia việc học theo ngày, đánh dấu đã làm',
+        ),
+        (
+          'goals',
+          Icons.flag_outlined,
+          'Mục tiêu học tập',
+          'Đặt mục tiêu điểm/tiến độ và theo dõi',
+        ),
+        (
+          'reminders',
+          Icons.notifications_active_outlined,
+          'Nhắc nhở',
+          'Thời điểm nhắc hạn nộp trên điện thoại',
+        ),
       ],
     ),
     (
       'Ôn tập và tập trung',
       [
-        ('focus', Icons.timer_outlined, 'Học tập trung', 'Hẹn giờ cho một phiên học'),
-        ('flashcards', Icons.style_outlined, 'Thẻ ôn tập', 'Ôn lại thẻ đến lượt của mọi học phần'),
+        (
+          'focus',
+          Icons.timer_outlined,
+          'Học tập trung',
+          'Hẹn giờ cho một phiên học',
+        ),
+        (
+          'flashcards',
+          Icons.style_outlined,
+          'Thẻ ôn tập',
+          'Ôn lại thẻ đến lượt của mọi học phần',
+        ),
       ],
     ),
     (
       'Tiến bộ của bạn',
       [
-        ('analytics', Icons.insights_outlined, 'Phân tích học tập', 'Tiến độ và điểm theo học phần'),
-        ('achievements', Icons.military_tech_outlined, 'Thành tích', 'Huy hiệu và chuỗi ngày học'),
-        ('attendance', Icons.fact_check_outlined, 'Điểm danh', 'Chuyên cần LMS và điểm danh trên ứng dụng, mọi lớp'),
+        (
+          'analytics',
+          Icons.insights_outlined,
+          'Phân tích học tập',
+          'Tiến độ và điểm theo học phần',
+        ),
+        (
+          'achievements',
+          Icons.military_tech_outlined,
+          'Thành tích',
+          'Huy hiệu và chuỗi ngày học',
+        ),
+        (
+          'attendance',
+          Icons.fact_check_outlined,
+          'Điểm danh',
+          'Chuyên cần LMS và điểm danh trên ứng dụng, mọi lớp',
+        ),
       ],
     ),
   ];

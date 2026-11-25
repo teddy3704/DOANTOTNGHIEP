@@ -36,7 +36,9 @@ class SectionHeader extends StatelessWidget {
             ),
           ),
           if (action != null)
-            Flexible(
+            // 23/11: sát lề phải (Flexible chia đôi dòng làm nút lơ lửng giữa màn).
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 180),
               child: TextButton(
                 onPressed: onAction,
                 style: TextButton.styleFrom(
@@ -310,11 +312,19 @@ class TaskCard extends StatelessWidget {
   final StudentTask task;
   final bool showCourse;
   final String? actionOverride;
+
+  /// 23/11 (D3): "Thêm vào kế hoạch" for an open task; null = not offered.
+  final VoidCallback? onAddToPlan;
+
+  /// Label of the day this task is already planned on (e.g. "Ngày mai 24/11"); null = not planned.
+  final String? plannedLabel;
   const TaskCard(
     this.task, {
     super.key,
     this.showCourse = true,
     this.actionOverride,
+    this.onAddToPlan,
+    this.plannedLabel,
   });
   @override
   Widget build(BuildContext context) {
@@ -341,7 +351,11 @@ class TaskCard extends StatelessWidget {
               style: Theme.of(context).textTheme.labelSmall,
             ),
             StatusChip(
-              late && task.deadline != null && task.deadline!.isBefore(now)
+              task.isDueUnclear
+                  ? task.statusLabel
+                  : late &&
+                        task.deadline != null &&
+                        task.deadline!.isBefore(now)
                   ? relativeDeadline(task.deadline, now: now)
                   : late
                   ? 'Quá hạn'
@@ -360,15 +374,44 @@ class TaskCard extends StatelessWidget {
               : 'Hạn: ${formatDeadline(task.deadline)}',
           style: Theme.of(context).textTheme.bodySmall,
         ),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: MoodleButton(
-            path: task.moodlePath,
-            courseModuleId: task.courseModuleId,
-            label: actionOverride ?? task.actionLabel,
-            compact: true,
-            tonal: true,
+        if (task.isDueUnclear)
+          Text(
+            task.courseStartDate == null
+                ? 'Hạn này có trước ngày mở lớp, có thể chưa được cập nhật. Hỏi giảng viên hạn nộp thực tế.'
+                : 'Lớp mở ngày ${formatDate(task.courseStartDate)}; hạn này có thể chưa được cập nhật. '
+                      'Hỏi giảng viên hạn nộp thực tế.',
+            key: Key('task-due-unclear-${task.type}-${task.sourceId}'),
+            style: Theme.of(context).textTheme.bodySmall,
           ),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            MoodleButton(
+              path: task.moodlePath,
+              courseModuleId: task.courseModuleId,
+              label: actionOverride ?? task.actionLabel,
+              compact: true,
+              tonal: true,
+            ),
+            if (onAddToPlan != null && !task.isDone)
+              TextButton.icon(
+                key: Key('task-plan-${task.type}-${task.sourceId}'),
+                onPressed: onAddToPlan,
+                icon: Icon(
+                  plannedLabel == null
+                      ? Icons.event_note_outlined
+                      : Icons.event_available,
+                  size: 18,
+                ),
+                label: Text(
+                  plannedLabel == null
+                      ? 'Thêm vào kế hoạch'
+                      : 'Trong kế hoạch: $plannedLabel',
+                ),
+              ),
+          ],
         ),
       ],
     );
@@ -436,7 +479,13 @@ class ActivityCard extends StatelessWidget {
           children: [
             Icon(activityIcon(item.activityType), size: 16),
             Text(
-              continuing ? item.sectionTitle : activityLabel(item.activityType),
+              // 23/11: không lặp lại tên chương khi tiêu đề đã có nó.
+              continuing &&
+                      !DemoDisplayNames.activity(
+                        item.name,
+                      ).contains(item.sectionTitle)
+                  ? item.sectionTitle
+                  : activityLabel(item.activityType),
               style: Theme.of(context).textTheme.bodySmall,
             ),
             button,

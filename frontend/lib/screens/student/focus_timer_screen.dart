@@ -8,6 +8,7 @@ import '../../models/study_plan.dart';
 import '../../models/study_session.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
+import '../../services/focus_session_store.dart';
 
 enum _Phase { setup, focus, saving, rest, done }
 
@@ -22,18 +23,24 @@ class FocusTimerScreen extends StatefulWidget {
   final ApiService api;
   final DateTime Function() now;
   final int? initialPlanItemId;
+
+  /// Where a running session is kept on the phone (tests pass a memory store).
+  final FocusSessionStore? store;
   const FocusTimerScreen({
     super.key,
     required this.api,
     this.now = DateTime.now,
     this.initialPlanItemId,
+    this.store,
   });
 
   @override
   State<FocusTimerScreen> createState() => _FocusTimerScreenState();
 }
 
-class _FocusTimerScreenState extends State<FocusTimerScreen> {
+class _FocusTimerScreenState extends State<FocusTimerScreen>
+    with WidgetsBindingObserver {
+  late final FocusSessionStore _store = widget.store ?? SharedPrefsFocusStore();
   FocusPreset _preset = FocusPreset.short;
   List<StudentCourse> _courses = const [];
   List<PlanItem> _planItems = const [];
@@ -42,18 +49,84 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
   bool _markDone = true;
   _Phase _phase = _Phase.setup;
   DateTime? _start, _end, _restStart;
+
+  /// Paused time so far and the start of a running pause (null = counting).
+  Duration _paused = Duration.zero;
+  DateTime? _pausedAt;
+
+  /// Plan item title of the running session (the item may leave today's open list while it runs).
+  String? _runningTitle;
   int _savedMinutes = 0;
   int _sessionsDone = 0;
   Object? _saveError;
+  bool _saveInFlight = false;
   Timer? _ticker;
   bool _changed = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _planItemId = widget.initialPlanItemId;
+    _restore();
     _loadTargets();
   }
+
+  /// A session left running (screen closed, app killed) comes back; one of another account is dropped.
+  Future<void> _restore() async {
+    final s = await _store.read();
+    if (s == null || !mounted) return;
+    if (s.owner != widget.api.deviceOwnerKey()) {
+      _write(null);
+      return;
+    }
+    setState(() {
+      _preset = s.preset;
+      _start = s.start;
+      _courseId = s.courseId;
+      _planItemId = s.planItemId;
+      _markDone = s.markDone;
+      _paused = s.paused;
+      _pausedAt = s.pausedAt;
+      _end = s.end;
+      _phase = s.end != null ? _Phase.saving : _Phase.focus;
+    });
+    if (s.end != null) {
+      _show('Phiên học trước chưa lưu xong: đang lưu lại.');
+      await _save();
+    } else if (_pausedAt == null && !widget.now().isBefore(_focusEnd)) {
+      _show('Phiên học trước đã hết giờ khi bạn rời màn hình: đang lưu.');
+      await _finish();
+    } else {
+      _show('Đang tiếp tục phiên học trước.');
+      _tick();
+    }
+  }
+
+  void _show(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  RunningFocus _snapshot() => RunningFocus(
+    owner: widget.api.deviceOwnerKey() ?? '',
+    start: _start!,
+    preset: _preset,
+    courseId: _courseId,
+    planItemId: _planItemId,
+    markDone: _planItemId != null && _markDone,
+    paused: _paused,
+    pausedAt: _pausedAt,
+    end: _end,
+  );
+
+  /// Store writes run one after another in the order they were made (never awaited by the UI, so
+  /// saving is not delayed; a later "saved" can never be overtaken by an earlier "running").
+  Future<void> _storeChain = Future.value();
+  Future<void> _write(RunningFocus? value) =>
+      _storeChain = _storeChain.then((_) => _store.write(value));
+
+  Future<void> _persist() => _write(_snapshot());
 
   Future<void> _loadTargets() async {
     try {
@@ -72,11 +145,19 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
                 .where((i) => i.status == PlanStatus.planned)
                 .toList() ??
             const [];
-        if (_planItemId != null &&
+        _runningTitle ??= _planItems
+            .where((i) => i.id == _planItemId)
+            .firstOrNull
+            ?.title;
+        // Only the setup choice is corrected; a running session keeps its item.
+        if (_phase == _Phase.setup &&
+            _planItemId != null &&
             !_planItems.any((i) => i.id == _planItemId)) {
           _planItemId = null;
         }
-        _courseId = _planItem?.courseId ?? _courseId;
+        if (_phase == _Phase.setup) {
+          _courseId = _planItem?.courseId ?? _courseId;
+        }
       });
     } catch (e) {
       debugPrint('Focus plan: $e');
@@ -88,8 +169,23 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     super.dispose();
+  }
+
+  /// Back from the background: the time shown is recomputed from the clock; a session that ran out
+  /// while away ends at its real end time and is saved.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed || !mounted) return;
+    if (_phase == _Phase.focus &&
+        _pausedAt == null &&
+        !widget.now().isBefore(_focusEnd)) {
+      _finish();
+    } else {
+      setState(() {});
+    }
   }
 
   void _tick() {
@@ -97,7 +193,9 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       final now = widget.now();
-      if (_phase == _Phase.focus && !now.isBefore(_focusEnd)) {
+      if (_phase == _Phase.focus &&
+          _pausedAt == null &&
+          !now.isBefore(_focusEnd)) {
         _finish();
       } else if (_phase == _Phase.rest && !now.isBefore(_restEnd)) {
         _ticker?.cancel();
@@ -108,44 +206,118 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
     });
   }
 
-  DateTime get _focusEnd => _start!.add(Duration(minutes: _preset.focus));
+  /// End of the focus period, pushed back by every pause (and by a pause still running).
+  DateTime get _focusEnd {
+    final running = _pausedAt == null
+        ? Duration.zero
+        : widget.now().difference(_pausedAt!);
+    return _start!.add(Duration(minutes: _preset.focus) + _paused + running);
+  }
+
   DateTime get _restEnd => _restStart!.add(Duration(minutes: _preset.rest));
+
+  /// Minutes actually focused: from start to end minus pauses, capped at the preset.
+  int _focusedMinutes() =>
+      focusMinutes(_start!, _end!.subtract(_paused), _preset.focus);
 
   void _begin() {
     setState(() {
       _start = widget.now();
       _end = null;
+      _paused = Duration.zero;
+      _pausedAt = null;
       _saveError = null;
+      _runningTitle = _planItem?.title;
       _phase = _Phase.focus;
     });
+    _persist();
     _tick();
   }
 
-  void _cancel() {
+  void _pause() {
+    setState(() => _pausedAt = widget.now());
+    _persist();
+  }
+
+  void _resume() {
+    final at = _pausedAt;
+    if (at == null) return;
+    setState(() {
+      _paused += widget.now().difference(at);
+      _pausedAt = null;
+    });
+    _persist();
+  }
+
+  /// Cancel = this session is not recorded (asked first when it already counted a minute or more).
+  Future<void> _cancel({bool ask = true}) async {
+    if (ask && (_phase == _Phase.focus || _phase == _Phase.saving)) {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Hủy phiên này?'),
+          content: const Text(
+            'Thời gian đã học trong phiên này sẽ không được lưu.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Tiếp tục học'),
+            ),
+            FilledButton(
+              key: const Key('focus-cancel-confirm'),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Hủy phiên'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !mounted) return;
+    }
     _ticker?.cancel();
-    setState(() => _phase = _Phase.setup);
+    _write(null);
+    if (!mounted) return;
+    setState(() {
+      _phase = _Phase.setup;
+      _pausedAt = null;
+      _paused = Duration.zero;
+      _saveError = null;
+    });
   }
 
   Future<void> _finish() async {
+    if (_phase != _Phase.focus) return; // ticker and button may both fire
     _ticker?.cancel();
     final now = widget.now();
-    _end = now.isAfter(_focusEnd) ? _focusEnd : now;
-    final minutes = focusMinutes(_start!, _end!, _preset.focus);
-    if (minutes < 1) {
+    // A paused session ends when it was paused; a running one at most at its planned end.
+    final stop = _pausedAt ?? now;
+    // Time after the pause began is not part of the session.
+    _pausedAt = null;
+    final planned = _focusEnd; // start + preset + earlier pauses
+
+    _end = stop.isAfter(planned) ? planned : stop;
+    if (_focusedMinutes() < 1) {
+      _write(null);
+      if (!mounted) return;
       setState(() => _phase = _Phase.setup);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Phiên dưới 1 phút nên không được lưu')),
-      );
+      _show('Phiên dưới 1 phút nên không được lưu');
       return;
     }
-    await _save(minutes);
+    setState(() => _phase = _Phase.saving);
+    _persist();
+    await _save();
   }
 
-  Future<void> _save(int minutes) async {
-    setState(() {
-      _phase = _Phase.saving;
-      _saveError = null;
-    });
+  Future<void> _save() async {
+    if (_saveInFlight) return; // one request at a time
+    _saveInFlight = true;
+    final minutes = _focusedMinutes();
+    if (mounted) {
+      setState(() {
+        _phase = _Phase.saving;
+        _saveError = null;
+      });
+    }
     try {
       final markDone = _planItemId != null && _markDone;
       await widget.api.recordStudySession(
@@ -156,6 +328,8 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
         planItemId: _planItemId,
         markPlanItemDone: markDone,
       );
+      // Saved (or already saved by an earlier try): nothing left to resend, even if the screen closed.
+      _write(null);
       if (!mounted) return;
       _changed = true;
       setState(() {
@@ -170,15 +344,84 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
       });
       _tick();
     } catch (e) {
+      // Kept on the phone: "Thử lưu lại" or reopening the screen resends the same session.
       if (mounted) setState(() => _saveError = e);
+    } finally {
+      _saveInFlight = false;
     }
+  }
+
+  /// Back while a session runs or waits to be saved: say what happens, never drop it silently.
+  Future<void> _onBack() async {
+    if (_phase == _Phase.focus) {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Phiên học đang chạy'),
+          content: Text(
+            _pausedAt == null
+                ? 'Nếu rời màn hình, phiên vẫn tiếp tục tính giờ và được lưu khi '
+                      'bạn mở lại Học tập trung.'
+                : 'Phiên đang tạm dừng. Nếu rời màn hình, phiên vẫn được giữ để '
+                      'tiếp tục sau.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('focus-back-leave'),
+              onPressed: () => Navigator.pop(c, 'leave'),
+              child: const Text('Rời màn hình'),
+            ),
+            TextButton(
+              key: const Key('focus-back-stop'),
+              onPressed: () => Navigator.pop(c, 'stop'),
+              child: const Text('Kết thúc và lưu'),
+            ),
+            FilledButton(
+              key: const Key('focus-back-stay'),
+              onPressed: () => Navigator.pop(c, 'stay'),
+              child: const Text('Tiếp tục học'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted) return;
+      if (choice == 'leave') Navigator.pop(context, _changed);
+      if (choice == 'stop') await _finish();
+      return;
+    }
+    if (_phase == _Phase.saving && _saveError != null) {
+      final leave = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('Phiên chưa lưu được'),
+          content: const Text(
+            'Phiên vẫn được giữ trên điện thoại và sẽ được lưu lại khi bạn mở '
+            'Học tập trung lần sau.',
+          ),
+          actions: [
+            TextButton(
+              key: const Key('focus-back-leave'),
+              onPressed: () => Navigator.pop(c, true),
+              child: const Text('Rời màn hình'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('Ở lại'),
+            ),
+          ],
+        ),
+      );
+      if (leave == true && mounted) Navigator.pop(context, _changed);
+      return;
+    }
+    Navigator.pop(context, _changed);
   }
 
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: false,
     onPopInvokedWithResult: (didPop, _) {
-      if (!didPop) Navigator.pop(context, _changed);
+      if (!didPop) _onBack();
     },
     child: Scaffold(
       appBar: AppBar(title: const Text('Học tập trung')),
@@ -298,7 +541,7 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
         ? 1.0
         : (1 - left.inSeconds / total.inSeconds).clamp(0.0, 1.0);
     final label = switch (_phase) {
-      _Phase.focus => 'Đang tập trung',
+      _Phase.focus => _pausedAt == null ? 'Đang tập trung' : 'Đang tạm dừng',
       _Phase.saving =>
         _saveError == null ? 'Đang lưu phiên…' : 'Chưa lưu được phiên',
       _Phase.rest => 'Nghỉ ngắn',
@@ -312,8 +555,8 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
           textAlign: TextAlign.center,
           style: theme.textTheme.titleMedium,
         ),
-        if (_planItem != null && focus)
-          Text(_planItem!.title, textAlign: TextAlign.center),
+        if ((_runningTitle ?? _planItem?.title) != null && focus)
+          Text(_runningTitle ?? _planItem!.title, textAlign: TextAlign.center),
         const SizedBox(height: 24),
         Center(
           child: SizedBox(
@@ -340,6 +583,21 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
         ),
         const SizedBox(height: 24),
         if (_phase == _Phase.focus) ...[
+          if (_pausedAt == null)
+            OutlinedButton.icon(
+              key: const Key('focus-pause'),
+              onPressed: _pause,
+              icon: const Icon(Icons.pause),
+              label: const Text('Tạm dừng'),
+            )
+          else
+            FilledButton.icon(
+              key: const Key('focus-resume'),
+              onPressed: _resume,
+              icon: const Icon(Icons.play_arrow),
+              label: const Text('Tiếp tục'),
+            ),
+          const SizedBox(height: 8),
           FilledButton.tonalIcon(
             key: const Key('focus-stop'),
             onPressed: _finish,
@@ -357,10 +615,14 @@ class _FocusTimerScreenState extends State<FocusTimerScreen> {
           const SizedBox(height: 8),
           FilledButton(
             key: const Key('focus-retry'),
-            onPressed: () => _save(focusMinutes(_start!, _end!, _preset.focus)),
+            onPressed: _save,
             child: const Text('Thử lưu lại'),
           ),
-          TextButton(onPressed: _cancel, child: const Text('Bỏ phiên này')),
+          TextButton(
+            key: const Key('focus-discard'),
+            onPressed: _cancel,
+            child: const Text('Bỏ phiên này'),
+          ),
         ],
         if (_phase == _Phase.rest || _phase == _Phase.done) ...[
           Text(

@@ -2,6 +2,8 @@ import '../core/display_text.dart';
 
 import 'package:flutter/material.dart';
 
+import '../services/api_exception.dart';
+
 /// Each tab owns its loading/error/refresh state; one failed API does not hide others.
 class AsyncTab<T> extends StatefulWidget {
   final Future<T> Function() load;
@@ -96,16 +98,23 @@ class CourseTabList extends StatelessWidget {
 
 class CourseLoadError extends StatelessWidget {
   final VoidCallback onRetry;
-  const CourseLoadError({super.key, required this.onRetry});
+
+  /// When given, its user-facing message (offline, timeout, no permission…) replaces the generic one;
+  /// technical details stay in the debug log.
+  final Object? error;
+  const CourseLoadError({super.key, required this.onRetry, this.error});
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
+    padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
     child: Column(
       children: [
         const Icon(Icons.cloud_off_outlined, size: 40),
         const SizedBox(height: 12),
         const Text('Không thể tải dữ liệu'),
-        const Text('Vui lòng thử lại'),
+        Text(
+          error == null ? 'Vui lòng thử lại' : apiErrorMessage(error!),
+          textAlign: TextAlign.center,
+        ),
         const SizedBox(height: 12),
         OutlinedButton.icon(
           onPressed: onRetry,

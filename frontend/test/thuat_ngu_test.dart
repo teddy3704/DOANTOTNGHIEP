@@ -96,7 +96,7 @@ void main() {
         );
         expect(
           DataProfile.learningHealthIntro,
-          contains('các học phần của học kỳ hiện tại'),
+          contains('các lớp đang học (mở từ 15/07/2026, chưa kết thúc)'),
         );
       },
     );

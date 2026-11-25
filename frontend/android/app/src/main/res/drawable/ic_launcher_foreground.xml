@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 23/11: original adaptive-icon foreground (graduation cap + open book), 108dp canvas, 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M54,30 L82,42 L54,54 L26,42 Z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M36,47 L36,57 C36,61 44,65 54,65 C64,65 72,61 72,57 L72,47 L54,55 Z"/>
+    <path android:fillColor="#FFFFFF"
+        android:pathData="M78,44 L80,44 L80,58 L78,58 Z"/>
+    <path android:fillColor="#E9F5D8"
+        android:pathData="M30,70 C38,66 47,66 53,70 L53,80 C47,76 38,76 30,80 Z"/>
+    <path android:fillColor="#E9F5D8"
+        android:pathData="M78,70 C70,66 61,66 55,70 L55,80 C61,76 70,76 78,80 Z"/>
+</vector>

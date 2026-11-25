@@ -42,7 +42,7 @@ class ActionItemsCard extends StatelessWidget {
         'Liên hệ sinh viên ngừng học: không vào khóa học từ 2 tuần trở lên và chưa được ghi chú '
             'hay nhắc nhở trong 14 ngày qua.',
         'Liên hệ lại: đã được hỗ trợ hơn 7 ngày nhưng chưa có hoạt động nào trên Moodle.',
-        'Hỗ trợ nhóm Cần hỗ trợ: sinh viên từ 60 điểm theo dõi chưa được liên hệ trong 14 ngày qua.',
+        'Hỗ trợ nhóm Cần hỗ trợ: sinh viên có chỉ số cần chú ý từ 60 chưa được liên hệ trong 14 ngày qua.',
         'Xem lại bài: bài đã quá hạn có từ 30% lượt nộp trễ hoặc từ 50% sinh viên chưa nộp.',
       ],
       children: [
@@ -289,7 +289,7 @@ class WeeklyChangeCard extends StatelessWidget {
           'Số liệu 7 ngày trước được tính lại từ lịch sử trên Moodle: lần truy cập cuối, bài đã quá hạn '
           'mà chưa nộp vào lúc đó, hoạt động đã hoàn thành vào lúc đó, số lượt hoạt động trong 7 ngày trước đó.',
         ),
-        'Dùng cùng quy tắc chấm điểm theo dõi như hiện tại, nên hai mốc so sánh được với nhau.',
+        'Dùng cùng quy tắc tính mức cần chú ý như hiện tại, nên hai mốc so sánh được với nhau.',
         'Đây là ước tính: nếu giảng viên thêm hoặc bớt hoạt động trong tuần, tiến độ cũ có thể lệch đôi chút.',
       ],
       children: [

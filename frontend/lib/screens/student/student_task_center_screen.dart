@@ -2,7 +2,10 @@ import 'package:flutter/material.dart';
 import '../../core/data_profile.dart';
 import '../../core/text_search.dart';
 import '../../models/student_course_detail.dart';
+import '../../models/study_plan.dart';
 import '../../services/api_service.dart';
+import '../../widgets/plan_item_sheet.dart';
+import 'study_plan_screen.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 
@@ -37,6 +40,9 @@ List<StudentTask> filterTasks(
   );
 }
 
+/// 24/11: tasks whose LMS deadline is earlier than the course start (see StudentTask.isDueUnclear).
+const dueUnclearGroup = 'Hạn trên LMS trước ngày mở lớp';
+
 class StudentTaskGroup {
   final String title;
   final List<StudentTask> tasks;
@@ -53,8 +59,15 @@ List<StudentTaskGroup> groupStudentTasks(
   final titles = <String, String>{};
   if (grouping == TaskGrouping.deadline) {
     for (final title in [
-      'Quá hạn', 'Hôm nay', '48 giờ tới', '7 ngày tới',
-      'Sắp tới', 'Chưa có hạn', 'Chưa rõ trạng thái', 'Đã hoàn thành',
+      'Quá hạn',
+      'Hôm nay',
+      '48 giờ tới',
+      '7 ngày tới',
+      'Sắp tới',
+      'Chưa có hạn',
+      dueUnclearGroup,
+      'Chưa rõ trạng thái',
+      'Đã hoàn thành',
     ]) {
       groups[title] = [];
       titles[title] = title;
@@ -71,6 +84,8 @@ List<StudentTaskGroup> groupStudentTasks(
       final due = task.deadline;
       key = task.isDone
           ? 'Đã hoàn thành'
+          : task.isDueUnclear
+          ? dueUnclearGroup
           : task.isOverdue(now)
           ? 'Quá hạn'
           // Neither pending nor done on LMS: never guessed as upcoming.
@@ -80,7 +95,8 @@ List<StudentTaskGroup> groupStudentTasks(
           ? 'Chưa có hạn'
           : DateUtils.isSameDay(due, now)
           ? 'Hôm nay'
-          : !due.isBefore(now) && due.difference(now) <= const Duration(hours: 48)
+          : !due.isBefore(now) &&
+                due.difference(now) <= const Duration(hours: 48)
           ? '48 giờ tới'
           : !due.isBefore(now) && due.difference(now) <= const Duration(days: 7)
           ? '7 ngày tới'
@@ -108,7 +124,8 @@ class StudentTaskCenterScreen extends StatefulWidget {
     this.actions,
   });
   @override
-  State<StudentTaskCenterScreen> createState() => _StudentTaskCenterScreenState();
+  State<StudentTaskCenterScreen> createState() =>
+      _StudentTaskCenterScreenState();
 }
 
 class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
@@ -122,10 +139,37 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
   @override
   bool get wantKeepAlive => true;
 
+  /// "type:sourceId" → first day the task is planned on (open manual items, today on). Best effort:
+  /// a failed plan load only hides the hint, the tasks still show.
+  Map<String, DateTime> _planned = {};
+
   @override
   void initState() {
     super.initState();
     _future = widget.api.getAllStudentTasks();
+    _loadPlanned();
+  }
+
+  Future<void> _loadPlanned() async {
+    try {
+      final w = await widget.api.getStudyPlan();
+      final map = <String, DateTime>{};
+      for (final d in w.days) {
+        for (final i in d.items) {
+          if (!i.manual ||
+              i.status != PlanStatus.planned ||
+              i.sourceId == null) {
+            continue;
+          }
+          final k = '${i.sourceType}:${i.sourceId}';
+          final prev = map[k];
+          if (prev == null || i.date.isBefore(prev)) map[k] = i.date;
+        }
+      }
+      if (mounted) setState(() => _planned = map);
+    } catch (e) {
+      debugPrint('Task center plan: $e');
+    }
   }
 
   @override
@@ -146,11 +190,44 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
     setState(() {
       _future = widget.api.getAllStudentTasks();
     });
+    _loadPlanned();
     try {
       await _future;
     } catch (_) {
       // FutureBuilder keeps the retry action visible.
     }
+  }
+
+  /// 23/11 (D3): task → plan (day, minutes, note) → saved; "Xem" opens the plan on that day.
+  Future<void> _addToPlan(StudentTask task) async {
+    final saved = await showPlanItemSheet(context, api: widget.api, task: task);
+    if (saved == null || !mounted) return;
+    setState(() {
+      final k = '${saved.sourceType}:${saved.sourceId}';
+      final prev = _planned[k];
+      if (prev == null || saved.date.isBefore(prev)) _planned[k] = saved.date;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Đã thêm vào kế hoạch: ${planDayLabel(saved.date, DateTime.now())}',
+        ),
+        // 25/11: có nút hành động thì Flutter mặc định giữ mãi (persist) — thông báo còn lại
+        // sang màn khác, cả sau khi đăng xuất. Tự tắt như thông báo thường.
+        persist: false,
+        duration: const Duration(seconds: 6),
+        action: SnackBarAction(
+          label: 'Xem',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) =>
+                  StudyPlanScreen(api: widget.api, initialDate: saved.date),
+            ),
+          ).then((_) => _loadPlanned()),
+        ),
+      ),
+    );
   }
 
   void _clearFilters() => setState(() {
@@ -170,8 +247,11 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
     // A course removed by refresh must not leave an invisible, stale filter.
     final courseKey = courses.containsKey(_courseKey) ? _courseKey : null;
     final matching = filterTasks(
-      tasks, widget.reminders ? TaskFilter.all : _filter, now,
-      query: _search.text, courseKey: courseKey,
+      tasks,
+      widget.reminders ? TaskFilter.all : _filter,
+      now,
+      query: _search.text,
+      courseKey: courseKey,
     );
     final visible = widget.reminders
         ? matching.where((t) => t.isOverdue(now) || t.isDueSoon(now)).toList()
@@ -180,7 +260,8 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
     final rows = <Object>[
       for (final group in groups) ...[group, ...group.tasks],
     ];
-    final hasFilters = _search.text.trim().isNotEmpty ||
+    final hasFilters =
+        _search.text.trim().isNotEmpty ||
         courseKey != null ||
         (!widget.reminders && _filter != TaskFilter.all);
     final courseOptions = courses.entries.toList()
@@ -295,8 +376,12 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
                       (TaskFilter.overdue, 'Quá hạn'),
                       (TaskFilter.done, 'Đã xong'),
                     ])
+                      // 25/11: không dấu tích, đệm ngang nhỏ: 5 chip vừa một dòng ở chữ 1,0 (390–430 dp);
+                      // chữ lớn vẫn xuống dòng, cỡ chữ giữ nguyên. Chip đang chọn vẫn tô màu.
                       ChoiceChip(
                         label: Text(label),
+                        showCheckmark: false,
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 4),
                         selected: _filter == filter,
                         onSelected: (_) => setState(() => _filter = filter),
                       ),
@@ -309,9 +394,13 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
                   children: [
                     Expanded(
                       child: Text(
-                        hasFilters
-                            ? '${visible.length} / ${tasks.length} việc'
-                            : '${visible.length} việc',
+                        [
+                          hasFilters
+                              ? '${visible.length} / ${tasks.length} việc'
+                              : '${visible.length} việc',
+                          if (DataProfile.tasksScope != null)
+                            DataProfile.tasksScope!,
+                        ].join(' · '),
                         key: const Key('task-count'),
                         style: Theme.of(context).textTheme.bodySmall,
                       ),
@@ -341,14 +430,27 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
                     : 'Chưa có việc cần làm',
               ),
               if (hasFilters)
-                TextButton(onPressed: _clearFilters, child: const Text('Xóa bộ lọc')),
+                TextButton(
+                  onPressed: _clearFilters,
+                  child: const Text('Xóa bộ lọc'),
+                ),
             ],
           );
         }
         final row = rows[index - 1];
         return row is StudentTaskGroup
             ? SectionHeader('${row.title} (${row.tasks.length})')
-            : TaskCard(row as StudentTask);
+            : TaskCard(
+                row as StudentTask,
+                onAddToPlan: planSourceType(row) == null
+                    ? null
+                    : () => _addToPlan(row),
+                plannedLabel: () {
+                  final d =
+                      _planned['${planSourceType(row)}:${(row).sourceId}'];
+                  return d == null ? null : planDayLabel(d, DateTime.now());
+                }(),
+              );
       },
     );
   }
@@ -359,7 +461,9 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
     return Scaffold(
       appBar: AppBar(
         leading: widget.leading,
-        title: Text(widget.reminders ? 'Nhắc hạn học tập' : DataProfile.tasksTitle),
+        title: Text(
+          widget.reminders ? 'Nhắc hạn học tập' : DataProfile.tasksTitle,
+        ),
         actions: widget.actions,
       ),
       body: Align(
@@ -370,7 +474,9 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
             future: _future,
             builder: (context, snapshot) => RefreshIndicator(
               onRefresh: _refresh,
-              child: snapshot.connectionState == ConnectionState.done && !snapshot.hasError
+              child:
+                  snapshot.connectionState == ConnectionState.done &&
+                      !snapshot.hasError
                   ? _tasks(snapshot.data ?? [])
                   : ListView(
                       physics: const AlwaysScrollableScrollPhysics(),

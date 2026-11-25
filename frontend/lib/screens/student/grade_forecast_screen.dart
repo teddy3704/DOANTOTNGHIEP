@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../widgets/text_input_dialog.dart';
 
 import '../../core/app_features.dart';
 import '../../core/display_text.dart';
@@ -58,38 +59,20 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
   }
 
   Future<void> _askCustomTarget() async {
-    final controller = TextEditingController();
-    final value = await showDialog<double>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Mục tiêu tự chọn'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          decoration: const InputDecoration(
-            labelText: 'Điểm mục tiêu (%)',
-            hintText: 'Từ 1 đến 100',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Hủy'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final v = double.tryParse(
-                controller.text.trim().replaceAll(',', '.'),
-              );
-              if (v != null && v >= 1 && v <= 100) Navigator.pop(context, v);
-            },
-            child: const Text('Áp dụng'),
-          ),
-        ],
-      ),
+    final text = await showTextInputDialog(
+      context,
+      title: 'Mục tiêu tự chọn',
+      label: 'Điểm mục tiêu (%)',
+      hint: 'Từ 1 đến 100',
+      confirm: 'Áp dụng',
+      cancel: 'Hủy',
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      accept: (t) {
+        final v = double.tryParse(t.replaceAll(',', '.'));
+        return v != null && v >= 1 && v <= 100 ? '$v' : null;
+      },
     );
-    controller.dispose();
+    final value = text == null ? null : double.tryParse(text);
     if (value != null && mounted) {
       setState(() => _setTarget(value, custom: true));
     }
@@ -132,25 +115,25 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
         );
 
   Widget _body() => FutureBuilder<GradeForecast>(
-        future: _future,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return CourseTabList(
-              children: [
-                CourseLoadError(
-                  onRetry: () => setState(() {
-                    _future = _load();
-                  }),
-                ),
-              ],
-            );
-          }
-          return CourseTabList(children: _content(snapshot.data!));
-        },
-      );
+    future: _future,
+    builder: (context, snapshot) {
+      if (snapshot.connectionState != ConnectionState.done) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      if (snapshot.hasError) {
+        return CourseTabList(
+          children: [
+            CourseLoadError(
+              onRetry: () => setState(() {
+                _future = _load();
+              }),
+            ),
+          ],
+        );
+      }
+      return CourseTabList(children: _content(snapshot.data!));
+    },
+  );
 
   List<Widget> _content(GradeForecast data) {
     final theme = Theme.of(context);
@@ -330,7 +313,6 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
       };
 }
 
-
 /// TINH-GON 3.2: "Cách tính" mở ra được, từng bước với số thật của chính người dùng.
 class ForecastMethodCard extends StatelessWidget {
   final GradeForecast data;
@@ -343,7 +325,9 @@ class ForecastMethodCard extends StatelessWidget {
     final graded = data.graded;
     final equal =
         data.items.isNotEmpty &&
-        data.items.every((i) => (i.weight - data.items.first.weight).abs() < 1e-6);
+        data.items.every(
+          (i) => (i.weight - data.items.first.weight).abs() < 1e-6,
+        );
     out.add(
       equal
           ? 'Học phần chưa đặt trọng số riêng: ${data.items.length} bài tính đều nhau, mỗi bài ${_p(data.items.first.weight * 100)}.'
@@ -353,8 +337,7 @@ class ForecastMethodCard extends StatelessWidget {
       out.add('1. Chưa có bài nào được chấm: điểm đã có bằng 0.');
     } else {
       final parts = [
-        for (final g in graded)
-          '${_p(g.scorePercent)} × ${_p(g.weight * 100)}',
+        for (final g in graded) '${_p(g.scorePercent)} × ${_p(g.weight * 100)}',
       ];
       out.add(
         '1. Điểm đã có nhân trọng số: ${parts.join(' + ')} = ${_p(data.gradedContribution)}.',

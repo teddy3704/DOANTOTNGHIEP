@@ -403,7 +403,7 @@ class AdvisorStudentScreen extends StatelessWidget {
                     level: HealthLevel.parse(c.level),
                     title: c.courseName,
                     summary: [
-                      if (c.score != null) 'Điểm theo dõi ${c.score}',
+                      if (c.score != null) 'Chỉ số cần chú ý ${c.score}',
                       if (c.progress != null) 'Tiến độ ${vn(c.progress, 0)}%',
                       if (c.overdue != null) '${c.overdue} việc quá hạn',
                     ].join(' · '),

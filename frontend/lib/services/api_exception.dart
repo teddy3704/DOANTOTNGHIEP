@@ -23,7 +23,19 @@ class ApiException implements Exception {
       'NOT_YOUR_CLASS' => 'Bạn không được phân công dạy lớp này.',
       'VERSION_CONFLICT' =>
         'Buổi điểm danh vừa được thay đổi ở nơi khác. Tải lại để đối chiếu trước khi lưu.',
+      'MARK_CONFLICT' =>
+        'Một số sinh viên vừa được ghi nhận ở nơi khác. Hãy chọn giữ kết quả nào.',
+      'REASON_REQUIRED' => 'Buổi đã được chốt: sửa sau chốt cần nhập lý do.',
       'UNMARKED_REMAINING' => 'Còn sinh viên chưa ghi nhận.',
+      'PLAN_DUPLICATE_SAME_DAY' => 'Việc này đã có trong kế hoạch ngày này.',
+      'PLAN_ALREADY_PLANNED' => 'Việc này đã có trong kế hoạch.',
+      'PLAN_TASK_DONE' => 'Việc này đã hoàn thành trên LMS.',
+      'PLAN_ITEM_CLOSED' =>
+        'Chỉ sửa được việc chưa xong; hãy khôi phục việc trước.',
+      'PLAN_ITEM_AUTO' =>
+        'Việc do kế hoạch tự động tạo: dùng "Bỏ qua" thay vì xóa.',
+      'PLAN_PERSONAL_UNAVAILABLE' =>
+        'Máy chủ chưa hỗ trợ thêm việc vào kế hoạch.',
       'SESSION_CANCELLED' => 'Buổi này đã bị hủy.',
       'NOT_DRAFT' => 'Buổi này không còn ở trạng thái nháp.',
       'REQUEST_ID_REUSED' =>

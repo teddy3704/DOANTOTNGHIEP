@@ -65,9 +65,11 @@ class _TeacherMainScreenState extends State<TeacherMainScreen> {
       selectedIndex: _index,
       onDestinationSelected: _select,
       height:
-          64 +
-          16 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
-      labelBehavior: NavigationDestinationLabelBehavior.onlyShowSelected,
+          72 +
+          20 * (MediaQuery.textScalerOf(context).scale(1) - 1).clamp(0.0, 1.0),
+      // 25/11: luôn hiện nhãn như bản gọn — chỉ biểu tượng thì khó đoán; nhãn thẻ đang chọn bị xuống dòng sát
+      // mép ở 360 dp chữ 1,3 (quan sát trên emulator).
+      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       destinations: const [
         NavigationDestination(
           icon: Icon(Icons.home_outlined),

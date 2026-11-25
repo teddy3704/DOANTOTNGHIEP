@@ -8,6 +8,7 @@ import '../../models/teacher_course.dart';
 import '../../models/teaching.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
+import 'class_comparison_gon.dart';
 import '../../widgets/learning_widgets.dart';
 import '../search_screen.dart';
 import '../teacher/teacher_course_detail_screen.dart';
@@ -193,6 +194,20 @@ class _ClassesTabState extends State<ClassesTab> {
       leading: const TeacherAccountButton(),
       title: const Text('Lớp tôi dạy'),
       actions: [
+        IconButton(
+          key: const Key('teacher-compare'),
+          tooltip: 'So sánh tiến độ các lớp',
+          icon: const Icon(Icons.leaderboard_outlined),
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ClassComparisonScreen(
+                api: widget.api,
+                onOpenClass: _openClass,
+              ),
+            ),
+          ),
+        ),
         IconButton(
           key: const Key('teacher-search'),
           tooltip: 'Tìm kiếm',
@@ -756,7 +771,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   key: const Key('class-support'),
                   leading: const Icon(Icons.support_agent_outlined),
                   title: const Text('Sinh viên cần hỗ trợ'),
-                  subtitle: const Text('Lý do, ghi chú, nhắc riêng — của lớp này'),
+                  subtitle: const Text(
+                    'Lý do, ghi chú, nhắc riêng — của lớp này',
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _openTab(1),
                 ),
@@ -787,7 +804,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                   key: const Key('class-overview'),
                   leading: const Icon(Icons.dashboard_outlined),
                   title: const Text('Tổng quan lớp'),
-                  subtitle: const Text('Tiến độ trung bình, điểm, việc cần theo dõi'),
+                  subtitle: const Text(
+                    'Tiến độ trung bình, điểm, việc cần theo dõi',
+                  ),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _push(
                     TeacherCourseDetailScreen(
@@ -926,8 +945,7 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
     // Mỗi tiêu chí (khóa tuyển / ngành) kiểm riêng theo dữ liệu của TỪNG sinh viên. Không có giá trị nào thì vẫn
     // giữ bộ chọn (để đổi tiêu chí) nhưng nói rõ tiêu chí này chưa dùng được và vì sao; không tạo nhóm giả.
     final groupable =
-        first != null &&
-        first.groups.any((g) => g.label != 'Chưa xác định');
+        first != null && first.groups.any((g) => g.label != 'Chưa xác định');
     final criterion = _groupBy == 'major' ? 'ngành' : 'khóa tuyển';
     final header = <Widget>[
       Padding(

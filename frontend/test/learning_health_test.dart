@@ -99,11 +99,17 @@ void main() {
     await tester.tap(find.byKey(const Key('learning-health-tile')));
     await tester.pumpAndSettle();
     expect(find.text('Đỏ · Cần hỗ trợ'), findsOneWidget);
-    expect(find.text('Điểm theo dõi 80/100'), findsOneWidget);
-    expect(find.text('+40'), findsOneWidget);
-    expect(find.text('Làm gì để lên Xanh'), findsOneWidget);
-    expect(find.text('Hoàn thành 4 bài quá hạn (−30 điểm)'), findsOneWidget);
-    expect(find.text('Vào học tiếp: Quiz 3.1 (−50 điểm)'), findsOneWidget);
+    expect(find.text('Chỉ số cần chú ý 80/100'), findsOneWidget);
+    expect(find.textContaining('ảnh hưởng nhiều'), findsWidgets);
+    expect(
+      find.textContaining('+40'),
+      findsNothing,
+      reason: 'không trình bày như bị cộng điểm',
+    );
+    expect(find.text('Làm gì để về mức Xanh'), findsOneWidget);
+    expect(find.text('Hoàn thành 4 bài quá hạn'), findsOneWidget);
+    expect(find.text('Vào học tiếp: Quiz 3.1'), findsOneWidget);
+    expect(find.textContaining('điểm)'), findsNothing);
     expect(
       find.text('Không có lý do cần chú ý ở học phần này.'),
       findsOneWidget,

@@ -188,7 +188,10 @@ class StudentSignal {
 enum TaskState {
   completed('completed'),
   pending('pending'),
-  overdue('overdue');
+  overdue('overdue'),
+
+  /// 24/11: LMS deadline earlier than the course start (date copied from an earlier course).
+  dueUnclear('due_unclear');
 
   final String key;
   const TaskState(this.key);
@@ -340,6 +343,7 @@ class InsightStudent {
           TaskState.completed => completedTasks,
           TaskState.pending => notYetDue,
           TaskState.overdue => overdue,
+          TaskState.dueUnclear => 0,
         };
 
   bool hasSignal(String code) => signals.any(
@@ -537,12 +541,13 @@ class WeeklyChange {
 }
 
 class ClassTaskStatus {
-  final int total, completed, pending, overdue;
+  final int total, completed, pending, overdue, dueUnclear;
   ClassTaskStatus.fromJson(Map<String, dynamic> j)
     : total = _int(j['total']) ?? 0,
       completed = _int(j['completed']) ?? 0,
       pending = _int(j['pending']) ?? 0,
-      overdue = _int(j['overdue']) ?? 0;
+      overdue = _int(j['overdue']) ?? 0,
+      dueUnclear = _int(j['dueUnclear']) ?? 0;
 }
 
 class WeekPoint {

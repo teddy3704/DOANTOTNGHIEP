@@ -10,6 +10,7 @@ import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
+import '../../widgets/text_input_dialog.dart';
 
 /// UUID v4 cho requestId: cùng một thao tác (kể cả khi bấm lại hoặc thử lại sau lỗi mạng) gửi cùng một mã,
 /// nên máy chủ không tạo hai buổi / ghi hai lần.
@@ -487,6 +488,13 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
   /// requestId của lần lưu đang dở (giữ nguyên khi thử lại; đổi khi đã lưu xong).
   String? _saveRequest;
 
+  /// 23/11 (C6): version của buổi khi bắt đầu có thay đổi chưa lưu. Lưu luôn gửi version này (không phải
+  /// version mới nhận khi lọc/tải thêm), kèm trạng thái gốc từng SV ([_base]) để máy chủ đối chiếu từng người.
+  int? _baseVersion;
+
+  /// SV có thay đổi chưa lưu mà máy chủ vừa trả về trạng thái khác trạng thái gốc (đã bị sửa ở nơi khác).
+  final Map<int, AttendanceStatus?> _changedElsewhere = {};
+
   @override
   void initState() {
     super.initState();
@@ -526,13 +534,21 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
         _rows.addAll(p.items);
         _total = p.total;
         for (final r in p.items) {
-          // base = trạng thái máy chủ; một thay đổi trùng với máy chủ thì không còn là thay đổi.
-          _base[r.userId] = r.status;
-          if (_pending.containsKey(r.userId) &&
-              _pending[r.userId] == r.status) {
+          if (!_pending.containsKey(r.userId)) {
+            // Dòng không có thay đổi: gốc = máy chủ.
+            _base[r.userId] = r.status;
+            _changedElsewhere.remove(r.userId);
+          } else if (_pending[r.userId] == r.status) {
+            // Nơi khác đã lưu đúng lựa chọn này: không còn là thay đổi.
             _pending.remove(r.userId);
+            _base[r.userId] = r.status;
+            _changedElsewhere.remove(r.userId);
+          } else if (_base[r.userId] != r.status) {
+            // Gốc KHÔNG đổi theo máy chủ (không âm thầm ghi đè); đánh dấu để giảng viên thấy.
+            _changedElsewhere[r.userId] = r.status;
           }
         }
+        if (_pending.isEmpty) _baseVersion = null;
         _loading = false;
       });
     } catch (e) {
@@ -549,12 +565,14 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
 
   void _mark(AttendanceRecord r, AttendanceStatus? s) {
     setState(() {
+      if (_pending.isEmpty) _baseVersion = _session?.version;
       _base.putIfAbsent(r.userId, () => r.status);
       if (_base[r.userId] == s) {
         _pending.remove(r.userId);
       } else {
         _pending[r.userId] = s;
       }
+      if (_pending.isEmpty) _baseVersion = null;
       _saveRequest = null;
     });
   }
@@ -562,36 +580,15 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
   void _snack(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
-  Future<String?> _askReason(String title) async {
-    final c = TextEditingController();
-    final r = await showDialog<String>(
-      context: context,
-      builder: (d) => AlertDialog(
-        title: Text(title),
-        content: TextField(
-          key: const Key('reason-field'),
-          controller: c,
-          maxLength: 300,
-          autofocus: true,
-          decoration: const InputDecoration(labelText: 'Lý do'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(d),
-            child: const Text('Quay lại'),
-          ),
-          FilledButton(
-            key: const Key('reason-ok'),
-            onPressed: () =>
-                Navigator.pop(d, c.text.trim().isEmpty ? null : c.text.trim()),
-            child: const Text('Xác nhận'),
-          ),
-        ],
-      ),
-    );
-    c.dispose();
-    return r;
-  }
+  Future<String?> _askReason(String title) => showTextInputDialog(
+    context,
+    title: title,
+    label: 'Lý do',
+    confirm: 'Xác nhận',
+    maxLength: 300,
+    fieldKey: const Key('reason-field'),
+    confirmKey: const Key('reason-ok'),
+  );
 
   /// Xung đột phiên bản: tải lại trạng thái máy chủ, giữ thay đổi của người dùng để đối chiếu.
   Future<void> _conflict() async {
@@ -622,11 +619,105 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
     if (keep != true) {
       _pending.clear();
       _base.clear();
-    } else {
-      _base.clear();
+      _changedElsewhere.clear();
+      _baseVersion = null;
     }
+    // Giữ: thay đổi giữ nguyên gốc và version gốc; lần lưu sau đối chiếu từng SV, không ghi đè.
     _saveRequest = null;
     await _reload();
+  }
+
+  /// MARK_CONFLICT: máy chủ chưa ghi gì. Giảng viên chọn cho từng SV bị sửa ở nơi khác (mặc định giữ kết
+  /// quả đã lưu ở nơi khác); các thay đổi không xung đột được lưu tiếp.
+  Future<void> _resolveMarkConflicts(ApiException e) async {
+    final raw = e.details['conflicts'];
+    final list = raw is List ? raw.whereType<Map>().toList() : const <Map>[];
+    final current = e.details['currentVersion'];
+    String who(int id) {
+      for (final r in _rows) {
+        if (r.userId == id) return r.code;
+      }
+      return 'Sinh viên (ID LMS $id)';
+    }
+
+    String label(Object? code) =>
+        AttendanceStatus.parse(code)?.label ?? 'Chưa ghi nhận';
+    final useMine = <int>{};
+    final decided = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (d) => StatefulBuilder(
+        builder: (d, set) => AlertDialog(
+          key: const Key('mark-conflict-dialog'),
+          title: Text('${list.length} sinh viên vừa được ghi nhận ở nơi khác'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView(
+              shrinkWrap: true,
+              children: [
+                const Text(
+                  'Chưa lưu gì. Với từng sinh viên, chọn giữ kết quả đã lưu ở nơi khác '
+                  'hay dùng lựa chọn của bạn. Các thay đổi khác của bạn sẽ được lưu tiếp.',
+                ),
+                const SizedBox(height: 8),
+                for (final c in list)
+                  SwitchListTile(
+                    key: Key('conflict-mine-${c['userId']}'),
+                    contentPadding: EdgeInsets.zero,
+                    title: Text(who((c['userId'] as num).toInt())),
+                    subtitle: Text(
+                      'Nơi khác đã lưu: ${label(c['current'])}\n'
+                      'Bạn chọn: ${label(c['mine'])}',
+                    ),
+                    value: useMine.contains((c['userId'] as num).toInt()),
+                    onChanged: (v) => set(() {
+                      final id = (c['userId'] as num).toInt();
+                      v ? useMine.add(id) : useMine.remove(id);
+                    }),
+                  ),
+                const Text('Bật = dùng lựa chọn của bạn.'),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              key: const Key('conflict-later'),
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Để sau'),
+            ),
+            FilledButton(
+              key: const Key('conflict-apply'),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Áp dụng và lưu'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (!mounted || decided != true) return;
+    setState(() {
+      for (final c in list) {
+        final id = (c['userId'] as num).toInt();
+        final theirs = AttendanceStatus.parse(c['current']);
+        if (useMine.contains(id)) {
+          // Quyết định có hiểu biết: gốc = kết quả nơi khác, vẫn được đối chiếu nếu lại bị đổi.
+          _base[id] = theirs;
+        } else {
+          _pending.remove(id);
+          _base[id] = theirs;
+        }
+        _changedElsewhere.remove(id);
+      }
+      if (current is num) _baseVersion = current.toInt();
+      if (_pending.isEmpty) _baseVersion = null;
+      _saveRequest = null;
+    });
+    if (_pending.isEmpty) {
+      _snack('Đã giữ kết quả đã lưu ở nơi khác');
+      await _reload();
+    } else {
+      await _save();
+    }
   }
 
   /// Lưu các thay đổi; true khi máy chủ đã nhận (hoặc không có gì để lưu).
@@ -644,9 +735,11 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
       final w = await widget.api.saveAttendanceMarks(
         widget.sessionId,
         requestId: _saveRequest!,
-        version: s.version,
+        // Version mà các thay đổi được tạo từ đó, không phải version vừa nhận khi lọc/tải thêm.
+        version: _baseVersion ?? s.version,
         marks: Map.of(_pending),
         reason: reason,
+        expected: {for (final id in _pending.keys) id: _base[id]},
       );
       if (!mounted) return true;
       setState(() {
@@ -654,6 +747,8 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
         _counts = w.counts;
         _pending.clear();
         _base.clear();
+        _changedElsewhere.clear();
+        _baseVersion = null;
         _saveRequest = null;
         _busy = false;
       });
@@ -667,8 +762,15 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
     } on ApiException catch (e) {
       if (!mounted) return false;
       setState(() => _busy = false);
-      if (e.code == 'VERSION_CONFLICT') {
+      if (e.code == 'MARK_CONFLICT') {
+        await _resolveMarkConflicts(e);
+      } else if (e.code == 'VERSION_CONFLICT') {
         await _conflict();
+      } else if (e.code == 'REASON_REQUIRED') {
+        // Buổi vừa được chốt ở nơi khác: tải lại (giữ thay đổi); lần lưu sau sẽ hỏi lý do.
+        _snack('Buổi vừa được chốt ở nơi khác. Lưu lại để nhập lý do sửa.');
+        _saveRequest = null;
+        await _reload();
       } else {
         _snack('Chưa lưu: ${e.message}');
       }
@@ -1124,6 +1226,9 @@ class _AttendanceSessionScreenState extends State<AttendanceSessionScreen> {
         return AttendanceRow(
           record: r,
           status: _effective(r),
+          changedElsewhere: _changedElsewhere.containsKey(r.userId)
+              ? (_changedElsewhere[r.userId]?.label ?? 'Chưa ghi nhận')
+              : null,
           changed: _pending.containsKey(r.userId),
           enabled: editable && !_busy,
           onChanged: (s) => _mark(r, s),
@@ -1139,6 +1244,9 @@ class AttendanceRow extends StatelessWidget {
   final AttendanceStatus? status;
   final bool changed, enabled;
   final ValueChanged<AttendanceStatus?> onChanged;
+
+  /// Nhãn trạng thái mà nơi khác vừa lưu cho SV đang có thay đổi chưa lưu (null = không có).
+  final String? changedElsewhere;
   const AttendanceRow({
     super.key,
     required this.record,
@@ -1146,6 +1254,7 @@ class AttendanceRow extends StatelessWidget {
     required this.onChanged,
     this.changed = false,
     this.enabled = true,
+    this.changedElsewhere,
   });
 
   @override
@@ -1163,6 +1272,14 @@ class AttendanceRow extends StatelessWidget {
               fontWeight: changed ? FontWeight.w700 : null,
             ),
           ),
+          if (changedElsewhere != null)
+            Text(
+              'Nơi khác vừa lưu: $changedElsewhere — sẽ hỏi bạn khi lưu',
+              key: Key('elsewhere-${record.userId}'),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.error,
+              ),
+            ),
           Wrap(
             spacing: 6,
             runSpacing: 2,
@@ -1229,10 +1346,9 @@ class _MyCourseAttendanceViewState extends State<MyCourseAttendanceView> {
             Align(
               alignment: Alignment.centerLeft,
               child: OutlinedButton.icon(
-                onPressed: () =>
-                    setState(() {
-      _future = widget.api.getMyAttendance();
-    }),
+                onPressed: () => setState(() {
+                  _future = widget.api.getMyAttendance();
+                }),
                 icon: const Icon(Icons.refresh),
                 label: const Text('Thử lại'),
               ),
@@ -1396,6 +1512,8 @@ class _MyAttendanceScreenState extends State<MyAttendanceScreen> {
                   Card(
                     key: Key('my-attendance-course-${c.courseId}'),
                     child: ExpansionTile(
+                      // Own storage slot: never shares the list's saved scroll offset.
+                      key: PageStorageKey('my-attendance-tile-${c.courseId}'),
                       title: Text(DemoDisplayNames.course(c.courseName)),
                       subtitle: Text(summary(c, all.appAvailable)),
                       childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),

@@ -105,8 +105,8 @@ class _CourseHealthTileState extends State<CourseHealthTile> {
         level: data.level,
         title: 'Tình trạng học tập: ${data.level?.label ?? 'Chưa rõ'}',
         summary: data.reasons.isEmpty
-            ? 'Điểm theo dõi ${data.score}/100 · không có dấu hiệu cần chú ý'
-            : 'Điểm theo dõi ${data.score}/100 · ${data.reasons.length} lý do',
+            ? 'Không có dấu hiệu cần chú ý'
+            : '${data.reasons.length} dấu hiệu cần chú ý',
         onTap: () => showModalBottomSheet<void>(
           context: context,
           isScrollControlled: true,

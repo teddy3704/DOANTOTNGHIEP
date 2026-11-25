@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 23/11: launcher/splash colours = app theme primary (AppTheme._primaryLight). -->
+    <color name="ic_launcher_background">#4D7C0F</color>
+    <color name="splash_background">#F6F8F4</color>
+</resources>

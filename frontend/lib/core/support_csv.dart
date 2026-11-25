@@ -23,7 +23,7 @@ class SupportRow {
 const supportCsvHeader = [
   'MSSV',
   'Họ tên',
-  'Điểm theo dõi',
+  'Chỉ số cần chú ý',
   'Lý do',
   'Dự báo qua môn',
   'Ghi chú gần nhất',

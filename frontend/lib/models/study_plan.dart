@@ -19,14 +19,61 @@ enum PlanStatus {
   };
 }
 
+/// 23/11 (D3): the LMS task a plan item comes from, as it is NOW on the LMS (due may have moved).
+class PlanLmsLink {
+  final DateTime? due;
+
+  /// Submitted / finished on Moodle. Independent of the plan item's own "done" (studied).
+  final bool done;
+  final int? courseModuleId;
+  final String? moodlePath;
+
+  /// LMS deadline earlier than the course start (task status due_unclear).
+  final bool dueUnclear;
+  const PlanLmsLink({
+    this.due,
+    this.done = false,
+    this.dueUnclear = false,
+    this.courseModuleId,
+    this.moodlePath,
+  });
+
+  static PlanLmsLink? fromJson(Object? j) {
+    if (j is! Map) return null;
+    final due = j['due'];
+    return PlanLmsLink(
+      due: due is num
+          ? DateTime.fromMillisecondsSinceEpoch(due.toInt() * 1000)
+          : null,
+      done: j['done'] == true,
+      courseModuleId: j['courseModuleId'] is num
+          ? (j['courseModuleId'] as num).toInt()
+          : null,
+      moodlePath: j['moodlePath']?.toString(),
+      dueUnclear: j['taskStatus'] == 'due_unclear',
+    );
+  }
+}
+
 class PlanItem {
   final int id;
   final DateTime date;
   final int? courseId;
   final String sourceType;
+  final int? sourceId;
   final String title;
   final int minutes;
   final PlanStatus status;
+
+  /// 'manual' = added or edited by the student (kept by "Lập kế hoạch tự động"); 'auto' = generated.
+  final String origin;
+  final String? note;
+
+  /// Link to the LMS task (assign/quiz with a source id); null = no link or no longer in the LMS list.
+  final PlanLmsLink? lms;
+
+  /// The item names an LMS task that is no longer in the student's task list.
+  final bool lmsMissing;
 
   const PlanItem({
     required this.id,
@@ -36,16 +83,29 @@ class PlanItem {
     required this.minutes,
     required this.status,
     this.courseId,
+    this.sourceId,
+    this.origin = 'auto',
+    this.note,
+    this.lms,
+    this.lmsMissing = false,
   });
+
+  bool get manual => origin == 'manual';
+  bool get personal => sourceType == 'custom';
 
   factory PlanItem.fromJson(Map<String, dynamic> j) => PlanItem(
     id: _i(j['id']),
     date: DateTime.tryParse(j['date']?.toString() ?? '') ?? DateTime(1970),
     courseId: j['courseId'] is num ? (j['courseId'] as num).toInt() : null,
     sourceType: j['sourceType']?.toString() ?? 'custom',
+    sourceId: j['sourceId'] is num ? (j['sourceId'] as num).toInt() : null,
     title: j['title']?.toString() ?? 'Việc học',
     minutes: _i(j['minutes']),
     status: PlanStatus.parse(j['status']),
+    origin: j['origin']?.toString() == 'manual' ? 'manual' : 'auto',
+    note: j['note']?.toString(),
+    lms: PlanLmsLink.fromJson(j['lms']),
+    lmsMissing: j['lmsLinked'] == false,
   );
 
   PlanItem withStatus(PlanStatus s) => PlanItem(
@@ -53,9 +113,14 @@ class PlanItem {
     date: date,
     courseId: courseId,
     sourceType: sourceType,
+    sourceId: sourceId,
     title: title,
     minutes: minutes,
     status: s,
+    origin: origin,
+    note: note,
+    lms: lms,
+    lmsMissing: lmsMissing,
   );
 
   String get typeLabel => switch (sourceType) {
@@ -63,6 +128,7 @@ class PlanItem {
     'quiz' => 'Quiz',
     'resource' => 'Ôn tập',
     'flashcards' => 'Thẻ ghi nhớ',
+    'custom' => 'Việc học của bạn',
     _ => 'Việc học',
   };
 }
@@ -96,12 +162,16 @@ class StudyPlanWeek {
   final List<OverloadItem> overloaded;
   final int deferred;
 
+  /// The server can store the student's own items (migration 2026-11-23 applied).
+  final bool personalItems;
+
   const StudyPlanWeek({
     required this.today,
     required this.dailyMinutes,
     required this.days,
     this.overloaded = const [],
     this.deferred = 0,
+    this.personalItems = false,
   });
 
   factory StudyPlanWeek.fromJson(Map<String, dynamic> j) {
@@ -128,6 +198,7 @@ class StudyPlanWeek {
           )
           .toList(),
       deferred: _i(j['deferred']),
+      personalItems: j['personalItems'] == true,
     );
   }
 
@@ -144,11 +215,21 @@ class StudyPlanWeek {
 
   bool get isEmpty => days.every((d) => d.items.isEmpty);
 
+  PlanItem? itemById(int id) {
+    for (final d in days) {
+      for (final i in d.items) {
+        if (i.id == id) return i;
+      }
+    }
+    return null;
+  }
+
   StudyPlanWeek replace(PlanItem item) => StudyPlanWeek(
     today: today,
     dailyMinutes: dailyMinutes,
     overloaded: overloaded,
     deferred: deferred,
+    personalItems: personalItems,
     days: [
       for (final d in days)
         PlanDay(d.date, [for (final i in d.items) i.id == item.id ? item : i]),

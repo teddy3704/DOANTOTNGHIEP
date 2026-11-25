@@ -35,7 +35,21 @@ class PortalView<T> extends StatefulWidget {
 
 class _PortalViewState<T> extends State<PortalView<T>>
     with AutomaticKeepAliveClientMixin {
-  late Future<T> _future = widget.load(false);
+  /// Keeps the content subtree (and its state, e.g. GPA assumptions) when the update banner
+  /// appears above it or disappears.
+  final _contentKey = GlobalKey();
+
+  /// Last data that loaded; stays on screen while reloading and after a failed reload.
+  T? _data;
+  bool _hasData = false;
+  DateTime? _loadedAt;
+
+  /// Error of the latest load (null = latest load succeeded or is still running).
+  Object? _error;
+  bool _loading = true;
+
+  /// Only the latest request may change the screen (an older one can answer later).
+  int _generation = 0;
 
   @override
   bool get wantKeepAlive => true;
@@ -44,6 +58,7 @@ class _PortalViewState<T> extends State<PortalView<T>>
   void initState() {
     super.initState();
     widget.reload?.addListener(_refresh);
+    _start(false);
   }
 
   @override
@@ -61,44 +76,88 @@ class _PortalViewState<T> extends State<PortalView<T>>
     super.dispose();
   }
 
-  Future<void> _refresh() async {
-    setState(() {
-      _future = widget.load(true);
-    });
+  Future<void> _start(bool refresh) async {
+    final generation = ++_generation;
     try {
-      await _future;
-    } catch (_) {
-      /* shown by the builder */
+      final data = await widget.load(refresh);
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _data = data;
+        _hasData = true;
+        _loadedAt = DateTime.now();
+        _error = null;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted || generation != _generation) return;
+      setState(() {
+        _error = e;
+        _loading = false;
+      });
     }
   }
+
+  Future<void> _refresh() {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    return _start(true);
+  }
+
+  String _hm(DateTime d) =>
+      '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return FutureBuilder<T>(
-      future: _future,
-      builder: (context, snapshot) {
-        final loading = snapshot.connectionState != ConnectionState.done;
-        // While reloading, keep the previous data on screen so the view keeps its state (e.g. GPA choices).
-        if (loading && snapshot.hasData) {
-          return widget.builder(context, snapshot.data as T, _refresh);
-        }
-        if (loading) {
-          return const Padding(
-            padding: EdgeInsets.all(24),
-            child: Center(child: CircularProgressIndicator()),
-          );
-        }
-        if (snapshot.hasError) {
-          return PortalErrorView(
-            error: snapshot.error!,
-            onRetry: _refresh,
-            embedded: widget.embedded,
-          );
-        }
-        return widget.builder(context, snapshot.data as T, _refresh);
-      },
+    if (!_hasData) {
+      if (_loading) {
+        return const Padding(
+          padding: EdgeInsets.all(24),
+          child: Center(child: CircularProgressIndicator()),
+        );
+      }
+      return PortalErrorView(
+        error: _error!,
+        onRetry: _refresh,
+        embedded: widget.embedded,
+      );
+    }
+    final content = KeyedSubtree(
+      key: _contentKey,
+      child: widget.builder(context, _data as T, _refresh),
     );
+    final error = _error;
+    // A failed reload keeps what was loaded (and what the user chose on it) and says so.
+    if (error == null || PortalErrorFilter.hidden(error)) return content;
+    final banner = MaterialBanner(
+      key: const Key('portal-stale'),
+      leading: const Icon(Icons.sync_problem),
+      content: Text(
+        'Chưa cập nhật được: ${apiErrorMessage(error)} '
+        'Đang hiện dữ liệu tải lúc ${_hm(_loadedAt!)}.',
+      ),
+      actions: [
+        TextButton(
+          key: const Key('portal-stale-retry'),
+          onPressed: _refresh,
+          child: const Text('Thử lại'),
+        ),
+      ],
+    );
+    return widget.embedded
+        ? Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [banner, content],
+          )
+        : Column(
+            children: [
+              banner,
+              Expanded(child: content),
+            ],
+          );
   }
 }
 
@@ -121,32 +180,28 @@ class PortalErrorView extends StatelessWidget {
   Widget build(BuildContext context) {
     final e = error is ApiException ? error as ApiException : null;
     if (e != null && (e.portalNotLinked || e.portalDisabled)) {
-      return _list(
-        [
-          EmptyState(
-            DataProfile.isReal
-                ? DataProfile.portalNotLinked
-                : e.portalNotLinked
-                ? 'Tài khoản chưa liên kết Portal đào tạo'
-                : 'Chưa kết nối Portal đào tạo',
-            icon: Icons.link_off,
-          ),
-        ],
-      );
-    }
-    return _list(
-      [
-        EmptyState(apiErrorMessage(error), icon: Icons.cloud_off),
-        Center(
-          child: OutlinedButton.icon(
-            key: const Key('portal-retry'),
-            onPressed: onRetry,
-            icon: const Icon(Icons.refresh),
-            label: const Text('Thử lại'),
-          ),
+      return _list([
+        EmptyState(
+          DataProfile.isReal
+              ? DataProfile.portalNotLinked
+              : e.portalNotLinked
+              ? 'Tài khoản chưa liên kết Portal đào tạo'
+              : 'Chưa kết nối Portal đào tạo',
+          icon: Icons.link_off,
         ),
-      ],
-    );
+      ]);
+    }
+    return _list([
+      EmptyState(apiErrorMessage(error), icon: Icons.cloud_off),
+      Center(
+        child: OutlinedButton.icon(
+          key: const Key('portal-retry'),
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Thử lại'),
+        ),
+      ),
+    ]);
   }
 }
 

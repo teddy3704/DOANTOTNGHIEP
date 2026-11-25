@@ -9,6 +9,7 @@ import 'achievements_screen.dart';
 import 'weekly_report_card.dart';
 import 'focus_timer_screen.dart';
 import 'package:flutter/material.dart';
+import '../../widgets/async_tab.dart';
 import 'package:fl_chart/fl_chart.dart';
 
 import '../../models/student_course_detail.dart';
@@ -50,7 +51,7 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Phân tích Học tập'), centerTitle: true),
+      appBar: AppBar(title: const Text('Phân tích học tập')),
       body: FutureBuilder<List<dynamic>>(
         future: _dataFuture,
         builder: (context, snapshot) {
@@ -59,18 +60,7 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
           }
           if (snapshot.hasError) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 48, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text('Lỗi: ${snapshot.error}'),
-                  ElevatedButton(
-                    onPressed: _loadData,
-                    child: const Text('Thử lại'),
-                  ),
-                ],
-              ),
+              child: CourseLoadError(onRetry: _loadData, error: snapshot.error),
             );
           }
 
@@ -121,13 +111,15 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
   }
 
   Widget _buildSummaryGrid(InsightsSummary summary, StreakInfo streak) {
-    return GridView.count(
-      crossAxisCount: 2,
-      crossAxisSpacing: 12,
-      mainAxisSpacing: 12,
+    return GridView(
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: 2,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+        mainAxisExtent: metricTileExtent(context),
+      ),
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      childAspectRatio: 1.3,
       children: [
         MetricCard(
           key: const Key('analytics-tile-courses'),

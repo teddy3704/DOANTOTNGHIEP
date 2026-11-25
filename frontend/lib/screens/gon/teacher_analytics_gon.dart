@@ -91,8 +91,8 @@ class _AnalyticsTabState extends State<AnalyticsTab> {
             children: [
               CourseLoadError(
                 onRetry: () => setState(() {
-      _courses = _loadCourses();
-    }),
+                  _courses = _loadCourses();
+                }),
               ),
             ],
           );
@@ -291,6 +291,8 @@ class _ClassAnalyticsBodyState extends State<ClassAnalyticsBody> {
                   ' (${percentOf(d.tasks.completed, d.tasks.total)})',
               'Chưa đến hạn: ${d.tasks.pending} lượt',
               'Quá hạn chưa nộp: ${d.tasks.overdue} lượt, ${overdue.length} sinh viên',
+              if (d.tasks.dueUnclear > 0)
+                'Hạn trên LMS trước ngày mở lớp: ${d.tasks.dueUnclear} lượt (không tính quá hạn; nên cập nhật hạn trên LMS)',
             ],
             action: overdue.isEmpty ? null : 'Xem sinh viên có bài quá hạn',
             onTap: overdue.isEmpty

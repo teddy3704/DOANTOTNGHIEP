@@ -18,9 +18,12 @@ http.Response _json(Object body, [int status = 200]) => http.Response.bytes(
 );
 
 class FakeGateway implements NotificationGateway {
-  final scheduled = <PlannedReminder>[];
+  /// Pending reminders by id, as the OS keeps them (same id = replaced).
+  final pending = <int, PlannedReminder>{};
+  List<PlannedReminder> get scheduled => pending.values.toList();
   final shown = <String>[];
   int cancels = 0;
+  final cancelled = <int>[];
   bool permit;
   int asked = 0, settingsOpened = 0;
   FakeGateway({this.permit = true});
@@ -40,21 +43,32 @@ class FakeGateway implements NotificationGateway {
   @override
   Future<void> cancelAll() async {
     cancels++;
-    scheduled.clear();
+    pending.clear();
   }
 
   @override
-  Future<void> schedule(PlannedReminder r) async => scheduled.add(r);
+  Future<void> cancel(int id) async {
+    cancelled.add(id);
+    pending.remove(id);
+  }
+
+  @override
+  Future<void> schedule(PlannedReminder r) async => pending[r.id] = r;
   @override
   Future<void> showNow(String title, String body) async => shown.add(title);
 }
 
 class MemoryStore implements ReminderDeviceStore {
   int? minute;
+  String? snap;
   @override
   Future<int?> dailyMinute() async => minute;
   @override
   Future<void> setDailyMinute(int m) async => minute = m;
+  @override
+  Future<String?> snapshot() async => snap;
+  @override
+  Future<void> setSnapshot(String? json) async => snap = json;
 }
 
 final _now = DateTime(2026, 11, 16, 10, 0);
@@ -187,7 +201,12 @@ void main() {
     late List<String> calls;
     Map<String, dynamic> prefs = {};
 
-    http.Client client({bool tasksFail = false}) => MockClient((r) async {
+    http.Client client({
+      bool tasksFail = false,
+      bool cardsFail = false,
+      DateTime? due,
+      bool emptyTasks = false,
+    }) => MockClient((r) async {
       calls.add('${r.method} ${r.url.path} ${r.body}');
       final p = r.url.path;
       if (p.endsWith('/notification-preferences')) {
@@ -198,14 +217,16 @@ void main() {
       }
       if (p.endsWith('/tasks')) {
         if (tasksFail) return http.Response('', 500);
+        if (emptyTasks) return _json([]);
         return _json([
           {
+            'source_id': 77,
             'courseid': 13,
             'course_name': 'Software Testing',
             'title': 'Bài tập 2',
             'task_type': 'assignment',
             'task_status': 'pending',
-            'due_time': _epoch(DateTime(2026, 11, 18, 23, 59)),
+            'due_time': _epoch(due ?? DateTime(2026, 11, 18, 23, 59)),
           },
           {
             'title': 'Đã nộp',
@@ -217,6 +238,7 @@ void main() {
         ]);
       }
       if (p.endsWith('/flashcards/due')) {
+        if (cardsFail) return http.Response('', 503);
         return _json({'total': 2, 'cards': []});
       }
       if (p.endsWith('/study-plan')) {
@@ -262,7 +284,12 @@ void main() {
         clock: () => _now,
       );
       final status = await svc.reschedule(testApi(client: client()));
-      expect(gw.cancels, 1);
+      expect(
+        gw.cancels,
+        0,
+        reason: 'first run on this phone: nothing to clear',
+      );
+      expect(status.partial, isFalse);
       expect(gw.scheduled.where((r) => r.kind == ReminderKind.deadline), [
         isA<PlannedReminder>().having(
           (r) => r.title,
@@ -286,7 +313,6 @@ void main() {
       );
       final status = await svc.reschedule(testApi(client: client()));
       expect(status.permitted, isFalse);
-      expect(gw.cancels, 1);
       expect(gw.scheduled, isEmpty);
     });
 
@@ -297,8 +323,200 @@ void main() {
         store: MemoryStore(),
         clock: () => _now,
       );
-      await svc.reschedule(testApi(client: client(tasksFail: true)));
+      final status = await svc.reschedule(
+        testApi(client: client(tasksFail: true)),
+      );
       expect(gw.scheduled.map((r) => r.kind).toSet(), {ReminderKind.daily});
+      // Never loaded before: reported as such, not as "no deadlines".
+      expect(status.issues.single.source, ReminderSource.tasks);
+      expect(status.issues.single.lastLoaded, isNull);
+    });
+
+    test('C1: tasks 500 after a good load keeps the deadline reminder; other '
+        'sources still refresh; partial update reported', () async {
+      final gw = FakeGateway();
+      final store = MemoryStore();
+      var now = _now;
+      final svc = ReminderService(gateway: gw, store: store, clock: () => now);
+      await svc.reschedule(testApi(client: client()));
+      final before = gw.scheduled
+          .where((r) => r.kind == ReminderKind.deadline)
+          .single;
+      expect(before.title, contains('Bài tập 2'));
+
+      now = _now.add(const Duration(hours: 2));
+      final status = await svc.reschedule(
+        testApi(client: client(tasksFail: true)),
+      );
+      final after = gw.scheduled
+          .where((r) => r.kind == ReminderKind.deadline)
+          .toList();
+      expect(after, hasLength(1), reason: 'old deadline kept, not duplicated');
+      expect(after.single.id, before.id);
+      expect(after.single.when, before.when);
+      expect(status.partial, isTrue);
+      expect(status.issues.single.source, ReminderSource.tasks);
+      expect(status.issues.single.lastLoaded, _now);
+      // Flashcards and plan loaded fine this time.
+      expect(
+        gw.scheduled.firstWhere((r) => r.kind == ReminderKind.daily).body,
+        'Cần ôn 2 thẻ · 1 việc trong kế hoạch (45 phút)',
+      );
+      expect(gw.cancels, 0);
+    });
+
+    test(
+      'C1: loaded and empty (all done) removes the old deadline reminder',
+      () async {
+        final gw = FakeGateway();
+        final svc = ReminderService(
+          gateway: gw,
+          store: MemoryStore(),
+          clock: () => _now,
+        );
+        await svc.reschedule(testApi(client: client()));
+        final id = gw.scheduled
+            .firstWhere((r) => r.kind == ReminderKind.deadline)
+            .id;
+        final status = await svc.reschedule(
+          testApi(client: client(emptyTasks: true)),
+        );
+        expect(status.partial, isFalse);
+        expect(gw.cancelled, contains(id));
+        expect(
+          gw.scheduled.where((r) => r.kind == ReminderKind.deadline),
+          isEmpty,
+        );
+      },
+    );
+
+    test(
+      'C1: a moved due date replaces the same reminder (stable id)',
+      () async {
+        final gw = FakeGateway();
+        final svc = ReminderService(
+          gateway: gw,
+          store: MemoryStore(),
+          clock: () => _now,
+        );
+        await svc.reschedule(testApi(client: client()));
+        final first = gw.scheduled.firstWhere(
+          (r) => r.kind == ReminderKind.deadline,
+        );
+        await svc.reschedule(
+          testApi(client: client(due: DateTime(2026, 11, 20, 23, 59))),
+        );
+        final moved = gw.scheduled
+            .where((r) => r.kind == ReminderKind.deadline)
+            .single;
+        expect(moved.id, first.id);
+        expect(moved.when, DateTime(2026, 11, 19, 23, 59));
+      },
+    );
+
+    test(
+      'C1: card source failing keeps today count, drops it next day',
+      () async {
+        final gw = FakeGateway();
+        var now = _now;
+        final svc = ReminderService(
+          gateway: gw,
+          store: MemoryStore(),
+          clock: () => now,
+        );
+        await svc.reschedule(testApi(client: client()));
+        now = _now.add(const Duration(hours: 1));
+        final s1 = await svc.reschedule(
+          testApi(client: client(cardsFail: true)),
+        );
+        expect(s1.issues.single.source, ReminderSource.flashcards);
+        expect(s1.plan.daily.first.body, contains('Cần ôn 2 thẻ'));
+        now = _now.add(const Duration(days: 1));
+        final s2 = await svc.reschedule(
+          testApi(client: client(cardsFail: true)),
+        );
+        expect(s2.plan.daily.map((r) => r.body).join(), isNot(contains('thẻ')));
+      },
+    );
+
+    test('C1: sign-out clears reminders and the snapshot; next account starts '
+        'clean', () async {
+      final gw = FakeGateway();
+      final store = MemoryStore();
+      final svc = ReminderService(gateway: gw, store: store, clock: () => _now);
+      await svc.reschedule(testApi(client: client()));
+      expect(store.snap, isNotNull);
+      await svc.clearAll();
+      expect(gw.scheduled, isEmpty);
+      expect(store.snap, isNull);
+      final status = await svc.reschedule(
+        testApi(client: client(tasksFail: true)),
+      );
+      expect(
+        gw.scheduled.where((r) => r.kind == ReminderKind.deadline),
+        isEmpty,
+      );
+      expect(status.issues.single.lastLoaded, isNull);
+    });
+
+    test('C1: snapshot of another account is never reused', () async {
+      final gw = FakeGateway();
+      final store = MemoryStore();
+      final svc = ReminderService(gateway: gw, store: store, clock: () => _now);
+      await svc.reschedule(testApi(client: client()));
+      // A different owner left on the phone without sign-out (app killed).
+      store.snap = store.snap!.replaceFirst('|STUDENT|205', '|STUDENT|999');
+      await svc.reschedule(testApi(client: client(tasksFail: true)));
+      expect(gw.cancels, 1, reason: 'previous owner cancelled first');
+      expect(
+        gw.scheduled.where((r) => r.kind == ReminderKind.deadline),
+        isEmpty,
+      );
+    });
+
+    test('C1: permission revoked cancels what was scheduled', () async {
+      final gw = FakeGateway();
+      final svc = ReminderService(
+        gateway: gw,
+        store: MemoryStore(),
+        clock: () => _now,
+      );
+      await svc.reschedule(testApi(client: client()));
+      expect(gw.scheduled, isNotEmpty);
+      gw.permit = false;
+      final s = await svc.reschedule(
+        testApi(client: client()),
+        askPermission: false,
+      );
+      expect(s.permitted, isFalse);
+      expect(gw.scheduled, isEmpty);
+      gw.permit = true;
+      await svc.reschedule(testApi(client: client()), askPermission: false);
+      final ids = gw.scheduled.map((r) => r.id).toList();
+      expect(ids.toSet().length, ids.length);
+      expect(ids, isNotEmpty);
+    });
+
+    testWidgets('C1: settings screen shows a partial update', (tester) async {
+      final store = MemoryStore();
+      final gw = FakeGateway();
+      final svc = ReminderService(gateway: gw, store: store, clock: () => _now);
+      await tester.runAsync(() => svc.reschedule(testApi(client: client())));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: ReminderSettingsScreen(
+            api: testApi(client: client(tasksFail: true)),
+            reminders: svc,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('reminder-stale-tasks')), findsOneWidget);
+      expect(
+        find.textContaining('đang giữ nhắc theo dữ liệu lúc'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Bài tập 2'), findsOneWidget);
     });
 
     test(
