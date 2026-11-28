@@ -52,9 +52,9 @@ kết thúc. So với danh mục học kỳ của LMS: 36 lớp HK1 2026-2027 + 
 | Cặp SV–lớp có việc quá hạn | 1.438 | 1.263 |
 | Cặp SV–lớp mức Đỏ / Vàng / Xanh | 1.330 / 108 / 726 | 1.159 / 104 / 901 |
 
-| Cần hỗ trợ (API) ngaptt / thanglq / quytd / dungnvh | 0 / 259 (Đỏ 258) / 0 / 46 (Đỏ 44) | 0 / 256 (Đỏ 255) / 0 / 25 (Đỏ 25) |
+| Cần hỗ trợ (API) GV2 / GV4 / GV3 / GV1 | 0 / 259 (Đỏ 258) / 0 / 46 (Đỏ 44) | 0 / 256 (Đỏ 255) / 0 / 25 (Đỏ 25) |
 
-Với dungnvh, 21 sinh viên rời danh sách Cần hỗ trợ. Giữa hai lần đo (14:47 và 21:24 ngày 24/11) thay đổi về dữ liệu/mã chỉ có phân loại `due_unclear`; mức của các em trước đó dựa vào bài "quá hạn" có hạn trước ngày mở lớp.
+Với GV1, 21 sinh viên rời danh sách Cần hỗ trợ. Giữa hai lần đo (14:47 và 21:24 ngày 24/11) thay đổi về dữ liệu/mã chỉ có phân loại `due_unclear`; mức của các em trước đó dựa vào bài "quá hạn" có hạn trước ngày mở lớp.
 
 Test: `frontend/test/due_unclear_test.dart` (6), `backend/.../TaskDistributionTest.java` (1); `thuat_ngu_test`, `risk_action_flow_test` cập nhật nhãn.
 
@@ -148,7 +148,7 @@ Trên HEAD `eccbaeb`: khoảng 90 tệp sửa và 45 tệp/thư mục mới (đ�
 | Điều kiện | Kết quả | Bằng chứng |
 |---|---|---|
 | B: bài hạn trước ngày mở lớp không tính quá hạn/ưu tiên/nhắc/rủi ro | PASS (DB + test + app thật) | mục 1; S1 `v3n-25-11-final` |
-| GV: tập lớp đủ trang = nguồn phân công (ngaptt, thanglq, quytd, dungnvh) | PASS | A1–A4 |
+| GV: tập lớp đủ trang = nguồn phân công (GV2, GV4, GV3, GV1) | PASS | A1–A4 |
 | G5: mở lại app → đúng buổi → số trên màn = API | PASS | `G5-mo-lai-buoi.png` |
 | G8/G9: đổi học kỳ, môn; tập lớp; n/N; nhóm thiếu dữ liệu không %; "Chưa có mã môn" không xếp hạng; GV nhiều lớp (109) | PASS | G8, G9 |
 | Xếp hạng cùng một môn có mã, trên giao diện | **NOT_RUN trên UI** (dữ liệu không có môn có mã nào đủ 2 lớp có số liệu); PASS bằng test widget | ghi chú G9; `class_comparison_test` |
@@ -175,7 +175,7 @@ thao tác bằng ADB (`tools/e2e/Measure-Frames.ps1`). Khởi động nguội (`
 
 | Bước | Khung | > 16 ms | > 33 ms | build p90 lớn nhất (ms) | raster p90 lớn nhất (ms) |
 |---|---|---|---|---|---|
-| GV đăng nhập → Lớp tôi dạy (thanglq, 109 lớp) | 160 | 33% | 12 | 13,6 | 69 |
+| GV đăng nhập → Lớp tôi dạy (GV4, 109 lớp) | 160 | 33% | 12 | 13,6 | 69 |
 | Cuộn Lớp tôi dạy | 107 | 65% | 12 | 8,4 | 38,7 |
 | Mở / cuộn So sánh | 59 / 128 | 71% / 71% | 8 / 16 | 10 / 8,8 | 34,8 / 35,3 |
 | Mở lớp 183 SV / cuộn | 100 / 147 | 38% / 40% | 12 / 2 | **38** / 9,8 | 94,4 / 71 |

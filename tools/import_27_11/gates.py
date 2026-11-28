@@ -1,5 +1,5 @@
 """27/11 — Tính cổng C5 (nhóm theo phạm vi giảng viên) và C10 (lượt làm câu hỏi khớp quiz_attempts). CHỈ ĐỌC, chỉ số đếm.
-Biến môi trường: DLU_DATA_27_11, DLU_PSQL, PGHOST/PGPORT/PGUSER. Tham số: login các giảng viên thử (vd. ngaptt thanglq ...).
+Biến môi trường: DLU_DATA_27_11, DLU_PSQL, PGHOST/PGPORT/PGUSER. Tham số: login các giảng viên thử (vd. GV2 GV4 ...).
 Login chỉ dùng để tra userid trong CSDL; không in login/tên — mỗi giảng viên được đánh số GV1, GV2…
 """
 import csv

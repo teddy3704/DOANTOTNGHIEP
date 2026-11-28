@@ -20,7 +20,7 @@ try {
         if ($nav) { Tap-Node $nav[0]; Start-Sleep 3; Save-Screen (Join-Path $Out "$($c.name)-sv-viec.png")
             $add = @(Find-Ui '^Thêm vào kế hoạch$|^Trong kế hoạch' -Clickable)
             if ($add) { Tap-Node $add[0]; Start-Sleep 2; Save-Screen (Join-Path $Out "$($c.name)-sv-them-ke-hoach.png"); Back; Start-Sleep 1 } }
-        Quick-SignIn 'dungnvh' 'lượt ghi danh'; Start-Sleep 3
+        Quick-SignIn ((Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0]) 'lượt ghi danh'; Start-Sleep 3
         Save-Screen (Join-Path $Out "$($c.name)-gv-lop-toi-day.png")
         $cmp = @(Find-Ui '^So sánh tiến độ các lớp$' -Clickable)
         if ($cmp) { Tap-Node $cmp[0]; Wait-Ui 'lớp · dữ liệu LMS' 60 | Out-Null; Save-Screen (Join-Path $Out "$($c.name)-gv-so-sanh.png"); Back; Start-Sleep 1 }

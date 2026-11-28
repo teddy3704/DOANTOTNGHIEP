@@ -5,7 +5,7 @@
   Video có dữ liệu thật → chỉ ở D:\DLU-LMS\RealData\video-bao-ve\ (ngoài Git). Mật khẩu thử: $env:DLU_TEST_PASSWORD.
 #>
 param([string]$Out = 'D:\DLU-LMS\RealData\video-bao-ve', [string]$Serial = 'emulator-5554',
-      [string]$Student = '2212472', [string]$Teacher = 'dungnvh')
+      [string]$Student = '2212472', [string]$Teacher = (Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0])
 $ErrorActionPreference = 'Stop'
 $script:Serial = $Serial
 . (Join-Path $PSScriptRoot 'AdbUi.ps1')
@@ -27,7 +27,7 @@ function Stop-Rec {
     Adb shell rm -f "/sdcard/$($script:recName).mp4" | Out-Null
 }
 function Try-Step([string]$part, [string]$step, [scriptblock]$b) {
-    try { & $b; Mark $part $step } catch { $times.Add([pscustomobject]@{ phan = $part; buoc = "LỖI $step: $($_.Exception.Message)"; giay = [math]::Round($clock.Elapsed.TotalSeconds, 1) }) }
+    try { & $b; Mark $part $step } catch { $times.Add([pscustomobject]@{ phan = $part; buoc = "LỖI ${step}: $($_.Exception.Message)"; giay = [math]::Round($clock.Elapsed.TotalSeconds, 1) }) }
 }
 function Fresh {
     Adb-Ok shell am force-stop $script:package | Out-Null

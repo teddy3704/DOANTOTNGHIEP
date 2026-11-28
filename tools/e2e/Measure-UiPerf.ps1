@@ -1,7 +1,7 @@
 # 24/11 — đo hiệu năng giao diện trên emulator cho GV nhiều lớp (không phải thời gian SQL).
 # (1) Thời gian từ lúc bấm đến khi số liệu hiện trên màn (đo bằng vòng chờ UI; có cộng độ trễ dump ~0,5–2 s — ghi rõ).
 # (2) Khung hình khi cuộn: `dumpsys gfxinfo <pkg> reset` → 8 lần vuốt → đọc tổng khung, khung giật, phân vị 50/90/99.
-param([string]$Login = 'dungnvh', [string]$Out = 'D:\DLU-LMS\RealData\perf\24-11', [string]$Serial = 'emulator-5554')
+param([string]$Login = (Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0], [string]$Out = 'D:\DLU-LMS\RealData\perf\24-11', [string]$Serial = 'emulator-5554')
 . (Join-Path $PSScriptRoot 'AdbUi.ps1'); $script:Serial = $Serial
 . (Join-Path $PSScriptRoot 'Session.ps1')
 New-Item -ItemType Directory -Force $Out | Out-Null

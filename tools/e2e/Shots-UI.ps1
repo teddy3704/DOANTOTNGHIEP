@@ -6,7 +6,7 @@
 #>
 param([string]$Out = 'D:\DLU-LMS\RealData\screens\25-11-ui', [string]$Serial = 'emulator-5554',
       [string[]]$Configs = @('360dp-1.0-light', '360dp-1.3-light', '390dp-1.0-dark', '430dp-1.3-dark'),
-      [string]$Student = '2212472', [string]$Teacher = 'dungnvh')
+      [string]$Student = '2212472', [string]$Teacher = (Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0])
 $ErrorActionPreference = 'Stop'
 $script:Serial = $Serial
 . (Join-Path $PSScriptRoot 'AdbUi.ps1')

@@ -77,8 +77,8 @@ try {
     Quick-SignIn $SvA 'Tổng quan'
     $sa = Login-Api $SvA
     if (-not $SvB) {
-        # Sinh viên thứ hai (khác A) có MSSV, lấy từ danh sách lớp đủ dữ liệu của GV dungnvh — chỉ dùng để đăng nhập thử.
-        $g = Login-Api 'dungnvh'
+        # Sinh viên thứ hai (khác A) có MSSV, lấy từ danh sách lớp đủ dữ liệu của GV GV1 — chỉ dùng để đăng nhập thử.
+        $g = Login-Api ((Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0])
         $cls = @((Get-Api "/dev/teachers/$($g.userId)/classes?groupBy=term&limit=100" $g).items | Where-Object { $_.dataScope -eq 'DAY_DU' })[0]
         $st = Get-Api "/dev/teachers/$($g.userId)/classes/$($cls.courseId)/students?limit=50" $g
         $SvB = @(@($st.items) + @($st.students) | Where-Object { $_.student_code -match '^\d{7}$' -and $_.student_code -ne $SvA } | ForEach-Object { $_.student_code })[0]

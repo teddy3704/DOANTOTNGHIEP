@@ -5,7 +5,7 @@
 #>
 param(
     [string]$Out,
-    [string[]]$Teachers = @('ngaptt', 'thanglq', 'quytd', 'dungnvh'),
+    [string[]]$Teachers = @((Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))),
     [string]$Student = '2212472',
     [string]$Api = 'http://127.0.0.1:8081/api/v1'
 )

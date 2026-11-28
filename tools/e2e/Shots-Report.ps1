@@ -4,7 +4,7 @@
   MSSV). Ảnh và văn bản chứa dữ liệu thật → chỉ dưới D:\DLU-LMS\RealData\ (ngoài Git). Trả cấu hình emulator ở cuối.
 #>
 param([string]$Out = 'D:\DLU-LMS\RealData\screens\bao-cao-27-11', [string]$Serial = 'emulator-5554',
-      [string]$Student = '2212472', [string]$Teacher = 'dungnvh',
+      [string]$Student = '2212472', [string]$Teacher = (Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[0],
       [ValidateSet('all', 'student', 'teacher')][string]$Part = 'all',
       # Chỉ chụp các phần này (chụp bù); trống = tất cả.
       [string[]]$OnlyParts = @())

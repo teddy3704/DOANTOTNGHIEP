@@ -2,9 +2,9 @@
   25/11 — Đo khung hình trên BẢN PROFILE (lib/core/frame_stats.dart in "DLU_FRAMES ..." ra logcat; bản debug/release không in).
   Thao tác bằng ADB, đọc số của engine Flutter (FrameTiming: thời gian build UI và raster của từng khung), không dùng thời gian dump UI.
   Khởi động: `am start -W` (TotalTime = tới khung đầu của Activity) + thời điểm thấy màn đăng nhập qua UI dump (ghi riêng, chỉ tham khảo).
-  Dùng: pwsh tools\e2e\Measure-Frames.ps1 -Out D:\DLU-LMS\RealData\perf\25-11 [-Teacher thanglq] [-Student 2212472]
+  Dùng: pwsh tools\e2e\Measure-Frames.ps1 -Out D:\DLU-LMS\RealData\perf\25-11 [-Teacher GV4] [-Student 2212472]
 #>
-param([string]$Out = 'D:\DLU-LMS\RealData\perf\25-11', [string]$Serial = 'emulator-5554', [string]$Teacher = 'thanglq', [string]$Student = '2212472', [int]$Runs = 3)
+param([string]$Out = 'D:\DLU-LMS\RealData\perf\25-11', [string]$Serial = 'emulator-5554', [string]$Teacher = (Get-Content (Join-Path $PSScriptRoot '..\..\.local\demo-teachers.txt'))[3], [string]$Student = '2212472', [int]$Runs = 3)
 $ErrorActionPreference = 'Stop'
 $script:Serial = $Serial
 . (Join-Path $PSScriptRoot 'AdbUi.ps1')
