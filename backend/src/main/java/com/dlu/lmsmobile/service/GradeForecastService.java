@@ -3,6 +3,7 @@ package com.dlu.lmsmobile.service;
 import com.dlu.lmsmobile.exception.ResourceNotFoundException;
 import com.dlu.lmsmobile.repository.ForecastRepository;
 import com.dlu.lmsmobile.repository.InsightsRepository;
+import com.dlu.lmsmobile.repository.SchemaFeatures;
 import com.dlu.lmsmobile.repository.TeacherRepository;
 import org.springframework.stereotype.Service;
 
@@ -63,11 +64,36 @@ public class GradeForecastService {
     private final ForecastRepository repository;
     private final InsightsRepository insights;
     private final TeacherRepository teachers;
+    private final SchemaFeatures features;
 
-    public GradeForecastService(ForecastRepository repository, InsightsRepository insights, TeacherRepository teachers) {
+    /** 27/11 (C7): lý do không dự báo khi học phần không dùng cách tổng hợp mà engine giả định. */
+    static final String UNSUPPORTED_AGGREGATION = "Học phần dùng cách tổng hợp điểm khác mặc định";
+
+    public GradeForecastService(ForecastRepository repository, InsightsRepository insights, TeacherRepository teachers,
+                                SchemaFeatures features) {
         this.repository = repository;
         this.insights = insights;
         this.teachers = teachers;
+        this.features = features;
+    }
+
+    /**
+     * 27/11 (C7): engine giả định Moodle "Natural" (aggregation = 13), chỉ tính mục đã chấm (aggregateonlygraded = 1),
+     * không bỏ điểm thấp/giữ điểm cao (droplow = keephigh = 0) — đúng với 166/166 học phần của bản xuất 12/11/2026.
+     * Một loại điểm khác các giá trị đó thì dự báo sẽ sai: không dự báo. Không có thiết lập (rỗng) = giữ giả định.
+     */
+    static boolean supportedAggregation(List<Map<String, Object>> settings) {
+        for (Map<String, Object> s : settings) {
+            if (lng(s.get("aggregation")) != 13 || lng(s.get("aggregateonlygraded")) != 1
+                || lng(s.get("droplow")) != 0 || lng(s.get("keephigh")) != 0) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private boolean supported(Long courseId) {
+        return !features.moodleExt() || supportedAggregation(repository.findAggregationSettings(courseId));
     }
 
     /** Most urgent band first in the teacher list. */
@@ -328,6 +354,11 @@ public class GradeForecastService {
 
     public Map<String, Object> studentForecast(Long userId, Long courseId) {
         if (!insights.isEnrolled(userId, courseId)) throw new ResourceNotFoundException("Student course not found");
+        if (!supported(courseId)) {
+            Map<String, Object> out = toJson(forecast(List.of(), Map.of()));
+            out.put("noDataReason", UNSUPPORTED_AGGREGATION);
+            return out;
+        }
         List<Item> items = items(repository.findCourseGradeItems(courseId));
         Map<Long, Double> mine = scoresByUser(repository.findCourseGrades(courseId, userId))
             .getOrDefault(userId, Map.of());
@@ -336,7 +367,8 @@ public class GradeForecastService {
 
     /** Forecast for every student of a teacher's course; the caller has already checked the roster. */
     public Map<Long, Forecast> classForecast(Long courseId, Collection<Long> studentIds) {
-        List<Item> items = items(repository.findCourseGradeItems(courseId));
+        // Không dùng được cách tổng hợp của học phần: mọi SV là NO_DATA (không có mục nào).
+        List<Item> items = supported(courseId) ? items(repository.findCourseGradeItems(courseId)) : List.of();
         Map<Long, Map<Long, Double>> scores = scoresByUser(repository.findCourseGrades(courseId, null));
         Map<Long, Forecast> out = new LinkedHashMap<>();
         for (Long id : studentIds) out.put(id, forecast(items, scores.getOrDefault(id, Map.of())));

@@ -18,6 +18,7 @@ public class SchemaFeatures {
     private volatile Boolean teaching;
     private volatile Boolean attendance;
     private volatile Boolean personalPlan;
+    private volatile Boolean moodleExt;
 
     public SchemaFeatures(JdbcTemplate jdbc) {
         this.jdbc = jdbc;
@@ -43,6 +44,13 @@ public class SchemaFeatures {
                 WHERE table_schema = 'app' AND table_name = 'study_plan_items' AND column_name = 'origin')
                 """, Boolean.class));
         }
+        return v;
+    }
+
+    /** 27/11: lms_mobile_group_real_v4 — bảng của bản xuất 12/11/2026 (nhật ký, nhóm, thiết lập tổng hợp điểm…). */
+    public boolean moodleExt() {
+        Boolean v = moodleExt;
+        if (v == null) moodleExt = v = exists("moodle_ext.grade_categories");
         return v;
     }
 

@@ -29,7 +29,7 @@ final class PortalFixtures {
             {"CurriculumID":"%s","CurriculumName":"%s","Credits":"%d","DiemTK_10":"%s","DiemTK_4":"%s","DiemTK_Chu":"%s",
              "IsPass":"%s","IsGather":"x","NotComputeAverageScore":"%s","TB_HK_4":"%s","TB_HK_10":"","TB_TL_HK_4":"%s",
              "TB_TL_HK_10":"","Dat_HK":"","Dat_TL_HK":"%s","TenXepLoai":"Khá","YearStudy":"%s","TermID":"%s",
-             "MobilePhone":"0900000000","BirthDay":"01/01/2080","BirthPlace":"Nơi bịa","StudentName_Eng":"Nguyen Van An",
+             "MobilePhone":"0900000000","BirthDay":"01/01/2080","BirthPlace":"Nơi bịa","StudentName_Eng":"Bia Van Mau",
              "SoHieuBang":"XX-0000","QuyetDinhTotNghiep":"QD-0000","UpdateStaff":"staff"}"""
             .formatted(id, name, credits, s10, s4, letter, pass, notCompute, tb4, tl4, datTl, year, term);
     }

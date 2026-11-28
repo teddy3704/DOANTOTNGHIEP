@@ -3,6 +3,7 @@ package com.dlu.lmsmobile.service;
 import com.dlu.lmsmobile.exception.ResourceNotFoundException;
 import com.dlu.lmsmobile.repository.ForecastRepository;
 import com.dlu.lmsmobile.repository.InsightsRepository;
+import com.dlu.lmsmobile.repository.SchemaFeatures;
 import com.dlu.lmsmobile.repository.TeacherRepository;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +43,7 @@ class TeacherForecastTest {
     }
 
     GradeForecastService service(TeacherRepository teachers, ForecastRepository repo) {
-        return new GradeForecastService(repo, mock(InsightsRepository.class), teachers);
+        return new GradeForecastService(repo, mock(InsightsRepository.class), teachers, mock(SchemaFeatures.class));
     }
 
     @Test

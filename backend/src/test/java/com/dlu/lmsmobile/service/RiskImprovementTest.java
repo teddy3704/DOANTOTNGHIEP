@@ -22,6 +22,8 @@ class RiskImprovementTest {
         assertEquals(15, s.get(0).get("scoreTo"));
         assertEquals("Xanh", s.get(0).get("levelTo"));
         assertEquals("Nộp 1 trong 3 bài quá hạn thì sẽ chuyển lên mức Xanh.", s.get(0).get("title"));
+        // 27/11 (C1): phần điều kiện riêng, không kèm mức đích (client tự ghép, không cắt chuỗi).
+        assertEquals("Nộp 1 trong 3 bài quá hạn", s.get(0).get("action"));
         assertEquals(RiskScore.total(RiskScore.breakdown(0, 2, 60.0, 1, true)), s.get(0).get("scoreTo"));
     }
 

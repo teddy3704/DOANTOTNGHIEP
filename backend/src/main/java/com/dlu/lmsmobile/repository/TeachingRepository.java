@@ -31,6 +31,12 @@ public class TeachingRepository {
         return features.teachingScope();
     }
 
+    /** 27/11 (C5): học phần có nhóm sinh viên trên LMS (moodle_ext, chỉ real_v4). */
+    public boolean lmsGroupsAvailable(long courseId) {
+        return features.moodleExt() && Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM moodle_ext.groups WHERE courseid = ?)", Boolean.class, courseId));
+    }
+
     public boolean teaches(long teacherId, long courseId) {
         String sql = fullScope()
             ? "SELECT EXISTS (SELECT 1 FROM derived.teaching_assignments WHERE teacherid = ? AND courseid = ?)"
@@ -173,14 +179,22 @@ public class TeachingRepository {
               FROM derived.teacher_student_monitoring s JOIN lms."user" u ON u.id = s.studentid
               WHERE s.courseid = ? AND s.teacherid = %d""".formatted(teacherId);
         String col = "major".equals(groupBy) ? "major_name" : "cohort_code";
+        // 27/11 (C5): nhóm LMS của sinh viên TRONG học phần này (moodle_ext, chỉ real_v4); thuộc nhiều nhóm → "*".
+        String grpSql = "lmsgroup".equals(groupBy)
+            ? """
+              (SELECT CASE WHEN count(DISTINCT g.name) = 0 THEN NULL
+                           WHEN count(DISTINCT g.name) = 1 THEN min(g.name) ELSE '*' END
+               FROM moodle_ext.groups_members gm JOIN moodle_ext.groups g ON g.id = gm.groupid
+               WHERE gm.userid = b.userid AND g.courseid = %d)""".formatted(courseId)
+            : """
+              (SELECT CASE WHEN count(DISTINCT p.%1$s) = 0 THEN NULL
+                           WHEN count(DISTINCT p.%1$s) = 1 THEN min(p.%1$s) ELSE '*' END
+               FROM derived.student_academic_profile p WHERE p.userid = b.userid)""".formatted(col);
         String base = """
             WITH base AS (
-                SELECT b.userid, b.student_code, b.enrol_methods,
-                       (SELECT CASE WHEN count(DISTINCT p.%1$s) = 0 THEN NULL
-                                    WHEN count(DISTINCT p.%1$s) = 1 THEN min(p.%1$s) ELSE '*' END
-                        FROM derived.student_academic_profile p WHERE p.userid = b.userid) AS grp
+                SELECT b.userid, b.student_code, b.enrol_methods, %1$s AS grp
                 FROM (%2$s) b)
-            """.formatted(col, rosterSql);
+            """.formatted(grpSql, rosterSql);
         List<Object> params = new ArrayList<>(List.of(courseId));
         StringBuilder where = new StringBuilder(" WHERE TRUE");
         if (codePrefix != null && !codePrefix.isBlank()) {

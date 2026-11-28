@@ -67,7 +67,7 @@ class StudentPortalServiceTest {
         assertEquals(4, terms.size());
         assertEquals(false, terms.get(3).get("hasScores"));
         String json = new ObjectMapper().writeValueAsString(out);
-        for (String forbidden : List.of("0900000000", "01/01/2080", "Nơi bịa", "Nguyen Van An", "XX-0000", "QD-0000", "staff",
+        for (String forbidden : List.of("0900000000", "01/01/2080", "Nơi bịa", "Bia Van Mau", "XX-0000", "QD-0000", "staff",
             "MobilePhone", "BirthDay")) {
             assertFalse(json.contains(forbidden), forbidden);
         }

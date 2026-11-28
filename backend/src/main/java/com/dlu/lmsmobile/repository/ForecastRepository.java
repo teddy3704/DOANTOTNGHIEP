@@ -20,6 +20,17 @@ public class ForecastRepository {
     }
 
     /**
+     * 27/11 (C7): thiết lập tổng hợp điểm của mọi mục loại điểm của học phần (moodle_ext.grade_categories, chỉ có trên
+     * real_v4). Rỗng khi không có dữ liệu thiết lập — khi đó giữ giả định cũ.
+     */
+    public List<Map<String, Object>> findAggregationSettings(Long courseId) {
+        return jdbc.queryForList("""
+            SELECT aggregation, aggregateonlygraded, droplow, keephigh
+            FROM moodle_ext.grade_categories WHERE courseid = ?
+            """, courseId);
+    }
+
+    /**
      * Every gradable activity of the course (any student's row defines the item), with its
      * category pair and the visible course module that links it. module_visible = false means the
      * activity has no visible module, which the forecast treats as hidden.

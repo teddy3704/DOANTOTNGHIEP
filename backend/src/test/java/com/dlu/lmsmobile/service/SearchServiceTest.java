@@ -16,7 +16,7 @@ import static org.mockito.Mockito.*;
 class SearchServiceTest {
     @Test
     void vietnameseFoldingBothWays() {
-        assertEquals("nguyen van anh", SearchService.fold("  Nguyễn   Văn Ánh "));
+        assertEquals("bia van anh", SearchService.fold("  Bịa   Văn Ánh "));
         assertEquals("dang phuong linh", SearchService.fold("Đặng Phương Linh"));
         assertEquals("kiem thu phan mem", SearchService.fold("KIỂM THỬ PHẦN MỀM"));
         assertEquals(SearchService.fold("nguyen"), SearchService.fold("Nguyễn"));
@@ -97,12 +97,12 @@ class SearchServiceTest {
         TeacherRepository teachers = mock(TeacherRepository.class);
         when(teachers.findCoursesByTeacherId(102L)).thenReturn(List.of(Map.of("courseid", 14L, "course_name", "Mobile")));
         when(teachers.findStudents(102L, 14L)).thenReturn(List.of(
-            Map.of("userid", 205L, "fullname", "Nguyễn Văn Ánh", "student_code", "2312005"),
+            Map.of("userid", 205L, "fullname", "Bịa Văn Ánh", "student_code", "2312005"),
             Map.of("userid", 206L, "fullname", "Trần Bình", "student_code", "2312006")));
         when(teachers.findActivities(eq(102L), eq(14L), anyString())).thenReturn(List.of());
         var service = new SearchService(mock(StudentRepository.class), mock(FlashcardRepository.class), teachers);
         @SuppressWarnings("unchecked") List<Map<String, Object>> byName =
-            (List<Map<String, Object>>) service.teacher(102L, "nguyen anh").get("results");
+            (List<Map<String, Object>>) service.teacher(102L, "bia anh").get("results");
         assertEquals(1, byName.size());
         assertEquals(205L, byName.get(0).get("userId"));
         @SuppressWarnings("unchecked") List<Map<String, Object>> byCode =

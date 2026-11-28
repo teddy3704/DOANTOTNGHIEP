@@ -207,7 +207,9 @@ public class TeachingClassService {
                                         int offset, int limit, boolean presenting) {
         check(teacherId, courseId);
         checkPage(offset, limit);
-        String by = "major".equals(groupBy) ? "major" : "cohort";
+        // 27/11 (C5): "lmsgroup" = nhóm sinh viên trên LMS, chỉ khi CSDL có moodle_ext và học phần có nhóm.
+        boolean lmsGroups = repo.lmsGroupsAvailable(courseId);
+        String by = "major".equals(groupBy) ? "major" : "lmsgroup".equals(groupBy) && lmsGroups ? "lmsgroup" : "cohort";
         // Chế độ trình chiếu: không tìm theo MSSV (tránh dò danh tính qua kết quả tìm).
         String prefix = presenting || q == null ? null : q.trim().replaceAll("\\D", "");
         Map<String, Object> cls = repo.oneClass(teacherId, courseId);
@@ -248,12 +250,15 @@ public class TeachingClassService {
         for (Map<String, Object> g : page.groups()) {
             Object key = g.get("key");
             String k = key == null ? NO_TERM : key.toString();
-            groups.add(Map.of("key", k, "label", key == null ? "Chưa xác định" : "*".equals(k) ? "Nhiều giá trị" : k,
+            String none = "lmsgroup".equals(by) ? "Chưa vào nhóm" : "Chưa xác định";
+            String many = "lmsgroup".equals(by) ? "Nhiều nhóm" : "Nhiều giá trị";
+            groups.add(Map.of("key", k, "label", key == null ? none : "*".equals(k) ? many : k,
                 "students", lng(g.get("n"))));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("courseId", courseId);
         out.put("groupBy", by);
+        out.put("lmsGroups", lmsGroups);
         out.put("classTotal", page.classTotal());
         out.put("total", page.total());
         out.put("offset", offset);

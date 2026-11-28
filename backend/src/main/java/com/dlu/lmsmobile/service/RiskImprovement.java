@@ -93,6 +93,9 @@ public final class RiskImprovement {
         m.put("levelTo", levelName(rank(to)));
         // 23/11: câu chữ tự nhiên (không nói "điểm giảm từ … xuống …"); con số vẫn có ở scoreFrom/scoreTo cho phần Cách tính.
         m.put("title", what + " thì sẽ chuyển lên mức " + levelName(rank(to)) + ".");
+        // 27/11 (C1): phần điều kiện riêng — client ghép câu từ action + levelTo thay vì cắt chuỗi title
+        // (cắt theo " thì điểm" từng làm hiện "… thì sẽ chuyển lên mức Xanh. để lên mức Xanh.").
+        m.put("action", what);
         return m;
     }
 }
