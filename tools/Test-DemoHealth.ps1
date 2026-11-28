@@ -30,7 +30,7 @@ $h = $null
 try { $h = Invoke-RestMethod "$api/health" -TimeoutSec 10 } catch { }
 Row 'Backend 8081 /health' ($h -and $h.status -eq 'UP') $(if ($h) { "status $($h.status), CSDL $($h.database), dữ liệu $($h.dataProfile)" } else { 'không trả lời' })
 $asOfOk = $h -and $h.dataAsOf -and ([datetime]$h.dataAsOf).ToUniversalTime() -eq ([datetime]$ExpectedAsOf).ToUniversalTime()
-Row 'Dữ liệu real_v4 (mốc 12/11/2026 20:51)' $asOfOk $(if ($h -and $h.dataAsOf) { "dataAsOf $($h.dataAsOf)" } else { 'backend không trả mốc dữ liệu: không phải real_v4 hoặc bản backend cũ' })
+Row 'Dữ liệu real_v4 (mốc 12/11/2026 20:51)' $asOfOk $(if ($h -and $h.dataAsOf) { 'mốc ' + ([datetime]$h.dataAsOf).ToUniversalTime().AddHours(7).ToString('dd/MM/yyyy HH:mm:ss') + ' giờ VN' } else { 'backend không trả mốc dữ liệu: không phải real_v4 hoặc bản backend cũ' })
 
 # 3. DEMO_MODE phải tắt
 $m = $null

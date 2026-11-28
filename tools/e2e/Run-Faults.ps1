@@ -182,6 +182,39 @@ try {
         Back; Start-Sleep 1
     }
 
+    # 28/11 (P3.3): như D3 nhưng CÓ nhắc cũ thật. Tạo trước một mục kế hoạch NGÀY MAI (dữ liệu thử, ghi chú định danh,
+    # xóa ở cuối) → app đặt nhắc "Hôm nay học gì?"; nguồn kế hoạch học lỗi → nhắc đó phải còn (đếm dumpsys alarm).
+    Step 'D3b-nhac-cu-giu-nguyen' {
+        $tomorrow = (Get-Date).AddDays(1).ToString('yyyy-MM-dd')
+        Invoke-RestMethod "$Api/dev/students/$($sa.userId)/study-plan/items" -Method Post -ContentType 'application/json; charset=utf-8' `
+            -Headers @{ Authorization = "Bearer $($sa.token)" } -Body (@{ date = $tomorrow; minutes = 20; title = "E2E $RunLabel nhac"; note = "E2E $RunLabel nhac" } | ConvertTo-Json -Compress) | Out-Null
+        try {
+            Go-Home
+            Tap-Node (@(Find-Ui '^Cá nhân$' -Clickable)[0]); Start-Sleep 2
+            if (-not (Find-Ui '^Nhắc nhở' -Clickable)) { Scroll-To '^Nhắc nhở' | Out-Null }
+            Tap-Node (@(Find-Ui '^Nhắc nhở' -Clickable)[0])
+            Assert ([bool](Wait-Ui 'Nhắc hạn nộp bài tập' 20)) 'mở Nhắc nhở'
+            Start-Sleep 5
+            $n0 = Alarms
+            Assert ($n0 -gt 0) "có nhắc cũ trước khi gây lỗi (đếm được $n0)"
+            Fault @(@{ method = 'GET'; path = '/study-plan$'; status = 500 })
+            Back; Start-Sleep 1
+            Tap-Node (@(Find-Ui '^Nhắc nhở' -Clickable)[0])
+            Assert ([bool](Wait-Ui 'Chưa (cập nhật|tải) được kế hoạch học' 30)) 'nguồn kế hoạch học lỗi: báo đúng nguồn'
+            Start-Sleep 4
+            $n1 = Alarms
+            Assert ($n1 -ge $n0) "nhắc cũ không bị xóa khi nguồn kế hoạch học lỗi ($n0 → $n1)"
+            $notes['D3b-nhac-cu-giu-nguyen'] = "nhắc đang chờ của app: trước khi lỗi $n0, khi nguồn kế hoạch học lỗi $n1"
+            Shot 'D3b-nhac-cu-giu-nguyen'
+            Fault @()
+            Back; Start-Sleep 1
+        } finally {
+            Fault @()
+            foreach ($o in @((Get-Api "/dev/students/$($sa.userId)/study-plan" $sa).days | ForEach-Object { $_.items } | Where-Object { $_.note -eq "E2E $RunLabel nhac" })) {
+                Invoke-RestMethod "$Api/dev/students/$($sa.userId)/study-plan/items/$($o.id)" -Method Delete -Headers @{ Authorization = "Bearer $($sa.token)" } | Out-Null }
+        }
+    }
+
     Step 'D4-danh-dau-khi-loi' {
         # Mục thử hôm nay (việc riêng, ghi chú định danh), xóa ở cuối bước.
         $today = (Get-Date).ToString('yyyy-MM-dd')
