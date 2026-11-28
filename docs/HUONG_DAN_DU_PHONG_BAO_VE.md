@@ -1,0 +1,31 @@
+# Hướng dẫn dự phòng cho buổi bảo vệ (28/11/2026)
+
+Tài liệu này không có số liệu hay dữ liệu cá nhân. Kịch bản trình diễn và câu trả lời phản biện (có số liệu) nằm ở
+`D:\DLU-LMS\RealData\bao-cao-27-11\KICH_BAN_TRINH_DIEN_28-11.md`, ngoài repo.
+
+## 1. Khởi động và kiểm tra (một lệnh mỗi việc)
+
+| Việc | Lệnh | Kết quả mong đợi |
+|---|---|---|
+| Bật cả chuỗi | `tools\Start-Demo.ps1` | PG 55499 tách rời; backend real_v4, DEMO_MODE tắt, màn giảng viên luôn ẩn danh; emulator; `adb reverse 8081`; cài bản `dlu-lms-group-defense.apk` nếu SHA trên máy khác |
+| Kiểm tra sức khỏe | `tools\Test-DemoHealth.ps1` | Từng thành phần ĐẠT; dòng cuối "KẾT LUẬN: ĐẠT"; mã thoát 0 |
+| Tắt | `tools\Stop-Demo.ps1` | PG dừng bằng `pg_ctl stop -m fast` (không đóng cửa sổ chứa PG) |
+
+Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi cô hướng dẫn đã đồng ý.
+
+## 2. Phương án dự phòng
+
+| Sự cố | Cách xử lý | Thời gian |
+|---|---|---|
+| Backend không lên hoặc Test-DemoHealth báo backend KHÔNG ĐẠT | Chuyển sang video ở `D:\DLU-LMS\RealData\video-bao-ve\` (đúng thứ tự kịch bản), vừa phát vừa nói theo kịch bản | dưới 30 giây |
+| Emulator treo hoặc ANR | Đóng cửa sổ emulator, chạy lại `tools\Start-Demo.ps1` (dùng lại PG và backend đang chạy). Trong lúc chờ (khoảng 1–2 phút) phát video | 1–2 phút |
+| Ứng dụng trên máy sai bản | `adb install -r -t D:\DLU-LMS\Artifacts\real\dlu-lms-group-defense.apk`, rồi chạy `Test-DemoHealth.ps1` | 1 phút |
+| Bản mới lỗi | Bản cũ đã kiểm: `D:\DLU-LMS\Artifacts\real\dlu-lms-group-v4a-29DDB73E.apk` (1.2.1+13). Mức cảnh báo vẫn đúng vì máy chủ tính, nhưng bản này chưa có dòng "Số liệu tính đến …", và các chữ "quá hạn N ngày" / "còn N ngày" tính theo giờ thực của máy | 1 phút |
+| CSDL v4 hỏng | Khôi phục vào một CSDL MỚI, không ghi đè: `createdb -h 127.0.0.1 -p 55499 -U postgres <tên mới>`, rồi `pg_restore -h 127.0.0.1 -p 55499 -U postgres -d <tên mới> D:\DLU-LMS\RealData\backups\lms_mobile_group_real_v4-<giờ>.dump`, rồi trỏ backend sang tên đó. Không làm việc này giữa buổi: dùng video | ngoài buổi |
+| Mất điện hoặc máy khởi động lại | PG 55499 tự phục hồi khi bật lại (đã gặp 24/11 và 28/11). Chạy lại `Start-Demo.ps1` | 3–5 phút |
+
+## 3. Những thứ không làm khi trình chiếu
+
+- Không bấm "Gửi nhắc riêng", "Nhắc N SV" hay "Xuất CSV".
+- Không mở màn có dữ liệu của sinh viên khác khi chưa bật ẩn danh.
+- Không bật DEMO_MODE nếu cô Phan Thị Thanh Nga chưa đồng ý; nếu có bật thì chạy `-Revoke` ngay sau đó.

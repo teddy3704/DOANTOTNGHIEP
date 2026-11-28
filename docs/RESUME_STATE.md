@@ -3,6 +3,40 @@
 Cập nhật: 2026-11-27 (+07) · Branch tinh-gon-sau-bao-ve · HEAD 1902bf4 (đợt 23–25/11 đã commit thành 4 commit;
 đợt 27/11 **chưa commit**) · Writer: Claude Code. Đợt mới nhất: mục "Đợt 27/11" và NEXT_ACTION bên dưới.
 
+## Đợt 28/11 — tiếp quản (10:40 ngày 28/11/2026; chỉ đạo "hoàn thiện trước bảo vệ" P0–P7)
+- git: HEAD 1902bf4, 46 tệp đợt 27/11 chưa commit (21 sửa + 25 mới). Dự phòng: D:\DLU-LMS\Backups\wip-27-11-20261128-1040.patch
+  (git diff --binary) + wip-27-11-20261128-1040-untracked.tar (25 tệp chưa theo dõi, giữ đường dẫn).
+- Tiến trình lúc tiếp quản: KHÔNG có gì chạy (máy đã khởi động lại): PG 55499, backend 8081, emulator đều tắt.
+  10:41 bật lại PG 55499 tách rời (pg_ctl start, ẩn); PG tự phục hồi sau lần dừng không sạch (redo done), sẵn sàng.
+  CSDL trên 55499: real, real_v2, real_v3, real_v4, schema_src. Backend chưa bật → sẽ bật với real_v4, DEMO_MODE tắt.
+- P0 (11:00): cổng trên mã 27/11 — analyze sạch; flutter 544/544 × 2; mvn 442/0/1 gồm TeachingScopeV3IT 9/9 +
+  LmsActivityV4IT 6/6 (D:\DLU-LMS\Logs\gate-28-11-p0-summary.txt, flutter-test-28-11-p0-*.log, mvn-28-11-p0.log).
+  Commit cục bộ (không push): 3002025 CSDL, 6d1c8f2 backend, 72c0238 frontend, 6595371 công cụ, 01d8fbe tài liệu —
+  dựng từ bản vá dự phòng (git apply --cached, bản .lf.patch) nên không lẫn sửa đổi 28/11. E2E + D1–D5: chạy ở cuối đợt
+  trên bản cài cuối (gộp P1), vì mã 28/11 đã sửa trước khi bật emulator.
+- P1 (11:05, mã xong, chưa commit): migration 2026-11-28_data_as_of.sql (+ rollback) — thử trên bản sao
+  lms_mobile_group_real_v4_p1test (rollback trả đúng định nghĩa view, md5 khớp), rồi ĐÃ ÁP real_v4 lúc 10:57.
+  app.data_as_of() = 12/11/2026 20:51:03 = max(log.timecreated); 0 view derived/moodle_ext còn dùng giờ thực.
+  Backend: DataAsOf + bean dataClock (Insights, ClassInsights, TeacherSupport, StudyRecommendation); giờ thực giữ cho
+  đăng nhập/cache/phiên học/kế hoạch/mục tiêu/thẻ ôn/điểm danh; login trả dataAsOf. Frontend: DataClock (20 chỗ quá hạn/
+  còn N ngày), DataAsOfText ("Số liệu tính đến …") ở Tổng quan SV, Tình trạng học tập, Cần hỗ trợ, hoạt động LMS.
+  Test: DataClockTest 3/3, DataAsOfV4IT 4/4, data_clock_test 5/5. Số liệu: RealData\bao-cao-27-11\data-as-of-*.txt.
+  PHÁT HIỆN: AccuracyBacktestIT chưa có quy tắc due_unclear (25/11) → kiểm chéo lệch 348 trên v3/v4. Đã thêm (tự bật
+  theo CSDL). Backtest: real (quy tắc cũ) 65,2/17,8/14,2 như cũ; v4 (quy tắc hiện hành) 71,4/28,6/13,0 — CHỦ DỰ ÁN chọn
+  số cho báo cáo (ghi ở bảng tác động P7). Báo cáo: RealData\danh-gia\lms_mobile_group_real{,_v4}-28-11\.
+- P3.1 chế độ tối: app đã có Sáng/Tối/Theo máy → test tương phản health_colors_contrast_test 3/3 (≥4,5:1 cả hai chế độ).
+- P3.2 xếp hạng cùng môn: class_ranking_same_subject_test 1/1 (3 lớp cùng mã, thứ hạng + mẫu số).
+- P4: quét lịch sử git (tools\privacy\scan_secrets_history.py) → D:\DLU-LMS\Logs\secrets-history-28-11.txt (chỉ vị trí).
+- P3.4 màn rỗng: phân tích lớp không còn "Tiến độ trung bình: Chưa có dữ liệu hoạt động đã hoàn thành" (test mới).
+- P6: Start-Demo mặc định real_v4 + luôn ẩn danh (-AllowNames), so SHA APK; tools\Test-DemoHealth.ps1; /health có dataAsOf;
+  dump v4: D:\DLU-LMS\RealData\backups\lms_mobile_group_real_v4-20261128-1113.dump; docs\HUONG_DAN_DU_PHONG_BAO_VE.md;
+  kịch bản + phản biện (có số liệu): RealData\bao-cao-27-11\KICH_BAN_TRINH_DIEN_28-11.md.
+- P2: docs\DOI_CHIEU_BAO_CAO_MA_NGUON.md. P7: RealData\bao-cao-27-11\TAC_DONG_BAO_CAO_2026-11-28.md, SO_LIEU_DATA_AS_OF.md.
+- Cổng 28/11 (11:16): analyze sạch; flutter 554/554 × 2; mvn 450/0/1 gồm IT v3 9/9, v4 6/6, DataAsOfV4IT 4/4,
+  AccuracyBacktestIT 1/1 (D:\DLU-LMS\Logs\gate-28-11-final-summary.txt). Bản sao thử lms_mobile_group_real_v4_p1test để lại
+  (không DROP theo AGENTS.md; chủ dự án xóa nếu muốn).
+- TIẾP: commit 28/11 → build APK 1.2.2+14 → E2E v4 (+S7, G11) → D1–D5 + D3 có nhắc cũ → video → privacy scan → BAO_CAO.
+
 ## Đang làm (23/11) — yêu cầu "hoàn thiện để dùng thực tế và nghiệm thu"
 DONE (có test):
 - Môi trường: PG 55499 đã chết do Stop-Demo đóng cửa sổ chứa cụm (không pg_ctl stop) → khởi động lại tách rời (cửa sổ ẩn).
