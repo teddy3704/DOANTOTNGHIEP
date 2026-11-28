@@ -185,6 +185,9 @@ class RosterStudent {
 class RosterPage {
   final int classTotal, total, offset;
   final bool levelsComputed, searchDisabled;
+
+  /// 27/11 (C5): học phần có nhóm sinh viên trên LMS (cho phép nhóm danh sách theo nhóm).
+  final bool lmsGroups;
   final List<RosterGroup> groups;
   final List<RosterStudent> items;
   const RosterPage({
@@ -193,6 +196,7 @@ class RosterPage {
     this.offset = 0,
     this.levelsComputed = false,
     this.searchDisabled = false,
+    this.lmsGroups = false,
     this.groups = const [],
     this.items = const [],
   });
@@ -202,6 +206,7 @@ class RosterPage {
     offset: _i(j['offset']),
     levelsComputed: j['levelsComputed'] == true,
     searchDisabled: j['searchDisabled'] == true,
+    lmsGroups: j['lmsGroups'] == true,
     groups: [
       for (final g in _maps(j['groups']))
         RosterGroup(

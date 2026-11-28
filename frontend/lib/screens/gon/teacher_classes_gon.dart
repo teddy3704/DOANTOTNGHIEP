@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import '../../widgets/lms_activity_widgets.dart';
 
 import '../../core/app_settings.dart';
 import '../../core/display_text.dart';
@@ -757,6 +758,9 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                 ),
               ),
               const Divider(height: 1),
+              // 27/11 (C3): sinh viên lâu không vào học phần (từ nhật ký LMS, tham khảo).
+              if (!c.rosterOnly)
+                ClassLmsActivityLine(api: widget.api, courseId: c.courseId),
               ListTile(
                 key: const Key('class-students'),
                 leading: const Icon(Icons.people_outline),
@@ -946,7 +950,11 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
     // giữ bộ chọn (để đổi tiêu chí) nhưng nói rõ tiêu chí này chưa dùng được và vì sao; không tạo nhóm giả.
     final groupable =
         first != null && first.groups.any((g) => g.label != 'Chưa xác định');
-    final criterion = _groupBy == 'major' ? 'ngành' : 'khóa tuyển';
+    final criterion = _groupBy == 'major'
+        ? 'ngành'
+        : _groupBy == 'lmsgroup'
+        ? 'nhóm LMS'
+        : 'khóa tuyển';
     final header = <Widget>[
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
@@ -977,9 +985,15 @@ class _ClassStudentsScreenState extends State<ClassStudentsScreen> {
         child: SegmentedButton<String>(
           key: const Key('students-groupby'),
           showSelectedIcon: false,
-          segments: const [
-            ButtonSegment(value: 'cohort', label: Text('Khóa tuyển')),
-            ButtonSegment(value: 'major', label: Text('Ngành')),
+          segments: [
+            const ButtonSegment(value: 'cohort', label: Text('Khóa tuyển')),
+            const ButtonSegment(value: 'major', label: Text('Ngành')),
+            // 27/11 (C5): chỉ khi học phần có nhóm sinh viên trên LMS.
+            if (first?.lmsGroups == true || _groupBy == 'lmsgroup')
+              const ButtonSegment(
+                value: 'lmsgroup',
+                label: Text('Nhóm', key: Key('students-groupby-lms')),
+              ),
           ],
           selected: {_groupBy},
           onSelectionChanged: (v) {

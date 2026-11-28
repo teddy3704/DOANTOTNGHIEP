@@ -9,6 +9,7 @@ import 'api_exception.dart';
 import 'api_session.dart';
 import 'offline_cache.dart';
 import '../core/app_settings.dart';
+import '../models/lms_activity.dart';
 import '../models/student_terms.dart';
 import '../models/teacher_support.dart';
 import '../models/student_dashboard.dart';
@@ -733,6 +734,36 @@ class ApiService {
       LmsAttendance.fromJson(j['lmsAttendance']),
     );
   }
+
+  /// 27/11 (C3): hoạt động LMS của CHÍNH sinh viên trong một học phần (tham khảo).
+  Future<LmsActivity> getMyLmsActivity(int courseId) async =>
+      LmsActivity.fromJson(
+        _map(
+          await _getJson(
+            '/dev/students/${_studentId(null)}/courses/$courseId/lms-activity',
+          ),
+        ),
+      );
+
+  /// 27/11 (C3, C5): hoạt động LMS + nhóm của một sinh viên trong lớp của giảng viên.
+  Future<LmsActivity> getStudentLmsActivity(
+    int courseId,
+    int studentId,
+  ) async => LmsActivity.fromJson(
+    _map(
+      await _getJson(
+        '${_teacherBase()}/classes/$courseId/students/$studentId/lms-activity',
+      ),
+    ),
+  );
+
+  /// 27/11 (C3): số SV của lớp không vào học phần ≥ 14 ngày (tính tới ngày xuất dữ liệu).
+  Future<ClassLmsActivity> getClassLmsActivity(int courseId) async =>
+      ClassLmsActivity.fromJson(
+        _map(
+          await _getJson('${_teacherBase()}/classes/$courseId/lms-activity'),
+        ),
+      );
 
   Future<RosterPage> getClassStudents(
     int courseId, {

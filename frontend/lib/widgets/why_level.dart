@@ -141,10 +141,23 @@ class WhyLevelTable extends StatelessWidget {
 }
 
 /// GỌN 3.1: nói bằng sự việc trên màn chính — "Nộp 1 trong 3 bài quá hạn để lên mức Xanh." (không đưa điểm theo dõi ra ngoài).
+/// "Nộp 1 trong 3 bài quá hạn để lên mức Xanh." — từ trường action (máy chủ mới); với máy chủ cũ thì cắt title
+/// ở " thì sẽ chuyển lên mức" (câu từ 23/11) hoặc " thì điểm" (câu trước đó). 27/11 (C1): trước đây chỉ cắt dạng cũ
+/// nên câu mới bị lặp "… thì sẽ chuyển lên mức Xanh. để lên mức Xanh.".
 String improvementFact(HealthImprovement i) {
-  final cut = i.title.indexOf(' thì điểm');
-  final what = cut > 0 ? i.title.substring(0, cut) : i.title;
-  return i.levelTo.isEmpty ? what : '$what để lên mức ${i.levelTo}.';
+  var what = i.action.trim();
+  if (what.isEmpty) {
+    what = i.title.trim();
+    for (final marker in const [' thì sẽ chuyển lên mức', ' thì điểm']) {
+      final cut = what.indexOf(marker);
+      if (cut > 0) {
+        what = what.substring(0, cut);
+        break;
+      }
+    }
+    if (what.endsWith('.')) what = what.substring(0, what.length - 1);
+  }
+  return i.levelTo.isEmpty ? '$what.' : '$what để lên mức ${i.levelTo}.';
 }
 
 /// TINH-GON 3.1: "Làm gì để lên mức tốt hơn", mỗi dòng có số điểm trước và sau (server tính bằng RiskScore).

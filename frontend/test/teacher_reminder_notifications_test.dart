@@ -24,7 +24,7 @@ final _items = [
     'id': 9,
     'source_kind': 'notification',
     'notification_type': 'teacher_reminder',
-    'sender_name': 'Tran Thanh Hoa',
+    'sender_name': 'Giang Vien Mau',
     'title': 'Nhắc nộp bài: Quiz 5.2',
     'message': 'Em chưa nộp bài kiểm tra "Quiz 5.2".',
     'course_id': 14,
@@ -38,7 +38,7 @@ final _items = [
     'id': 8,
     'source_kind': 'notification',
     'notification_type': 'teacher_reminder',
-    'sender_name': 'Tran Thanh Hoa',
+    'sender_name': 'Giang Vien Mau',
     'title': 'Nhắc nhở học tập',
     'message': 'Em hãy vào khóa học để cập nhật bài.',
     'event_time': '2026-10-01T08:00:00Z',
@@ -78,7 +78,7 @@ void main() {
 
       expect(find.text('Nhắc nhở từ giảng viên'), findsOneWidget);
       expect(find.text('1 mới'), findsOneWidget);
-      expect(find.text('Giảng viên Tran Thanh Hoa'), findsNWidgets(2));
+      expect(find.text('Giảng viên Giang Vien Mau'), findsNWidgets(2));
       expect(find.text('Mở bài trên LMS'), findsOneWidget);
       expect(find.text('Thông báo khác'), findsOneWidget);
       // Teacher reminders come before other notifications, the unread one first.
@@ -173,7 +173,7 @@ void main() {
       Badge badge() => tester.widget<Badge>(find.byType(Badge));
       expect(badge().isLabelVisible, isTrue);
       expect(
-        find.text('Giảng viên Tran Thanh Hoa vừa nhắc bạn'),
+        find.text('Giảng viên Giang Vien Mau vừa nhắc bạn'),
         findsOneWidget,
       );
 

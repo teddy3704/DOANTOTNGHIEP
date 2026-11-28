@@ -3,6 +3,7 @@ import '../../core/display_text.dart';
 import '../../core/date_time_text.dart';
 
 import 'package:flutter/material.dart';
+import '../../widgets/lms_activity_widgets.dart';
 
 import '../../models/teacher_monitoring.dart';
 import '../../models/student_course_detail.dart';
@@ -322,6 +323,8 @@ class StudentMonitoringDetailScreen extends StatelessWidget {
             ),
           ],
         ),
+        // 27/11 (C3, C5): hoạt động trên LMS và nhóm của sinh viên trong học phần (tham khảo).
+        TeacherLmsActivityCard(api: api, courseId: courseId, studentId: userId),
         if (s.hasAcademicProfile)
           DetailCard(
             title: 'Thông tin học vụ',

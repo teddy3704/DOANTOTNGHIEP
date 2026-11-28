@@ -71,11 +71,15 @@ class HealthAction {
 /// TINH-GON 3.1: một kịch bản lên mức tốt hơn, tính trên server bằng chính RiskScore.
 class HealthImprovement {
   final String code, title, levelTo;
+
+  /// 27/11 (C1): chỉ phần điều kiện ("Nộp 1 trong 3 bài quá hạn"); rỗng với máy chủ cũ.
+  final String action;
   final int count, scoreFrom, scoreTo;
   const HealthImprovement({
     required this.code,
     required this.title,
     required this.levelTo,
+    this.action = '',
     required this.count,
     required this.scoreFrom,
     required this.scoreTo,
@@ -85,6 +89,7 @@ class HealthImprovement {
         code: j['code']?.toString() ?? '',
         title: j['title']?.toString() ?? '',
         levelTo: j['levelTo']?.toString() ?? '',
+        action: j['action']?.toString() ?? '',
         count: _i(j['count']),
         scoreFrom: _i(j['scoreFrom']),
         scoreTo: _i(j['scoreTo']),

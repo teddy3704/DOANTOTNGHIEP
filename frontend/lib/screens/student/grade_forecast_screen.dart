@@ -137,6 +137,15 @@ class _GradeForecastScreenState extends State<GradeForecastScreen> {
 
   List<Widget> _content(GradeForecast data) {
     final theme = Theme.of(context);
+    if (data.noDataReason != null) {
+      return [
+        EmptyState(
+          'Chưa dự báo được điểm cho học phần này',
+          subtitle: '${data.noDataReason}; xem điểm trực tiếp trên LMS.',
+          key: const Key('forecast-no-data-reason'),
+        ),
+      ];
+    }
     if (data.items.isEmpty) {
       return const [
         EmptyState(

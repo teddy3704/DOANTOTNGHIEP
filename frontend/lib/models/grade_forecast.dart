@@ -60,6 +60,9 @@ class GradeForecast {
   final double remainingWeight;
   final List<ForecastItem> items;
 
+  /// 27/11 (C7): server không dự báo cho học phần này (vd. cách tổng hợp điểm khác mặc định) — lý do để hiển thị.
+  final String? noDataReason;
+
   const GradeForecast({
     required this.current,
     required this.passPercent,
@@ -68,6 +71,7 @@ class GradeForecast {
     required this.gradedContribution,
     required this.remainingWeight,
     required this.items,
+    this.noDataReason,
   });
 
   factory GradeForecast.fromJson(Map<String, dynamic> json) => GradeForecast(
@@ -81,6 +85,7 @@ class GradeForecast {
         .whereType<Map<String, dynamic>>()
         .map(ForecastItem.fromJson)
         .toList(),
+    noDataReason: json['noDataReason'] as String?,
   );
 
   List<ForecastItem> get remaining => items.where((i) => !i.isGraded).toList();

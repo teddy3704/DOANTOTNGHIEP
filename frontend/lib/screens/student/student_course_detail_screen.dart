@@ -2,6 +2,7 @@ import '../../core/display_text.dart';
 import '../../core/data_profile.dart';
 
 import 'package:flutter/material.dart';
+import '../../widgets/lms_activity_widgets.dart';
 
 import '../../models/student_course.dart';
 import '../../models/student_course_detail.dart';
@@ -121,6 +122,8 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
           ).animateTo(healthActionTab[a.target] ?? 0),
         ),
       ),
+      // 27/11 (C3): lần cuối vào học phần (từ nhật ký LMS, tham khảo); không có dữ liệu thì không hiện.
+      StudentLmsActivityLine(api: _api, courseId: course.courseId),
       DetailCard(
         title: DemoDisplayNames.course(course.courseName),
         children: [
