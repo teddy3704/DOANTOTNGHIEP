@@ -7,7 +7,7 @@ Tài liệu này không có số liệu hay dữ liệu cá nhân. Kịch bản 
 
 | Việc | Lệnh | Kết quả mong đợi |
 |---|---|---|
-| Bật cả chuỗi | `tools\Start-Demo.ps1` | PG 55499 tách rời; backend real_v4, DEMO_MODE tắt, màn giảng viên luôn ẩn danh; emulator; `adb reverse 8081`; cài bản `dlu-lms-group-defense.apk` nếu SHA trên máy khác |
+| Bật cả chuỗi | `tools\Start-Demo.ps1` | PG 55499 tách rời; backend real_v4 với đăng nhập bằng tài khoản thật (MSSV / tên đăng nhập LMS), màn giảng viên luôn ẩn danh; emulator; `adb reverse 8081`; cài bản `dlu-lms-group-defense.apk` nếu SHA trên máy khác |
 | Kiểm tra sức khỏe | `tools\Test-DemoHealth.ps1` | Từng thành phần ĐẠT; dòng cuối "KẾT LUẬN: ĐẠT"; mã thoát 0 |
 | Tắt | `tools\Stop-Demo.ps1` | PG dừng bằng `pg_ctl stop -m fast` (không đóng cửa sổ chứa PG) |
 
@@ -28,4 +28,15 @@ Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi c
 
 - Không bấm "Gửi nhắc riêng", "Nhắc N SV" hay "Xuất CSV".
 - Không mở màn có dữ liệu của sinh viên khác khi chưa bật ẩn danh.
-- Không bật DEMO_MODE nếu cô Phan Thị Thanh Nga chưa đồng ý; nếu có bật thì chạy `-Revoke` ngay sau đó.
+- Toàn bộ buổi trình diễn dùng dữ liệu thật (real_v4) và tài khoản thật, không dùng CSDL demo.
+
+## 4. Tài khoản đăng nhập (dữ liệu thật)
+
+Đăng nhập bằng MSSV (sinh viên) hoặc tên đăng nhập LMS (giảng viên) của người dùng có trong dữ liệu thật, với mật khẩu dùng chung của nhóm
+(`.local\test-password.txt`, ngoài Git). Tài khoản nằm trong bảng `app.user_accounts` của real_v4.
+
+| Việc | Lệnh (PowerShell 7, tại thư mục repo) |
+|---|---|
+| Tạo tài khoản trước buổi (chỉ người cần đăng nhập) | `$env:DEMO_MODE='on'; $env:DLU_TEST_PASSWORD=(Get-Content -Raw .local\test-password.txt).Trim(); .\tools\Demo-Accounts.ps1 -Init -Logins <MSSV>,<tên GV>` |
+| Kiểm số tài khoản | `.\tools\Demo-Accounts.ps1 -Check` |
+| Thu hồi sau buổi | `.\tools\Demo-Accounts.ps1 -Revoke` rồi khởi động lại backend |

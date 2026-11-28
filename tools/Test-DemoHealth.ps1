@@ -9,7 +9,9 @@
 param(
     [string]$Apk = 'D:\DLU-LMS\Artifacts\real\dlu-lms-group-defense.apk',
     [string]$ExpectedAsOf = '2026-11-12T13:51:03Z',
-    [switch]$NoDevice
+    [switch]$NoDevice,
+    # Kiểm ngược lại: tài khoản thật phải TẮT.
+    [switch]$NoRealAccounts
 )
 $ErrorActionPreference = 'Continue'
 $api = 'http://127.0.0.1:8081/api/v1'
@@ -32,10 +34,11 @@ Row 'Backend 8081 /health' ($h -and $h.status -eq 'UP') $(if ($h) { "status $($h
 $asOfOk = $h -and $h.dataAsOf -and ([datetime]$h.dataAsOf).ToUniversalTime() -eq ([datetime]$ExpectedAsOf).ToUniversalTime()
 Row 'Dữ liệu real_v4 (mốc 12/11/2026 20:51)' $asOfOk $(if ($h -and $h.dataAsOf) { 'mốc ' + ([datetime]$h.dataAsOf).ToUniversalTime().AddHours(7).ToString('dd/MM/yyyy HH:mm:ss') + ' giờ VN' } else { 'backend không trả mốc dữ liệu: không phải real_v4 hoặc bản backend cũ' })
 
-# 3. DEMO_MODE phải tắt
+# 3. Đăng nhập bằng tài khoản thật (app.user_accounts, DEMO_MODE=on) — 28/11: buổi bảo vệ dùng tài khoản thật.
 $m = $null
 try { $m = Invoke-RestMethod "$api/auth/mode" -TimeoutSec 10 } catch { }
-Row 'DEMO_MODE tắt' ($m -and $m.demoMode -eq $false) $(if ($m) { "demoMode = $($m.demoMode)" } else { 'không đọc được /auth/mode' })
+$wantAccounts = -not $NoRealAccounts
+Row $(if ($wantAccounts) { 'Đăng nhập tài khoản thật bật' } else { 'Đăng nhập tài khoản thật tắt' }) ($m -and $m.demoMode -eq $wantAccounts) $(if ($m) { "demoMode = $($m.demoMode)" } else { 'không đọc được /auth/mode' })
 
 if (-not $NoDevice) {
     # 4. Thiết bị

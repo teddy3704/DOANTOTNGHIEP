@@ -21,9 +21,9 @@ Cập nhật: 2026-11-27 (+07) · Branch tinh-gon-sau-bao-ve · HEAD 1902bf4 (đ
   đăng nhập/cache/phiên học/kế hoạch/mục tiêu/thẻ ôn/điểm danh; login trả dataAsOf. Frontend: DataClock (20 chỗ quá hạn/
   còn N ngày), DataAsOfText ("Số liệu tính đến …") ở Tổng quan SV, Tình trạng học tập, Cần hỗ trợ, hoạt động LMS.
   Test: DataClockTest 3/3, DataAsOfV4IT 4/4, data_clock_test 5/5. Số liệu: RealData\bao-cao-27-11\data-as-of-*.txt.
-  PHÁT HIỆN: AccuracyBacktestIT chưa có quy tắc due_unclear (25/11) → kiểm chéo lệch 348 trên v3/v4. Đã thêm (tự bật
-  theo CSDL). Backtest: real (quy tắc cũ) 65,2/17,8/14,2 như cũ; v4 (quy tắc hiện hành) 71,4/28,6/13,0 — CHỦ DỰ ÁN chọn
-  số cho báo cáo (ghi ở bảng tác động P7). Báo cáo: RealData\danh-gia\lms_mobile_group_real{,_v4}-28-11\.
+  PHÁT HIỆN: AccuracyBacktestIT chưa có quy tắc due_unclear (25/11) → kiểm chéo lệch trên v3/v4. Đã thêm (tự bật
+  theo CSDL). Backtest: real (quy tắc cũ) ra đúng số cũ; v4 (quy tắc hiện hành) ra bộ số khác — ĐÃ CHỌN quy tắc hiện hành
+  (bảng tác động P7, số ở RealData). Báo cáo: RealData\danh-gia\lms_mobile_group_real{,_v4}-28-11\.
 - P3.1 chế độ tối: app đã có Sáng/Tối/Theo máy → test tương phản health_colors_contrast_test 3/3 (≥4,5:1 cả hai chế độ).
 - P3.2 xếp hạng cùng môn: class_ranking_same_subject_test 1/1 (3 lớp cùng mã, thứ hạng + mẫu số).
 - P4: quét lịch sử git (tools\privacy\scan_secrets_history.py) → D:\DLU-LMS\Logs\secrets-history-28-11.txt (chỉ vị trí).

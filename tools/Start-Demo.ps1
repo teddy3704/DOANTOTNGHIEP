@@ -18,7 +18,11 @@ param(
     [switch]$ForceAnonymize,
     # 28/11 (P6): trên real_v4 mặc định LUÔN ẩn danh màn giảng viên ("SV nn") vì là buổi trình chiếu;
     # -AllowNames chỉ dùng khi cô hướng dẫn đã đồng ý cho hiện họ tên/MSSV.
-    [switch]$AllowNames
+    [switch]$AllowNames,
+    # 28/11 (chủ dự án): buổi bảo vệ đăng nhập bằng TÀI KHOẢN THẬT (MSSV / tên đăng nhập LMS của người dùng trong dữ liệu
+    # thật, app.user_accounts tạo bởi tools\Demo-Accounts.ps1 -Init). Trên real_v4 mặc định BẬT (DEMO_MODE=on cho backend);
+    # -NoRealAccounts để tắt.
+    [switch]$NoRealAccounts
 )
 $ErrorActionPreference = 'Stop'
 # V2-O1 demo launcher. Every long-running service gets its OWN PowerShell window (Start-Process), so
@@ -180,7 +184,8 @@ Step '3/8' 'Backend 127.0.0.1:8081'
 if (Test-Port 8081) {
     Ok 'cổng 8081 đã có tiến trình, dùng lại (nếu là bản cũ: Stop-Demo.ps1 rồi chạy lại)'
 } else {
-    $p = Open-Window 'DLU Demo - Backend' "& '$tools\Start-LocalBackend.ps1' -DemoCache$(if ($ForceAnonymize) { ' -ForceAnonymize' })$(if ($AttendanceTestData) { ' -AttendanceTestData' })"
+    $accounts = if ($Database -eq 'real_v4' -and -not $NoRealAccounts) { "`$env:DEMO_MODE = 'on'; " } else { "`$env:DEMO_MODE = `$null; " }
+    $p = Open-Window 'DLU Demo - Backend' "$accounts& '$tools\Start-LocalBackend.ps1' -DemoCache$(if ($ForceAnonymize) { ' -ForceAnonymize' })$(if ($AttendanceTestData) { ' -AttendanceTestData' })"
     Save-Pid 'backendWindow' $p.Id
     Ok "mở cửa sổ Backend (PID $($p.Id)); lần đầu Maven có thể mất 1-2 phút"
 }

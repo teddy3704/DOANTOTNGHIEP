@@ -60,7 +60,7 @@ Công cụ: `tools/Measure-CodeSize.ps1`, chỉ đếm tệp Git theo dõi hoặ
 | Tiến độ <30% +25, <60% +10 | ĐÚNG | Dòng 43–46 |
 | Không nộp bài trong 7 ngày +10, chỉ tính khi có bài quá hạn | ĐÚNG | Dòng 48–49 |
 | Vàng từ 30, Đỏ từ 60 | ĐÚNG | Dòng 14 (`WATCH = 30`, `NEEDS_SUPPORT = 60`); tổng điểm chặn ở 100 |
-| SQL tính tín hiệu khớp Java và view | ĐÚNG | Đo ngày 28/11: lệch 0 trên 2.288 lượt (v4) và 2.164 lượt (`real`). **Trước khi sửa** AccuracyBacktestIT lệch 348 trên v3/v4 vì chưa có quy tắc `due_unclear` của đợt 25/11; đã sửa (xem P1 trong BAO_CAO_2026-11-28) |
+| SQL tính tín hiệu khớp Java và view | ĐÚNG | Đo ngày 28/11: lệch 0 trên cả v4 và `real` (số lượt ở `RealData`). **Trước khi sửa** AccuracyBacktestIT lệch trên v3/v4 (đúng bằng số ghi danh có bài `due_unclear`) vì chưa có quy tắc `due_unclear` của đợt 25/11; đã sửa (xem P1 trong BAO_CAO_2026-11-28) |
 
 ## 6. Dự báo điểm (`service/GradeForecastService.java`)
 
@@ -90,8 +90,8 @@ Công cụ: `tools/Measure-CodeSize.ps1`, chỉ đếm tệp Git theo dõi hoặ
 |---|---|---|
 | Kiểm kê và đối chiếu v4–v3 (KIEM_KE mục 1–2; SO_LIEU mục 1–2) | ĐÚNG | Chạy lại `database/audit/2026-11-27_v4_crosscheck.sql` ngày 28/11: kết quả trùng 100% (62/62 dòng) với `doi-chieu-v4.txt` |
 | Thông báo LMS (SO_LIEU mục 4), câu hỏi, groupings, sessions (mục 5) | ĐÚNG | Chạy lại `2026-11-28_report_figures.sql`: các khối này không đổi |
-| Hoạt động LMS (SO_LIEU mục 3): 2.164 ghi danh, 1.978 có truy cập, trung vị 3,1 ngày, phân bố ngày, bảng chéo Đỏ/Xanh | SAI sau P1 | Các số này tính tại giờ thực ngày 27/11. Tại mốc dữ liệu (12/11/2026 20:51) giá trị là 2.288 ghi danh, 2.097 có truy cập, trung vị 2,9 ngày, có thêm mức Vàng. Giá trị mới ở `SO_LIEU_DATA_AS_OF.md` và bảng tác động |
-| Backtest 65,2 / 17,8 / 14,2 % (tập 280 lượt, mốc 1/3) | ĐÚNG theo quy tắc trước 25/11 | Chạy lại ngày 28/11 trên `lms_mobile_group_real`: trùng. Với quy tắc hiện hành của ứng dụng (`due_unclear`, trên v4): 71,4 / 28,6 / 13,0 %. Chủ dự án chọn số dùng cho báo cáo (bảng tác động) |
+| Hoạt động LMS (SO_LIEU mục 3): số ghi danh, có truy cập, trung vị, phân bố ngày, bảng chéo Đỏ/Xanh | SAI sau P1 | Các số này tính tại giờ thực ngày 27/11; tại mốc dữ liệu (12/11/2026 20:51) phạm vi có thêm một học phần và xuất hiện mức Vàng. Giá trị mới ở `SO_LIEU_DATA_AS_OF.md` và bảng tác động (ngoài repo) |
+| Tỷ lệ không đạt theo mức của phép đánh giá (tập chính, mốc 1/3) | ĐÚNG theo quy tắc trước 25/11; SAI so với quy tắc hiện hành | Chạy lại ngày 28/11 trên `lms_mobile_group_real`: trùng số cũ. Theo quy tắc ứng dụng đang dùng (`due_unclear`, trên v4) số khác; đã chọn bộ số theo quy tắc hiện hành (bảng tác động dòng 7–10, ngoài repo) |
 | Kiểm thử: flutter 544, mvn 442/0/1, IT 9/9 + 6/6 | ĐÚNG với mã 27/11 | Chạy lại ngày 28/11 lúc 10:42–10:53: `D:\DLU-LMS\Logs\gate-28-11-p0-summary.txt`. Số sau 28/11 ghi ở BAO_CAO_2026-11-28 |
 
 ## Phụ lục A. Danh sách điểm cuối sinh từ mã (`python tools/List-Endpoints.py`, ngày 28/11/2026)
