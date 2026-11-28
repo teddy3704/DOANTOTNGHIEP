@@ -30,6 +30,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'e2e\Scenarios-24-11.ps1')
 . (Join-Path $PSScriptRoot 'e2e\Scenarios-25-11.ps1')
 . (Join-Path $PSScriptRoot 'e2e\Scenarios-27-11.ps1')
+. (Join-Path $PSScriptRoot 'e2e\Scenarios-28-11.ps1')
 $script:Serial = $Serial
 $Api = 'http://127.0.0.1:8081/api/v1'
 $package = 'com.example.lms_mobile_app'
@@ -346,6 +347,8 @@ Run-G9ManyClasses
 Run-S4HocVu
 # 27/11: C1, C3, C5 (chỉ khi máy chủ có dữ liệu nhật ký — v4).
 Run-V4Scenarios
+# 28/11: đồng hồ dữ liệu (P1) — chỉ khi máy chủ có mốc dữ liệu.
+Run-DataClockScenarios
 
 # 25/11: đủ các trang, so TẬP lớp với nguồn phân công.
 if ($AllTeachers) { Run-AllTeachersStrict }

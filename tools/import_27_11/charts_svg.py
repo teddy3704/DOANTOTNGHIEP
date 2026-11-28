@@ -8,7 +8,7 @@ import csv
 import sys
 from pathlib import Path
 
-BLUE, RED, GREEN = "#257de0", "#ec4647", "#008a17"
+BLUE, RED, YELLOW, GREEN = "#257de0", "#ec4647", "#f2a600", "#008a17"
 INK, INK2, GRID = "#191919", "#666666", "#e6e6e6"
 FONT = "font-family=\"Segoe UI, Arial, sans-serif\""
 W, H = 720, 360
@@ -83,7 +83,7 @@ def grouped(title, subtitle, cats, series, suffix=""):
     y_axis(out, vmax, suffix)
     pw, ph = W - L - R, H - T - B
     slot = pw / len(cats)
-    bw = min(44, slot * 0.32)
+    bw = min(44, slot * (0.32 if len(series) < 3 else 0.24))
     gap = 2
     total = bw * len(series) + gap * (len(series) - 1)
     for ci, cat in enumerate(cats):
@@ -115,26 +115,29 @@ def ddmm(iso):
     return f"{d}/{m}"
 
 
-def main(base):
+def main(base, suffix=""):
+    """suffix: "-28-11" đọc các CSV chạy lại sau đồng hồ dữ liệu (P1) và ghi vào hinh-28-11/."""
     base = Path(base)
-    out = base / "hinh"
+    out = base / f"hinh{suffix}"
     out.mkdir(exist_ok=True)
     figs = {}
 
     order = ["0–6 ngày", "7–13 ngày", "≥ 14 ngày", "chưa vào"]
-    pb = {r["nhom_ngay"]: int(r["ghi_danh"]) for r in read(base / "phan-bo-ngay-khong-truy-cap.csv")}
+    pb = {r["nhom_ngay"]: int(r["ghi_danh"]) for r in read(base / f"phan-bo-ngay-khong-truy-cap{suffix}.csv")}
     tot = sum(pb.values())
     figs["h1-phan-bo-ngay-khong-truy-cap"] = bars(
         "Số ngày kể từ lần vào học phần gần nhất",
-        f"Ghi danh sinh viên học kỳ hiện tại (n = {fmt(tot)}), tính đến ngày xuất dữ liệu 12/11/2026",
+        f"Ghi danh sinh viên học kỳ hiện tại (n = {fmt(tot)}), tính đến 12/11/2026 20:51 (mốc dữ liệu)",
         order, [pb[k] for k in order])
 
-    bc = read(base / "bang-cheo-muc-x-truy-cap.csv")
+    bc = read(base / f"bang-cheo-muc-x-truy-cap{suffix}.csv")
     by = {}
     for r in bc:
         by.setdefault(r["muc_canh_bao"], {})[r["nhom_ngay"]] = int(r["ghi_danh"])
     ser = []
-    for muc, color in (("Đỏ", RED), ("Xanh", GREEN)):
+    for muc, color in (("Đỏ", RED), ("Vàng", YELLOW), ("Xanh", GREEN)):
+        if muc not in by:
+            continue
         s = sum(by[muc].values())
         ser.append((f"Mức {muc} (n = {fmt(s)})", color, [round(100 * by[muc][k] / s, 1) for k in order]))
     figs["h2-muc-canh-bao-x-truy-cap"] = grouped(
@@ -142,7 +145,7 @@ def main(base):
         "Trong mỗi mức, % ghi danh thuộc từng nhóm ngày (mô tả tại một thời điểm, không phải dự báo)",
         order, ser, suffix="%")
 
-    hd = read(base / "hoat-dong-theo-tuan.csv")
+    hd = read(base / f"hoat-dong-theo-tuan{suffix}.csv")
     weeks = [ddmm(r["tuan_bat_dau"]) for r in hd]
     figs["h3-su-kien-theo-tuan"] = bars(
         "Sự kiện của sinh viên trên LMS theo tuần",
@@ -153,7 +156,7 @@ def main(base):
         "Sinh viên ghi danh học phần CNTT có ít nhất một sự kiện trong tuần",
         weeks, [int(r["sinh_vien_hoat_dong"]) for r in hd])
 
-    tb = read(base / "thong-bao-theo-tuan.csv")
+    tb = read(base / f"thong-bao-theo-tuan{suffix}.csv")
     tw = [ddmm(r["tuan_bat_dau"]) for r in tb]
     figs["h5-thong-bao-theo-tuan"] = bars(
         "Thông báo LMS gửi đi theo tuần",
@@ -173,4 +176,5 @@ def main(base):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1] if len(sys.argv) > 1 else r"D:\DLU-LMS\RealData\bao-cao-27-11")
+    main(sys.argv[1] if len(sys.argv) > 1 else r"D:\DLU-LMS\RealData\bao-cao-27-11",
+         sys.argv[2] if len(sys.argv) > 2 else "")

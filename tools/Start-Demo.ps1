@@ -2,7 +2,8 @@
 param(
     # REAL-DATA-2: default 'real' = the imported real Moodle export (lms_mobile_group_real); -Target demo = rescue.
     # 15/11: real_v2 = lms_mobile_group_real_v2 (real + other-faculty classes). Not the default until the owner decides.
-    [Alias('Target')][ValidateSet('demo', 'dev', 'real', 'real_v2', 'real_v3')][string]$Database = 'real',
+    # 28/11 (P6): mặc định real_v4 = dữ liệu dùng khi bảo vệ (bản xuất LMS 12/11/2026, đồng hồ dữ liệu), cụm 55499.
+    [Alias('Target')][ValidateSet('demo', 'dev', 'real', 'real_v2', 'real_v3', 'real_v4')][string]$Database = 'real_v4',
     # 21/11: điểm danh trên app ở chế độ dữ liệu thử (xem Start-LocalBackend.ps1 -AttendanceTestData).
     [switch]$AttendanceTestData,
     [string]$Avd = 'DLU_LMS_Pixel',
@@ -14,7 +15,10 @@ param(
     [switch]$PhysicalDevice,
     # TINH-GON C2: luôn ẩn danh sinh viên ("SV nn") trên mọi màn giảng viên, ứng dụng không tắt được.
     # Dùng khi trình chiếu mà chưa có sự đồng ý của cô hướng dẫn.
-    [switch]$ForceAnonymize
+    [switch]$ForceAnonymize,
+    # 28/11 (P6): trên real_v4 mặc định LUÔN ẩn danh màn giảng viên ("SV nn") vì là buổi trình chiếu;
+    # -AllowNames chỉ dùng khi cô hướng dẫn đã đồng ý cho hiện họ tên/MSSV.
+    [switch]$AllowNames
 )
 $ErrorActionPreference = 'Stop'
 # V2-O1 demo launcher. Every long-running service gets its OWN PowerShell window (Start-Process), so
@@ -91,9 +95,10 @@ function Adb { Invoke-Adb -s $script:serial @args }
 
 $finalApk = 'D:\DLU-LMS\Artifacts\final\dlu-lms-group-final-debug.apk'
 $deviceName = 'chưa có'
-$isRealDb = $Database -in @('real', 'real_v2', 'real_v3')
+$isRealDb = $Database -in @('real', 'real_v2', 'real_v3', 'real_v4')
+if ($Database -eq 'real_v4' -and -not $AllowNames) { $ForceAnonymize = [switch]::new($true) }
 # real_v3 is on the separate test cluster (D:\DLU-LMS\RealData\pgtest\data, port 55499).
-$pgPort = if ($Database -eq 'real_v3') { 55499 } else { 55432 }
+$pgPort = if ($Database -in 'real_v3', 'real_v4') { 55499 } else { 55432 }
 
 # ---------------------------------------------------------------- 0. checks
 Step '0/8' "Kiểm tra cấu hình (DB $Database, Portal, ổ C)"
@@ -254,6 +259,8 @@ Ok ((Adb reverse --list) -join '; ')
 Step '8/8' 'Mở ứng dụng'
 # REAL-DATA-1: the real target needs the build that reads dataProfile from the login response.
 $realApk = 'D:\DLU-LMS\Artifacts\real\dlu-lms-group-real-debug.apk'
+# 28/11 (P6): real_v4 dùng bản cài đã kiểm cho buổi bảo vệ (chép bản cuối vào đây; SHA so với máy ở dưới).
+if ($Database -eq 'real_v4') { $realApk = 'D:\DLU-LMS\Artifacts\real\dlu-lms-group-defense.apk' }
 if (-not $Apk -and $isRealDb) {
     if (-not (Test-Path -LiteralPath $realApk)) { Fail "Thiếu $realApk" 'Build APK mới (tools\Test-Flutter.ps1 -BuildApk) rồi chép vào đó.' }
     $Apk = $realApk
@@ -269,7 +276,7 @@ $installed = (Adb shell pm list packages $package) -match $package
 $marker = Join-Path $root ".local\device-apk-$($script:serial -replace '[^\w.-]', '_').txt"
 $apkHash = if ($Apk -and (Test-Path -LiteralPath $Apk)) { (Get-FileHash -LiteralPath $Apk -Algorithm SHA256).Hash } else { $null }
 $stale = $PhysicalDevice -and $apkHash -and (-not (Test-Path -LiteralPath $marker) -or (Get-Content -Raw -LiteralPath $marker).Trim() -ne $apkHash)
-if ($installed -and $Apk -eq $realApk -and $apkHash) {
+if ($installed -and $apkHash) {
     $p0 = ((Adb shell pm path $package 2>$null) -join '') -replace '^package:', ''
     $s0 = if ($p0) { (((Adb shell sha256sum $p0.Trim() 2>$null) -join '') -split '\s+')[0] } else { '' }
     if ($s0.ToUpper() -ne $apkHash) { $stale = $true }

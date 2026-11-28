@@ -34,7 +34,8 @@ Scenario 'S6-hoat-dong-lms-sv' {
     Assert ([bool]$line) 'thẻ Hoạt động trên LMS có dòng lần cuối vào'
     $want = if ($pick.a.daysSinceLastAccess -le 0) { 'trong ngày' } else { "$($pick.a.daysSinceLastAccess) ngày trước" }
     Assert ($line.Label -match [regex]::Escape($want)) "số ngày = API ($want)"
-    Assert ([bool](Find-Ui 'Tính đến ngày xuất dữ liệu 12/11/2026')) 'ghi ngày xuất dữ liệu'
+    # 28/11 (P1): một câu chung cho mốc dữ liệu (DataClock), có cả giờ.
+    Assert ([bool](Find-Ui 'Số liệu tính đến 12/11/2026 20:51')) 'ghi mốc dữ liệu'
     Assert ([bool](Find-Ui 'Chỉ số tham khảo, không tính vào mức cảnh báo')) 'ghi chỉ số tham khảo'
     Shot 'S6-hoat-dong-lms'
     Back; Start-Sleep 1
