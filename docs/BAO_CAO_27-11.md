@@ -45,7 +45,7 @@ SHA-256 `29DDB73E7D29926AC9D1B737B4978C190323F243C4E513F177CCD22E0AE8B25A`; đan
 
 ## 5. Quét quyền riêng tư — còn 7 lần khớp trong repo (APK, log: 0)
 
-- 4 lần: câu ghi nguồn "Dữ liệu đào tạo lấy từ API Portal … do thầy Nguyễn Trọng Hiếu cung cấp" (`PortalSourcesService.java` + bản jacoco, `FEATURES_V3.md`,
+- 4 lần: câu ghi nguồn "Dữ liệu đào tạo lấy từ API Portal … do người cung cấp API ghi tên" (`PortalSourcesService.java` + bản jacoco, `FEATURES_V3.md`,
   `V3_PORTAL_ADDENDUM.md`) — câu chữ do chủ dự án yêu cầu từ đợt V3. **Chủ dự án quyết định**: thêm vào danh sách được phép hay đổi cách ghi.
 - 3 lần: tên tài khoản demo trong `database/lms_mobile_learning_backup.sql` và `DEMO_SCRIPT.md` (dữ liệu demo bịa, trùng ngẫu nhiên tên người dùng thật);
   không sửa (quy tắc không đụng demo).

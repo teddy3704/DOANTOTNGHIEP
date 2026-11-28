@@ -35,7 +35,18 @@ Cập nhật: 2026-11-27 (+07) · Branch tinh-gon-sau-bao-ve · HEAD 1902bf4 (đ
 - Cổng 28/11 (11:16): analyze sạch; flutter 554/554 × 2; mvn 450/0/1 gồm IT v3 9/9, v4 6/6, DataAsOfV4IT 4/4,
   AccuracyBacktestIT 1/1 (D:\DLU-LMS\Logs\gate-28-11-final-summary.txt). Bản sao thử lms_mobile_group_real_v4_p1test để lại
   (không DROP theo AGENTS.md; chủ dự án xóa nếu muốn).
-- TIẾP: commit 28/11 → build APK 1.2.2+14 → E2E v4 (+S7, G11) → D1–D5 + D3 có nhắc cũ → video → privacy scan → BAO_CAO.
+- Commit 28/11: 660029f CSDL, b0c0dd6 backend, 4550e69 frontend, aae38ea + 9a927cc công cụ, 76fe6b1 tài liệu.
+- APK 1.2.2+14: D:\DLU-LMS\Artifacts\real\dlu-lms-group-v4b-6750987B.apk (= dlu-lms-group-defense.apk), SHA 6750987B75DB…
+  đã cài emulator-5554; Test-DemoHealth 7/7 ĐẠT.
+- DỪNG (11:23): E2E/D1–D5/D3b/Record-Demo cần tài khoản thử = DEMO_MODE bật; chỉ đạo 28/11: chỉ bật khi cô Nga đồng ý.
+  Lượt e2e v4b-28-11 dừng ở G1 (đăng nhập sai), không tạo dữ liệu thử (buổi thử 0, user_accounts 0 trên v4).
+- Báo cáo đợt: docs\BAO_CAO_2026-11-28.md.
+
+## NEXT_ACTION (28/11)
+Khi cô Nga đồng ý DEMO_MODE: Demo-Accounts cho v4 (Demo-Accounts.ps1 hiện chỉ nhắm v3 — cần thêm v4 hoặc làm như 27/11),
+backend `DEMO_MODE=on` + -AttendanceTestData, chạy D:\DLU-LMS\Logs\e2e-28-11.ps1 (E2E + faults có D3b), rồi
+tools\e2e\Record-Demo.ps1 (video + bấm giờ), rồi -Revoke và kiểm dữ liệu thử = 0. Chủ dự án: chọn bộ số backtest
+(TAC_DONG dòng 7–10), push/gộp nhánh, repo riêng tư, khóa ký, điện thoại thật.
 
 ## Đang làm (23/11) — yêu cầu "hoàn thiện để dùng thực tế và nghiệm thu"
 DONE (có test):
@@ -111,10 +122,15 @@ PG 55499 chạy tách rời. Backend 8081 mã hiện tại (cửa sổ thu nhỏ
 Emulator-5554 chạy (cửa sổ "DLU - Emulator", RAM mặc định — KHÔNG dùng -memory 3072: màn đen), adb reverse 8081. Máy ~2–3 GB RAM trống khi emulator chạy.
 
 ## DO_NOT_REPEAT
+- E2E/Run-Faults/Record-Demo/Shots-Report đăng nhập bằng tài khoản thử: chỉ chạy được khi DEMO_MODE bật (đợt 28/11: phải có
+  sự đồng ý của cô Nga). Không chạy với DEMO_MODE tắt (đăng nhập sai liên tục → khóa 429).
+- AccuracyBacktestIT chạy được trên 55499 (lms_mobile_group_real và real_v4, postgres trust): KHÔNG cần cụm 55432.
+- Tệp dump CSDL thật đặt trong D:\DLU-LMS\RealData\backups\ (không phải D:\DLU-LMS\Backups).
+- Bản vá từ PowerShell Out-File bị đổi xuống dòng: chuẩn hóa \r\n→\n trước git apply.
 - PowerShell không phân biệt hoa thường: biến $a/$api trong kịch bản E2E đè $A/$Api (địa chỉ máy chủ) của runner.
 - tools\Demo-Accounts.ps1 và Remove-AttendanceTestData.ps1 chỉ nhắm v3 (theo backend.json/ValidateSet): KHÔNG chạy cho v4.
 - Không dart format cả tệp cũ chưa theo định dạng mới (diff phình): chỉ format tệp mới/tệp đã sửa nhỏ, kiểm git diff --stat.
-- AccuracyBacktestIT chạy trên cụm 55432 (lms_mobile_group_real) cần mật khẩu owner.
+- (cũ, xem dòng 28/11 ở trên) AccuracyBacktestIT trên cụm 55432 cần mật khẩu owner; bản sao trên 55499 thì không.
 - Khi emulator chạy, máy ~2,5 GB trống: chạy flutter test/build khi TẮT emulator; E2E nền thì chờ chủ động (phiên rảnh + thiếu RAM → Claude Code dừng tiến trình nền).
 - dumpsys alarm: chỉ đếm phần "N pending alarms" (phần history liệt kê nhắc đã hủy).
 - Trong hộp thoại Flutter, phím ESC (Hide-Keyboard) đóng hộp thoại.
