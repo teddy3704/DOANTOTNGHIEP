@@ -41,7 +41,8 @@ public class ClassInsightsService {
     static volatile boolean handInsOnly;
 
     @org.springframework.beans.factory.annotation.Autowired
-    public ClassInsightsService(TeacherRepository teachers, InsightsRepository insights, Clock clock,
+    public ClassInsightsService(TeacherRepository teachers, InsightsRepository insights,
+                                @org.springframework.beans.factory.annotation.Qualifier(com.dlu.lmsmobile.config.ClockConfig.DATA_CLOCK) Clock clock,
                                 @Value("${app.data-source.mode:demo}") String dataMode,
                                 com.dlu.lmsmobile.config.DataProfile profile) {
         this(teachers, insights, clock, dataMode);

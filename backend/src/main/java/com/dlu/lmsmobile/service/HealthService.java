@@ -27,6 +27,14 @@ public class HealthService {
         this.prewarm = prewarm;
     }
 
+    /** 28/11 (P1/P6): mốc dữ liệu cố định (bản xuất) để kiểm tra sức khỏe biết backend đang dùng bản dữ liệu nào. */
+    private ObjectProvider<com.dlu.lmsmobile.config.DataAsOf> dataAsOf;
+
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    void setDataAsOf(ObjectProvider<com.dlu.lmsmobile.config.DataAsOf> dataAsOf) {
+        this.dataAsOf = dataAsOf;
+    }
+
     public HealthResponse checkHealth() {
         boolean isConnected = healthRepository.isDatabaseConnected();
         String dbStatus = isConnected ? "CONNECTED" : "DISCONNECTED";
@@ -38,6 +46,8 @@ public class HealthService {
         com.dlu.lmsmobile.config.RealCacheWarmer w = warmer.getIfAvailable();
         if (r.getPrewarm() == null && w != null) r.setPrewarm(w.status());   // real: cache warm-up "ok/failed done"
         r.setDataProfile(profile);
+        com.dlu.lmsmobile.config.DataAsOf asOf = dataAsOf == null ? null : dataAsOf.getIfAvailable();
+        if (asOf != null) asOf.fixed().ifPresent(t -> r.setDataAsOf(t.toString()));
         return r;
     }
 }

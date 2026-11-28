@@ -27,7 +27,8 @@ public class TeacherSupportService {
     private final boolean handInsOnly;
     private final Clock clock;
 
-    public TeacherSupportService(TeacherRepository teachers, DataProfile profile, Clock clock) {
+    public TeacherSupportService(TeacherRepository teachers, DataProfile profile,
+                                 @org.springframework.beans.factory.annotation.Qualifier(com.dlu.lmsmobile.config.ClockConfig.DATA_CLOCK) Clock clock) {
         this.teachers = teachers;
         this.handInsOnly = profile.handInsOnly();
         this.clock = clock;

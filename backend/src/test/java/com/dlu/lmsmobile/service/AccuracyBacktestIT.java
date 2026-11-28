@@ -34,7 +34,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * {@link GradeForecastService} của ứng dụng. Bản SQL dựng tín hiệu được kiểm bằng cách chạy nó với
  * T = bây giờ trên các khóa học kỳ hiện tại và so từng cột với view {@code derived.student_risk_indicator}.
  */
-@EnabledIfEnvironmentVariable(named = "BACKTEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:\\d+/lms_mobile_group_real")
+// 28/11: cũng chạy trên real_v4 (bản sao real + moodle_ext + đồng hồ dữ liệu) và bản sao thử của nó.
+@EnabledIfEnvironmentVariable(named = "BACKTEST_DB_URL", matches = "jdbc:postgresql://127\\.0\\.0\\.1:\\d+/lms_mobile_group_real(_v4(_\\w+)?)?")
 class AccuracyBacktestIT {
     static SingleConnectionDataSource ds;
     static JdbcTemplate jdbc;
@@ -65,8 +66,10 @@ class AccuracyBacktestIT {
         jdbc = new JdbcTemplate(ds);
         jdbc.execute("SET TRANSACTION READ ONLY");
         jdbc.execute("SET LOCAL statement_timeout = '15min'");
-        assertEquals("lms_mobile_group_real", jdbc.queryForObject("SELECT current_database()", String.class));
+        assertTrue(jdbc.queryForObject("SELECT current_database()", String.class).startsWith("lms_mobile_group_real"));
         assertEquals("on", jdbc.queryForObject("SHOW transaction_read_only", String.class));
+        dueUnclear = Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT pg_get_viewdef('derived.unified_tasks'::regclass) LIKE '%due_unclear%'", Boolean.class));
     }
 
     @AfterAll
@@ -111,7 +114,7 @@ class AccuracyBacktestIT {
             SELECT se.userid,
                    NOT COALESCE((las.status = 'submitted' AND las.timemodified < p.t), false)
                    AND NOT EXISTS (SELECT 1 FROM graded g WHERE g.itemmodule = 'assign' AND g.iteminstance = a.id AND g.userid = se.userid)
-                   AND a.duedate > 0 AND a.duedate < p.t AS overdue
+                   AND a.duedate > 0 AND a.duedate < p.t /*ASSIGN_DUE_UNCLEAR*/ AS overdue
             FROM se CROSS JOIN p JOIN lms.assign a ON a.course = p.c
             LEFT JOIN las ON las.assignment = a.id AND las.userid = se.userid
             WHERE EXISTS (SELECT 1 FROM vis v WHERE v.modname = 'assign' AND v.instance = a.id
@@ -121,7 +124,7 @@ class AccuracyBacktestIT {
             SELECT se.userid,
                    NOT COALESCE((lqa.state = 'finished' AND COALESCE(lqa.timefinish, 0) < p.t), false)
                    AND NOT EXISTS (SELECT 1 FROM graded g WHERE g.itemmodule = 'quiz' AND g.iteminstance = q.id AND g.userid = se.userid)
-                   AND q.timeclose > 0 AND q.timeclose < p.t
+                   AND q.timeclose > 0 AND q.timeclose < p.t /*QUIZ_DUE_UNCLEAR*/
             FROM se CROSS JOIN p JOIN lms.quiz q ON q.course = p.c
             LEFT JOIN lqa ON lqa.quiz = q.id AND lqa.userid = se.userid
             WHERE EXISTS (SELECT 1 FROM vis v WHERE v.modname = 'quiz' AND v.instance = q.id
@@ -221,9 +224,23 @@ class AccuracyBacktestIT {
         return m;
     }
 
+    /**
+     * 28/11: quy tắc "hạn trước ngày mở lớp không tính là quá hạn" (due_unclear, migration 2026-11-24) — bật khi view
+     * derived.unified_tasks của CSDL có quy tắc này (real_v3, real_v4), để SQL dựng lại luôn giống đúng ứng dụng
+     * đang chạy trên CSDL đó. CSDL chưa áp (lms_mobile_group_real) → như trước 25/11.
+     */
+    static boolean dueUnclear;
+
+    static String signalsSql() {
+        return dueUnclear
+            ? SIGNALS_AT.replace("/*ASSIGN_DUE_UNCLEAR*/", "AND a.duedate >= (SELECT c.startdate FROM lms.course c WHERE c.id = p.c)")
+                .replace("/*QUIZ_DUE_UNCLEAR*/", "AND q.timeclose >= (SELECT c.startdate FROM lms.course c WHERE c.id = p.c)")
+            : SIGNALS_AT;
+    }
+
     static Map<Long, Signals> signalsAt(long courseId, long t) {
         Map<Long, Signals> m = new HashMap<>();
-        for (Map<String, Object> r : jdbc.queryForList(SIGNALS_AT, courseId, t)) {
+        for (Map<String, Object> r : jdbc.queryForList(signalsSql(), courseId, t)) {
             m.put(lng(r.get("userid")), new Signals(r.get("days") == null ? null : ((Number) r.get("days")).intValue(),
                 lng(r.get("overdue")), num(r.get("progress")), lng(r.get("ev7"))));
         }
@@ -258,10 +275,19 @@ class AccuracyBacktestIT {
     @Test
     void runBacktestAndWriteAggregateReport() throws IOException {
         StringBuilder md = new StringBuilder();
-        long now = jdbc.queryForObject("SELECT EXTRACT(epoch FROM CURRENT_TIMESTAMP)::bigint", Long.class);
+        long runAt = jdbc.queryForObject("SELECT EXTRACT(epoch FROM CURRENT_TIMESTAMP)::bigint", Long.class);
+        // 28/11 (P1): CSDL có đồng hồ dữ liệu (app.data_as_of) → view tính tại mốc dữ liệu, nên SQL dựng lại cũng
+        // dùng đúng mốc đó; CSDL cũ → giờ thực như trước.
+        boolean dataClock = Boolean.TRUE.equals(jdbc.queryForObject(
+            "SELECT to_regprocedure('app.data_as_of()') IS NOT NULL", Boolean.class));
+        long now = dataClock
+            ? jdbc.queryForObject("SELECT EXTRACT(epoch FROM app.data_as_of())::bigint", Long.class)
+            : runAt;
         long snapshot = jdbc.queryForObject("SELECT max(timemodified) FROM lms.assign_submission", Long.class);
         md.append("# Đánh giá độ chính xác trên dữ liệu thật\n\n");
-        md.append("Chạy lúc ").append(date(now)).append(". Bản xuất dữ liệu: bài nộp mới nhất ngày ").append(date(snapshot))
+        md.append("Chạy lúc ").append(date(runAt))
+            .append(dataClock ? ". Mốc dữ liệu (app.data_as_of): " + date(now) : "")
+            .append(dueUnclear ? ". Quy tắc hạn trước ngày mở lớp (due_unclear): CÓ" : ". Quy tắc due_unclear: chưa áp dụng").append(". Bản xuất dữ liệu: bài nộp mới nhất ngày ").append(date(snapshot))
             .append(". Chỉ số tổng, không có mã sinh viên, user id hay tên khóa.\n\n");
 
         // ---------------- 0. SQL dựng tín hiệu = view của ứng dụng (T = bây giờ, khóa học kỳ hiện tại)
@@ -512,7 +538,7 @@ class AccuracyBacktestIT {
             }
         }
         assertTrue(compared > 0, "no current-term rows to compare");
-        String text = "## 0. Kiểm tra bản SQL dựng lại tín hiệu\n\nChạy SQL dựng tín hiệu với T = thời điểm chạy trên "
+        String text = "## 0. Kiểm tra bản SQL dựng lại tín hiệu\n\nChạy SQL dựng tín hiệu với T = mốc tính của view (mốc dữ liệu nếu có, ngược lại thời điểm chạy) trên "
             + courses.size() + " khóa học kỳ hiện tại, so với view derived.student_risk_indicator của ứng dụng: " + compared
             + " lượt sinh viên. Khác số bài quá hạn: " + diff[0] + "; khác số lượt nộp 7 ngày: " + diff[1]
             + "; khác số ngày chưa nộp: " + diff[2] + "; khác điểm theo dõi (RiskScore Java so với view): " + diff[3]

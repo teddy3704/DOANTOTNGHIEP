@@ -1,11 +1,13 @@
 package com.dlu.lmsmobile.controller;
 
+import com.dlu.lmsmobile.config.DataAsOf;
 import com.dlu.lmsmobile.config.DataProfile;
 import com.dlu.lmsmobile.exception.InvalidRequestException;
 import com.dlu.lmsmobile.security.auth.AuthProperties;
 import com.dlu.lmsmobile.security.auth.AuthProvider;
 import com.dlu.lmsmobile.security.auth.LoginService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -28,11 +30,15 @@ public class LoginController {
     private final LoginService logins;
     private final DataProfile profile;
     private final AuthProperties auth;
+    /** 28/11 (P1): mốc dữ liệu (bản xuất cố định); không có bean (lát cắt kiểm thử) = giờ thực. */
+    private final ObjectProvider<DataAsOf> dataAsOf;
 
-    public LoginController(LoginService logins, DataProfile profile, AuthProperties auth) {
+    public LoginController(LoginService logins, DataProfile profile, AuthProperties auth,
+                           ObjectProvider<DataAsOf> dataAsOf) {
         this.logins = logins;
         this.profile = profile;
         this.auth = auth;
+        this.dataAsOf = dataAsOf;
     }
 
     /**
@@ -57,6 +63,9 @@ public class LoginController {
         // dataProfile tells the app which labels match how the numbers were computed (REAL-DATA-1).
         Map<String, String> out = new LinkedHashMap<>(logins.login(login, password, request.getRemoteAddr()));
         out.put("dataProfile", profile.name());
+        // 28/11 (P1): "bây giờ" của dữ liệu để ứng dụng tính quá hạn / còn N ngày cùng mốc với máy chủ.
+        DataAsOf asOf = dataAsOf.getIfAvailable();
+        if (asOf != null) asOf.fixed().ifPresent(t -> out.put("dataAsOf", t.toString()));
         return out;
     }
 

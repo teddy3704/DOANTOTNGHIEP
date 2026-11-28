@@ -50,7 +50,8 @@ public class StudyRecommendationService {
 
     @Autowired
     public StudyRecommendationService(StudentRepository students, ForecastRepository grades,
-                                      InsightsRepository insights, Clock clock, DataProfile profile) {
+                                      InsightsRepository insights,
+                                      @org.springframework.beans.factory.annotation.Qualifier(com.dlu.lmsmobile.config.ClockConfig.DATA_CLOCK) Clock clock, DataProfile profile) {
         // Real export: completion of ungraded material (resource, url, forum...) is unknown, so it is
         // never called "chưa hoàn thành"; only graded (tracked) activities are.
         this.trackedOnly = profile.handInsOnly();

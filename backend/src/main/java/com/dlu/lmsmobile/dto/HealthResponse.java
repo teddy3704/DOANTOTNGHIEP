@@ -25,6 +25,13 @@ public class HealthResponse {
     /** REAL-DATA-2: "demo" or "real" so the sign-in screen knows whether to offer the demo mode. */
     private String dataProfile;
 
+    /** 28/11: mốc dữ liệu cố định (ISO-8601), null khi dữ liệu theo thời gian thực. */
+    private String dataAsOf;
+
+    public String getDataAsOf() { return dataAsOf; }
+
+    public void setDataAsOf(String dataAsOf) { this.dataAsOf = dataAsOf; }
+
     public String getDataProfile() { return dataProfile; }
 
     public void setDataProfile(String dataProfile) { this.dataProfile = dataProfile; }

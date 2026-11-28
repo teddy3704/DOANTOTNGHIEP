@@ -47,7 +47,8 @@ public class InsightsService {
     }
 
     @Autowired
-    public InsightsService(InsightsRepository insights, StudentRepository students, GoalService goals, Clock clock,
+    public InsightsService(InsightsRepository insights, StudentRepository students, GoalService goals,
+                           @org.springframework.beans.factory.annotation.Qualifier(com.dlu.lmsmobile.config.ClockConfig.DATA_CLOCK) Clock clock,
                            @Value("${app.data-source.mode:demo}") String dataMode, DataProfile profile) {
         this.handInsOnly = profile.handInsOnly();
         this.insights = insights;
