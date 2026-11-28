@@ -29,6 +29,7 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'e2e\AdbUi.ps1')
 . (Join-Path $PSScriptRoot 'e2e\Scenarios-24-11.ps1')
 . (Join-Path $PSScriptRoot 'e2e\Scenarios-25-11.ps1')
+. (Join-Path $PSScriptRoot 'e2e\Scenarios-27-11.ps1')
 $script:Serial = $Serial
 $Api = 'http://127.0.0.1:8081/api/v1'
 $package = 'com.example.lms_mobile_app'
@@ -45,7 +46,7 @@ $state = @{}
 $apkPath = ((Adb shell pm path $package) -join '') -replace '^package:', ''
 $apkSha = (((Adb shell sha256sum $apkPath.Trim()) -join '') -split '\s+')[0]
 $meta = [ordered]@{ run = $RunLabel; startedAt = (Get-Date).ToString('s'); serial = $Serial; apkSha256 = $apkSha
-    runnerCommit = (git -C (Split-Path $PSScriptRoot) rev-parse --short HEAD); db = 'lms_mobile_group_real_v3 (55499)'; profile = 'real, attendance test data' }
+    runnerCommit = (git -C (Split-Path $PSScriptRoot) rev-parse --short HEAD); db = $(if ($env:DLU_E2E_DB) { $env:DLU_E2E_DB } else { 'lms_mobile_group_real_v3 (55499)' }); profile = 'real, attendance test data' }
 
 function Assert([bool]$c, [string]$what) { if (-not $c) { throw "ASSERT: $what" } }
 function Login-Api([string]$login) {
@@ -343,6 +344,8 @@ Run-Extra
 # 25/11: so sánh nhiều lớp, học vụ theo nội dung.
 Run-G9ManyClasses
 Run-S4HocVu
+# 27/11: C1, C3, C5 (chỉ khi máy chủ có dữ liệu nhật ký — v4).
+Run-V4Scenarios
 
 # 25/11: đủ các trang, so TẬP lớp với nguồn phân công.
 if ($AllTeachers) { Run-AllTeachersStrict }

@@ -114,7 +114,7 @@ try {
         Assert ($after.Count -eq $before + 1) 'API: đúng một mục tiêu mới'
         $new = @($after | Sort-Object { [long]$_.id } -Descending)[0]
         # Dọn: API chỉ có "hủy" → xóa đúng bản ghi do lượt này tạo (theo id) trên cụm thử.
-        & 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\psql.exe' -h 127.0.0.1 -p 55499 -U postgres -d lms_mobile_group_real_v3 -q -At `
+        & 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\psql.exe' -h 127.0.0.1 -p 55499 -U postgres -d $(if ($env:DLU_E2E_DBNAME) { $env:DLU_E2E_DBNAME } else { 'lms_mobile_group_real_v3' }) -q -At `
             -c "DELETE FROM app.learning_goals WHERE id = $([long]$new.id) AND user_id = $([long]$sa.userId)" | Out-Null
         Assert (@((Get-Api "/dev/students/$($sa.userId)/goals" $sa) | ForEach-Object { $_ }).Count -eq $before) 'dọn: xóa mục tiêu thử'
         Back; Start-Sleep 1; Back; Start-Sleep 1

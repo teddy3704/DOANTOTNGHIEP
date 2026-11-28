@@ -10,7 +10,7 @@ param(
     [switch]$NoCacheWarm,
     # 15/11: chọn CSDL chỉ cho lần chạy này (không sửa backend.json). Bỏ trống = theo DB_URL trong backend.json
     # (Start-Demo đặt sẵn, mặc định real). real_v2 = lms_mobile_group_real_v2 (có lớp của khoa khác; tools\Import-RealDataV2.ps1).
-    [ValidateSet('', 'dev', 'demo', 'real', 'real_v2', 'real_v3')][string]$Database = '',
+    [ValidateSet('', 'dev', 'demo', 'real', 'real_v2', 'real_v3', 'real_v4')][string]$Database = '',
     # 21/11: điểm danh trên app ghi/đọc DỮ LIỆU THỬ (app.attendance.test-data=true: buổi tạo ra có is_test = true,
     # chỉ dữ liệu thử được đọc). Mặc định tắt: dữ liệu thử không vào số liệu thật.
     [switch]$AttendanceTestData
@@ -26,10 +26,11 @@ foreach ($key in $keys) {
     if ([string]::IsNullOrWhiteSpace([string]$config.$key)) { throw "Missing required local configuration key: $key" }
 }
 # real_v3 (21/11) lives on the separate test cluster 55499 (tools\Build-RealV3.ps1); the others on 55432.
-if ($Database) { $config.DB_URL = "jdbc:postgresql://127.0.0.1:$(if ($Database -eq 'real_v3') { 55499 } else { 55432 })/lms_mobile_group_$Database" }
+# real_v4 (27/11) = copy of real_v3 + moodle_ext (logstore, groups, cohorts... of 12/11/2026), same cluster 55499.
+if ($Database) { $config.DB_URL = "jdbc:postgresql://127.0.0.1:$(if ($Database -in 'real_v3', 'real_v4') { 55499 } else { 55432 })/lms_mobile_group_$Database" }
 if ([string]$config.DB_URL -match ':55499/') { $config.DB_USERNAME = 'lms_group_app_test' }
-if ($config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_(?:dev|demo|real|real_v2|real_v3)(?:\?|$)') {
-    throw 'Only the local lms_mobile_group_dev, _demo, _real, _real_v2 or _real_v3 targets are allowed by this launcher. Remote cutover requires separate approval.'
+if ($config.DB_URL -notmatch '^jdbc:postgresql://(?:localhost|127\.0\.0\.1):[0-9]+/lms_mobile_group_(?:dev|demo|real|real_v2|real_v3|real_v4)(?:\?|$)') {
+    throw 'Only the local lms_mobile_group_dev, _demo, _real, _real_v2, _real_v3 or _real_v4 targets are allowed by this launcher. Remote cutover requires separate approval.'
 }
 if ([Text.Encoding]::UTF8.GetByteCount([string]$config.JWT_SECRET) -lt 32) { throw 'JWT_SECRET must be at least 32 bytes.' }
 $prior = @{}
@@ -43,8 +44,10 @@ $app = @{}
 # progress (app.data-profile=real); it is not demonstration data (data-source.mode=live). Sign-in uses the
 # separate AUTH_REAL block (Set-DemoPasswords.ps1 -Database real); demo user ids never apply to real rows.
 # real_v2 is the same real export plus other-faculty classes (course info + enrolments only): same profile and accounts.
-$isReal = [string]$config.DB_URL -match '/lms_mobile_group_real(?:_v2|_v3)?(?:\?|$)'
-$isRealV3 = [string]$config.DB_URL -match '/lms_mobile_group_real_v3(?:\?|$)'
+$isReal = [string]$config.DB_URL -match '/lms_mobile_group_real(?:_v2|_v3|_v4)?(?:\?|$)'
+# v4 has every v3 table (same profile/accounts) plus moodle_ext.
+$isRealV4 = [string]$config.DB_URL -match '/lms_mobile_group_real_v4(?:\?|$)'
+$isRealV3 = $isRealV4 -or ([string]$config.DB_URL -match '/lms_mobile_group_real_v3(?:\?|$)')
 $isRealV2 = [string]$config.DB_URL -match '/lms_mobile_group_real_v2(?:\?|$)'
 $authBlock = if ($isReal) { $config.AUTH_REAL } else { $config.AUTH }
 $demoStudentId = [string]$config.DEMO_STUDENT_ID
@@ -118,7 +121,8 @@ try {
     $env:SERVER_ADDRESS = '127.0.0.1'
     $env:SERVER_PORT = '8081'
     if ($portalJson) { $env:SPRING_APPLICATION_JSON = $portalJson }
-    if ($isRealV3) { Write-Output 'Data profile: REAL on lms_mobile_group_real_v3 (test cluster 55499: + every class of the CNTT teachers, roster only outside CNTT; app attendance tables).' }
+    if ($isRealV4) { Write-Output 'Data profile: REAL on lms_mobile_group_real_v4 (= real_v3 + moodle_ext of the 12/11/2026 export).' }
+    elseif ($isRealV3) { Write-Output 'Data profile: REAL on lms_mobile_group_real_v3 (test cluster 55499: + every class of the CNTT teachers, roster only outside CNTT; app attendance tables).' }
     if ($AttendanceTestData) { Write-Output 'Attendance: TEST DATA mode (sessions created now are flagged is_test; only test sessions are shown).' }
     if ($isRealV3) { }
     elseif ($isRealV2) { Write-Output 'Data profile: REAL on lms_mobile_group_real_v2 (+ other-faculty classes, no grades for them).' }
