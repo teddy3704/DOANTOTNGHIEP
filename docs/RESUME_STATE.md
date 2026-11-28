@@ -1,7 +1,7 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-23 (+07) · Branch tinh-gon-sau-bao-ve · HEAD eccbaeb (đợt b+c 21/11 ĐÃ commit trong eccbaeb;
-các dòng "chưa commit" ở tài liệu 21/11 là cũ) · Writer: Claude Code · Đợt 23/11: **chưa commit** (không tự commit).
+Cập nhật: 2026-11-27 (+07) · Branch tinh-gon-sau-bao-ve · HEAD 1902bf4 (đợt 23–25/11 đã commit thành 4 commit;
+đợt 27/11 **chưa commit**) · Writer: Claude Code. Đợt mới nhất: mục "Đợt 27/11" và NEXT_ACTION bên dưới.
 
 ## Đang làm (23/11) — yêu cầu "hoàn thiện để dùng thực tế và nghiệm thu"
 DONE (có test):
@@ -51,7 +51,21 @@ DONE (có test):
 - Phiên bản 1.1.5+7 (pubspec). APK v3i đang build (log D:\DLU-LMS\Logsuild-v3i-25-11.log).
 - Sự cố môi trường 24/11: máy khởi động lại 13:56 và 17:50 (PG dừng không sạch 15:41) → mọi dịch vụ mất; đã bật lại.
 
+## Đợt 27/11 (CHƯA COMMIT) — dữ liệu xuất LMS 12/11/2026 → CSDL v4. Báo cáo: docs/BAO_CAO_27-11.md
+- HEAD 1902bf4 (4 commit 23–25/11 đã đẩy lên nhánh GitHub tinh-gon-25-11; nhánh tinh-gon-sau-bao-ve trên GitHub tách hướng, chưa xử lý).
+- lms_mobile_group_real_v4 (55499) = bản sao v3 + moodle_ext (migration 2026-11-27_*). Nạp: tools\import_27_11\import_v4.py
+  (DLU_DATA_27_11=D:\DLU-LMS\RealData\Data_27-11, DLU_PSQL, PGHOST/PGPORT/PGUSER). Backend: Start-LocalBackend.ps1 -Database real_v4.
+- Làm: C1, C2 (excluded_users + class_roster v4), C3, C5, C7. Dừng: C6 (thứ tự họ tên không xác minh được). Chỉ số liệu: C4, C8, C9, C10.
+- Gate: flutter 544/544 × 2; mvn 442/0/1 + TeachingScopeV3IT 9/9 + LmsActivityV4IT 6/6; E2E v4-27-11 19/20 + G10 chạy lại PASS;
+  faults D1–D5 PASS; APK v4a 1.2.1+13 SHA 29DDB73E7D29926AC9D1B737B4978C190323F243C4E513F177CCD22E0AE8B25A (đang cài emulator).
+- Số liệu (ngoài repo): D:\DLU-LMS\RealData\bao-cao-27-11\ (KIEM_KE_DU_LIEU_27-11.md, SO_LIEU_BAO_CAO_27-11.md, CSV, privacy-scan.txt).
+- Dọn: dữ liệu thử v4 = 0; tệp .local\demo-accounts-...real_v4.json đã xóa; backend v4 chạy DEMO_MODE tắt.
+
 ## NEXT_ACTION
+Owner duyệt docs/BAO_CAO_27-11.md (mục 8: tệp thay đổi), quyết định: commit; tên ghi nguồn API Portal trong danh sách được phép;
+thứ tự họ tên (C6); áp dụng quy tắc suy MSSV; xin thêm bảng (mục 7). Còn mở như cũ: điện thoại thật, khóa ký, API HTTPS.
+
+## (cũ) NEXT_ACTION 25/11
 Đợt 25/11 XONG phần tự làm được. Báo cáo: docs/BAO_CAO_25-11.md (ma trận mục 7). APK cuối v3n
 D:\DLU-LMS\Artifacts\real\dlu-lms-group-v3n-2BCFB6B3.apk (1.2.0+12), SHA 2BCFB6B31DCEA048924F85AA38A4AD9BE5A503E20836885301E7539F45A75A1F, đang cài emulator.
 E2E v3n-25-11-final 17/17 PASS; faults D1–D5 PASS; flutter 530/530 × 2; mvn 432/0/1 + IT 9/9. Dữ liệu thử đã dọn.
@@ -63,6 +77,10 @@ PG 55499 chạy tách rời. Backend 8081 mã hiện tại (cửa sổ thu nhỏ
 Emulator-5554 chạy (cửa sổ "DLU - Emulator", RAM mặc định — KHÔNG dùng -memory 3072: màn đen), adb reverse 8081. Máy ~2–3 GB RAM trống khi emulator chạy.
 
 ## DO_NOT_REPEAT
+- PowerShell không phân biệt hoa thường: biến $a/$api trong kịch bản E2E đè $A/$Api (địa chỉ máy chủ) của runner.
+- tools\Demo-Accounts.ps1 và Remove-AttendanceTestData.ps1 chỉ nhắm v3 (theo backend.json/ValidateSet): KHÔNG chạy cho v4.
+- Không dart format cả tệp cũ chưa theo định dạng mới (diff phình): chỉ format tệp mới/tệp đã sửa nhỏ, kiểm git diff --stat.
+- AccuracyBacktestIT chạy trên cụm 55432 (lms_mobile_group_real) cần mật khẩu owner.
 - Khi emulator chạy, máy ~2,5 GB trống: chạy flutter test/build khi TẮT emulator; E2E nền thì chờ chủ động (phiên rảnh + thiếu RAM → Claude Code dừng tiến trình nền).
 - dumpsys alarm: chỉ đếm phần "N pending alarms" (phần history liệt kê nhắc đã hủy).
 - Trong hộp thoại Flutter, phím ESC (Hide-Keyboard) đóng hộp thoại.
