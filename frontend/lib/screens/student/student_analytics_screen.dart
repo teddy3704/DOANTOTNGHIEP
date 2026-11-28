@@ -20,6 +20,7 @@ import '../../widgets/learning_widgets.dart';
 import '../../widgets/peer_comparison_widgets.dart';
 import 'student_goals_screen.dart';
 import 'student_flashcard_screen.dart';
+import '../../core/data_clock.dart';
 
 class StudentAnalyticsScreen extends StatefulWidget {
   final ApiService? apiService;
@@ -493,7 +494,7 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
               (snap.data ?? const <StudentTask>[])
                   .where((t) => t.taskStatus == key)
                   .toList(),
-              DateTime.now(),
+              DataClock.now(),
             );
             return ListView(
               controller: controller,

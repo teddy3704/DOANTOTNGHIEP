@@ -12,6 +12,7 @@ import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
 import '../../widgets/moodle_button.dart';
 import 'student_overview_details.dart';
+import '../../core/data_clock.dart';
 
 class TeacherStudentsTab extends StatefulWidget {
   final ApiService api;
@@ -363,7 +364,7 @@ class StudentMonitoringDetailScreen extends StatelessWidget {
           const EmptyState('Sinh viên chưa có việc cần làm trong khóa học'),
         ...StudentTask.sorted(
           s.tasks,
-          DateTime.now(),
+          DataClock.now(),
         ).map((t) => TaskCard(t, actionOverride: 'Mở trên LMS để quản lý')),
       ],
     ),

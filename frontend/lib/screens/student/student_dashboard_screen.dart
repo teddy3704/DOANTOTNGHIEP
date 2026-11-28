@@ -23,6 +23,7 @@ import '../search_screen.dart';
 import '../../services/reminder_service.dart';
 import '../portal_sources_screen.dart';
 import '../../widgets/study_recommendation_widgets.dart';
+import '../../core/data_clock.dart';
 
 class StudentDashboardScreen extends StatefulWidget {
   final ApiService? apiService;
@@ -285,7 +286,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             children: (tasks) {
               final priority = StudentTask.sorted(
                 tasks.where((t) => t.isPending && !t.isDueUnclear).toList(),
-                DateTime.now(),
+                DataClock.now(),
               ).take(MediaQuery.sizeOf(context).width < 600 ? 2 : 3);
               return [
                 if (priority.isEmpty)

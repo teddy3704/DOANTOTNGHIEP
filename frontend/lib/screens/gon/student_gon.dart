@@ -39,6 +39,8 @@ import 'attendance_gon.dart';
 import 'notification_bell.dart';
 import 'student_courses_gon.dart';
 import 'term_section.dart';
+import '../../core/data_clock.dart';
+import '../../widgets/data_as_of_text.dart';
 
 /// TINH-GON A1 + 21/11: bản gọn của sinh viên, 5 tab: Tổng quan (nguy cơ gì, làm gì), Học phần (theo học kỳ),
 /// Việc cần làm, Điểm cần đạt, GPA dự kiến. Cá nhân (tài khoản, tiện ích phụ) ở nút trên thanh tiêu đề.
@@ -482,7 +484,10 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
         key: const Key('overview-all-green'),
         level: HealthLevel.green,
         title: 'Tất cả học phần đang ở mức Xanh',
-        summary: 'Hãy giữ nhịp nộp bài đúng hạn. ${data.summary}.',
+        summary: [
+          'Hãy giữ nhịp nộp bài đúng hạn. ${data.summary}.',
+          if (DataClock.label != null) '${DataClock.label}.',
+        ].join(' '),
       );
     }
     final top = warned.first;
@@ -514,6 +519,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
                   ),
                 ],
               ),
+              DataAsOfText(color: fg),
               const SizedBox(height: 4),
               Text(
                 '${DemoDisplayNames.course(top.courseName)}: ${healthCause(top)}',
@@ -555,7 +561,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
 
   /// GỌN 4.4: đúng một nút hành động chính cho cảnh báo — mở bài quá hạn sớm nhất trên LMS, nếu không thì xem điểm cần đạt.
   Widget _primaryAction(CourseHealth top, List<StudentTask> tasks) {
-    final now = DateTime.now();
+    final now = DataClock.now();
     final overdue = StudentTask.sorted(
       tasks
           .where(
@@ -613,7 +619,7 @@ class _StudentOverviewTabState extends State<StudentOverviewTab> {
   );
 
   List<Widget> _priority(List<StudentTask> tasks) {
-    final now = DateTime.now();
+    final now = DataClock.now();
     final pending = StudentTask.sorted(
       // 25/11: hạn trước ngày mở lớp không phải việc ưu tiên (xem ở Việc cần làm).
       tasks.where((t) => t.isPending && !t.isDueUnclear).toList(),
@@ -746,7 +752,7 @@ class CourseStatusScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = DataClock.now();
     final overdue = StudentTask.sorted(
       tasks.where((t) => t.isOverdue(now) && !t.isDone).toList(),
       now,

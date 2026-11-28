@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/risk_text.dart';
 
 import '../../models/class_insights.dart';
+import '../../core/data_clock.dart';
 
 Color watchGroupColor(WatchGroup g) => switch (g) {
   WatchGroup.needsSupport => Colors.red.shade600,
@@ -304,7 +305,7 @@ class _TaskFocusBox extends StatelessWidget {
     final total = student.tasks.isNotEmpty
         ? student.tasks.length
         : student.totalTasks;
-    final now = DateTime.now();
+    final now = DataClock.now();
     String dueText(StudentTaskItem t) {
       final d = t.due;
       if (d == null || state == TaskState.completed) return '';
@@ -1070,7 +1071,7 @@ class ReminderDraft {
     final source = sourceId == null
         ? null
         : (type == 'quiz' ? 'quiz' : 'assignment');
-    if (due != null && due.isBefore(DateTime.now())) {
+    if (due != null && due.isBefore(DataClock.now())) {
       return ReminderDraft(
         'Bài quá hạn: $title',
         'Em chưa nộp $work "$title" (hạn ${two(due.day)}/${two(due.month)}). Em hãy hoàn thành sớm nhất '

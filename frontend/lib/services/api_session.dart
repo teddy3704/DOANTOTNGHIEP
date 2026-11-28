@@ -1,3 +1,4 @@
+import '../core/data_clock.dart';
 import '../core/data_profile.dart';
 
 /// Memory-only session. Closing the app discards the local development token.
@@ -26,6 +27,7 @@ class ApiSession {
     _userId = id;
     _role = role as String;
     DataProfile.set(response['dataProfile']);
+    DataClock.set(response['dataAsOf']);
   }
 
   int userIdFor(String role) {
@@ -37,6 +39,7 @@ class ApiSession {
 
   void clear() {
     DataProfile.reset();
+    DataClock.reset();
     _token = null;
     _userId = null;
     _role = null;

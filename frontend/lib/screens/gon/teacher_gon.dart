@@ -26,6 +26,7 @@ import '../teacher/teacher_notes_screen.dart';
 import 'notification_bell.dart';
 import 'teacher_classes_gon.dart';
 import 'teacher_analytics_gon.dart';
+import '../../widgets/data_as_of_text.dart';
 
 /// TINH-GON A2: bản gọn của giảng viên. 21/11: Lớp tôi dạy (màn mở đầu), Cần hỗ trợ, Dự báo qua môn, Phân tích,
 /// Lớp cố vấn (chỉ cố vấn; quan hệ cố vấn khác quan hệ giảng dạy, không mở điểm danh). Tối đa 5 mục.
@@ -464,6 +465,7 @@ class _SupportTabState extends State<SupportTab> {
             key: const Key('support-scope'),
             style: theme.textTheme.bodySmall,
           ),
+        if (totalStudents > 0) const DataAsOfText(),
         const SizedBox(height: 8),
         TextField(
           key: const Key('support-search'),

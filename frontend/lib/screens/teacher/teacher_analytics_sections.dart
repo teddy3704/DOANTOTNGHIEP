@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../core/display_text.dart';
 import '../../models/class_insights.dart';
 import 'teacher_analytics_widgets.dart';
+import '../../core/data_clock.dart';
 
 // ============================================================ A. Progress × grade quadrants
 
@@ -1055,7 +1056,7 @@ class ActivityRef {
         viewTracking: viewTracking,
       );
 
-  bool get duePassed => due != null && due!.isBefore(DateTime.now());
+  bool get duePassed => due != null && due!.isBefore(DataClock.now());
 }
 
 /// Every student of the class for one assignment/quiz: on time, late or not handed in.
@@ -1395,7 +1396,7 @@ class _SubmissionTile extends StatelessWidget {
     final (label, color, icon) = _submissionStyle(row.kind);
     final t = row.task;
     final s = row.student;
-    final now = DateTime.now();
+    final now = DataClock.now();
     final detail = switch (row.kind) {
       _Submission.onTime =>
         t.submittedAt != null

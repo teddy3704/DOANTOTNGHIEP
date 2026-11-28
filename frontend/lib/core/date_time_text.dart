@@ -1,3 +1,5 @@
+import 'data_clock.dart';
+
 /// A quiz without a close time in Moodle: "Không đặt hạn đóng" (it simply has none).
 const noQuizClose = 'Không đặt hạn đóng';
 
@@ -18,7 +20,7 @@ String formatDate(DateTime? date) {
 /// Relative copy is presentation only; task completion still comes from the API.
 String relativeDeadline(DateTime? date, {DateTime? now}) {
   if (date == null) return 'Không có hạn';
-  final current = now ?? DateTime.now();
+  final current = now ?? DataClock.now();
   final remaining = date.difference(current);
   if (remaining.isNegative) {
     final elapsed = current.difference(date);
@@ -48,7 +50,7 @@ String? activityDeadlineState(
   DateTime? now,
 }) {
   if (deadline == null) return quiz ? noQuizClose : 'Không có hạn';
-  final remaining = deadline.difference(now ?? DateTime.now());
+  final remaining = deadline.difference(now ?? DataClock.now());
   if (remaining.isNegative) return quiz ? 'Đã đóng' : 'Đã hết hạn';
   if (remaining <= const Duration(hours: 48)) return 'Sắp đến hạn';
   return null;

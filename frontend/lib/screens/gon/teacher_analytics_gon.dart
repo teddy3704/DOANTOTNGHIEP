@@ -270,8 +270,11 @@ class _ClassAnalyticsBodyState extends State<ClassAnalyticsBody> {
             icon: Icons.trending_up,
             title: 'Tiến độ và điểm',
             lines: [
-              'Tiến độ trung bình: ${formatPercentageVi(d.averageProgress)}'
-                  ' hoạt động đã hoàn thành',
+              // 28/11 (P3.4): lớp chưa có số liệu tiến độ nói rõ vì sao, không hiện 0%.
+              d.averageProgress == null
+                  ? 'Tiến độ trung bình: chưa có — lớp chưa có hoạt động có chấm điểm hoặc chưa sinh viên nào có số liệu'
+                  : 'Tiến độ trung bình: ${formatPercentageVi(d.averageProgress)}'
+                        ' hoạt động đã hoàn thành',
               d.averageGrade == null
                   ? 'Điểm trung bình: chưa có bài nào được chấm'
                   : 'Điểm trung bình: ${formatPercentageVi(d.averageGrade)}'

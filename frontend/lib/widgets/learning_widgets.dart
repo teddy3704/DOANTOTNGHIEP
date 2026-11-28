@@ -9,6 +9,7 @@ import '../models/teacher_course.dart';
 import '../models/student_course_detail.dart';
 import 'async_tab.dart';
 import 'moodle_button.dart';
+import '../core/data_clock.dart';
 
 class SectionHeader extends StatelessWidget {
   final String title;
@@ -328,7 +329,7 @@ class TaskCard extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = DataClock.now();
     final late = task.isOverdue(now), soon = task.isDueSoon(now);
     return DetailCard(
       title: DemoDisplayNames.activity(task.title),

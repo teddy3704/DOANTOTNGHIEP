@@ -8,6 +8,7 @@ import '../../widgets/async_tab.dart';
 import '../../widgets/learning_health_widgets.dart';
 import '../../widgets/learning_widgets.dart';
 import 'student_course_detail_screen.dart';
+import '../../widgets/data_as_of_text.dart';
 
 /// Course detail tab opened by each kind of health action.
 const healthActionTab = {
@@ -52,6 +53,7 @@ class LearningHealthScreen extends StatelessWidget {
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(DataProfile.learningHealthIntro),
           ),
+          const DataAsOfText(padding: EdgeInsets.only(bottom: 8)),
         ],
         children: (data) => [
           if (data.courses.isEmpty) const EmptyState('Bạn chưa có khóa học'),

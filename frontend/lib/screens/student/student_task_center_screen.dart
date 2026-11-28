@@ -8,6 +8,7 @@ import '../../widgets/plan_item_sheet.dart';
 import 'study_plan_screen.dart';
 import '../../widgets/async_tab.dart';
 import '../../widgets/learning_widgets.dart';
+import '../../core/data_clock.dart';
 
 enum TaskFilter { all, pending, soon, overdue, done }
 
@@ -237,7 +238,7 @@ class _StudentTaskCenterScreenState extends State<StudentTaskCenterScreen>
   });
 
   Widget _tasks(List<StudentTask> tasks) {
-    final now = DateTime.now();
+    final now = DataClock.now();
     final courses = <String, String>{};
     for (final task in tasks) {
       courses[taskCourseKey(task)] = task.courseName?.trim().isNotEmpty == true

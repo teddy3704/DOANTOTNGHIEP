@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../core/display_text.dart';
 import '../../models/student_course_detail.dart';
 import '../../models/teacher_monitoring.dart';
+import '../../core/data_clock.dart';
 
 String _two(int n) => n.toString().padLeft(2, '0');
 String _date(DateTime d) => '${_two(d.day)}/${_two(d.month)}/${d.year}';
@@ -378,7 +379,7 @@ _Detail _progress(MonitoredStudent s) {
   final todo = items.where((i) => !i.completed).toList();
   final total = s.totalActivities ?? items.length;
   final completed = s.completedActivities ?? done.length;
-  final now = DateTime.now();
+  final now = DataClock.now();
   return _Detail(
     title: 'Tiến độ',
     icon: Icons.trending_up,
@@ -425,7 +426,7 @@ _Detail _progress(MonitoredStudent s) {
 _Detail _attendance(MonitoredStudent s) {
   final sessions = s.attendanceSessions;
   final marked = sessions.where((x) => x.marked).toList();
-  final now = DateTime.now();
+  final now = DataClock.now();
   final notYet = sessions
       .where((x) => !x.marked && x.date != null && x.date!.isAfter(now))
       .length;
@@ -559,7 +560,7 @@ _Detail _grades(MonitoredStudent s) {
 // ------------------------------------------------------------ assignments / quizzes
 
 _Detail _tasks(MonitoredStudent s) {
-  final now = DateTime.now();
+  final now = DataClock.now();
   final open = s.tasks.where((t) => t.taskStatus != 'completed').toList()
     ..sort((a, b) => (a.dueTime ?? 1 << 40).compareTo(b.dueTime ?? 1 << 40));
   bool late(StudentTask t) => t.taskStatus == 'overdue';

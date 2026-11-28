@@ -16,6 +16,7 @@ import 'grade_forecast_screen.dart';
 import 'learning_health_screen.dart';
 import '../../widgets/study_recommendation_widgets.dart';
 import '../../widgets/peer_comparison_widgets.dart';
+import '../../core/data_clock.dart';
 
 class StudentCourseDetailScreen extends StatefulWidget {
   final StudentCourse course;
@@ -156,7 +157,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
       final suggestions = (data[1] as List<StudentLearningItem>).where(
         (item) => item.courseId == course.courseId,
       );
-      final now = DateTime.now();
+      final now = DataClock.now();
       final pending = tasks.where((task) => task.isPending).length;
       final overdue = tasks.where((task) => task.isOverdue(now)).length;
       return [
@@ -281,7 +282,7 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
     if (tasks.isEmpty) {
       return [const EmptyState('Học phần chưa có việc cần làm')];
     }
-    final now = DateTime.now();
+    final now = DataClock.now();
     final ordered = StudentTask.sorted(tasks, now);
     final groups = <String, List<StudentTask>>{
       'Đã quá hạn': ordered.where((t) => t.isOverdue(now)).toList(),

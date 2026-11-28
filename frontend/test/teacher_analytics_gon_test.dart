@@ -32,14 +32,14 @@ Map<String, dynamic> _student(int id, String code, String group, int overdue) =>
       'total_tasks': 5,
     };
 
-Map<String, dynamic> _insights() => {
+Map<String, dynamic> _insights({bool empty = false}) => {
   'data_mode': 'live',
   'summary': {
     'student_count': 4,
     'watch_count': 2,
-    'average_progress': 62.5,
-    'average_grade_percentage': 71.0,
-    'graded_student_count': 3,
+    'average_progress': empty ? null : 62.5,
+    'average_grade_percentage': empty ? null : 71.0,
+    'graded_student_count': empty ? 0 : 3,
   },
   'watch_groups': {'needs_support': 1, 'watch': 1, 'on_track': 2, 'unknown': 0},
   'task_status': {'total': 20, 'completed': 12, 'pending': 5, 'overdue': 3},
@@ -61,25 +61,30 @@ Map<String, dynamic> _insights() => {
   ],
 };
 
-MockClient _api({bool fail = false, bool noCourses = false}) =>
-    MockClient((r) async {
-      final p = r.url.path;
-      if (p.endsWith('/class-insights')) {
-        return fail ? _json({'message': 'lỗi'}, 500) : _json(_insights());
-      }
-      if (p.endsWith('/quiz-insights')) return _json({'quizzes': []});
-      if (p.endsWith('/courses')) {
-        return _json(
-          noCourses
-              ? []
-              : [
-                  {'courseid': 7, 'course_name': 'Lập trình hướng đối tượng'},
-                ],
-        );
-      }
-      if (p.endsWith('/notifications')) return _json([]);
-      return _json({'message': 'not mocked $p'}, 404);
-    });
+MockClient _api({
+  bool fail = false,
+  bool noCourses = false,
+  bool empty = false,
+}) => MockClient((r) async {
+  final p = r.url.path;
+  if (p.endsWith('/class-insights')) {
+    return fail
+        ? _json({'message': 'lỗi'}, 500)
+        : _json(_insights(empty: empty));
+  }
+  if (p.endsWith('/quiz-insights')) return _json({'quizzes': []});
+  if (p.endsWith('/courses')) {
+    return _json(
+      noCourses
+          ? []
+          : [
+              {'courseid': 7, 'course_name': 'Lập trình hướng đối tượng'},
+            ],
+    );
+  }
+  if (p.endsWith('/notifications')) return _json([]);
+  return _json({'message': 'not mocked $p'}, 404);
+});
 
 Future<void> _phone(WidgetTester t, {double textScale = 1}) async {
   t.view.physicalSize = const Size(384, 820);
@@ -199,5 +204,25 @@ void main() {
     await tester.pumpWidget(_tab(_api(fail: true)));
     await tester.pumpAndSettle();
     expect(find.byType(CourseLoadError), findsOneWidget);
+  });
+
+  // 28/11 (P3.4): lớp chưa có số liệu tiến độ/điểm → nói rõ vì sao, không hiện 0%.
+  testWidgets('lớp chưa có số liệu: nói vì sao rỗng, không có 0%', (
+    tester,
+  ) async {
+    await _phone(tester);
+    await tester.pumpWidget(_tab(_api(empty: true)));
+    await tester.pumpAndSettle();
+    await _see(tester, find.byKey(const Key('analytics-progress')));
+    expect(
+      find.textContaining('Tiến độ trung bình: chưa có —'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('Điểm trung bình: chưa có bài nào được chấm'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Tiến độ trung bình: 0'), findsNothing);
+    expect(tester.takeException(), isNull);
   });
 }

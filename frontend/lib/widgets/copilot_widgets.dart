@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/student_course_detail.dart';
 import '../models/student_course.dart';
 import '../models/student_dashboard.dart';
+import '../core/data_clock.dart';
 
 class StudentCopilotCard extends StatelessWidget {
   final StudentDashboard profile;
@@ -20,7 +21,7 @@ class StudentCopilotCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
+    final now = DataClock.now();
 
     // Analyze tasks
     final pendingTasks = tasks.where((t) => t.isPending).toList();

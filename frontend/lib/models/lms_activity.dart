@@ -1,3 +1,5 @@
+import '../core/data_clock.dart';
+
 /// 27/11 (C3) — hoạt động trên LMS từ nhật ký (chỉ số tham khảo, không tính vào mức cảnh báo).
 /// available = false: máy chủ không có dữ liệu nhật ký (CSDL v3) → ứng dụng không hiện gì.
 class LmsActivity {
@@ -76,9 +78,12 @@ DateTime? _date(Object? v) => v is String ? DateTime.tryParse(v) : null;
 int? _int(Object? v) => v is num ? v.toInt() : null;
 
 /// "Tính đến ngày xuất dữ liệu 12/11/2026" — các chỉ số từ nhật ký dừng ở ngày xuất, không phải hôm nay.
-String lmsAsOfText(DateTime? asOf) => asOf == null
-    ? 'Tính đến ngày xuất dữ liệu'
-    : 'Tính đến ngày xuất dữ liệu ${asOf.day.toString().padLeft(2, '0')}/'
-          '${asOf.month.toString().padLeft(2, '0')}/${asOf.year}';
+/// 28/11 (P1): khi máy chủ gửi mốc dữ liệu thì dùng đúng một câu chung "Số liệu tính đến dd/MM/yyyy HH:mm".
+String lmsAsOfText(DateTime? asOf) =>
+    DataClock.label ??
+    (asOf == null
+        ? 'Tính đến ngày xuất dữ liệu'
+        : 'Tính đến ngày xuất dữ liệu ${asOf.day.toString().padLeft(2, '0')}/'
+              '${asOf.month.toString().padLeft(2, '0')}/${asOf.year}');
 
 String lmsDaysAgo(int days) => days <= 0 ? 'trong ngày' : '$days ngày trước';
