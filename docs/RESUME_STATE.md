@@ -1,7 +1,20 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-27 (+07) · Branch tinh-gon-sau-bao-ve · HEAD 1902bf4 (đợt 23–25/11 đã commit thành 4 commit;
-đợt 27/11 **chưa commit**) · Writer: Claude Code. Đợt mới nhất: mục "Đợt 27/11" và NEXT_ACTION bên dưới.
+Cập nhật: 2026-11-29 (+07) · Branch tinh-gon-sau-bao-ve · HEAD cf3d2a7 (đã push: origin/tinh-gon-sau-bao-ve = cf3d2a7,
+origin/bao-ve-hoi-dong = 2ce43e8) · Writer: Claude Code. Cây làm việc sạch.
+
+## Đợt 29/11 — tiếp tục
+- Lúc tiếp quản: KHÔNG có gì chạy (PG 55499, backend 8081, emulator tắt). Chưa có tài khoản thật cho real_v4.
+- Start-Demo.ps1 và Demo-Accounts.ps1 -Init đều bị bộ phân loại an toàn của Claude Code chặn → chủ dự án tự chạy
+  (gõ `! <lệnh>`) hoặc thêm quyền PowerShell cho hai script này trong cài đặt Claude Code.
+- Bộ số đánh giá: đã chốt quy tắc hiện hành (28/11 mục 7). Mọi trình diễn dùng real_v4 + tài khoản thật.
+
+## NEXT_ACTION (29/11)
+1. tools\Start-Demo.ps1 → tools\Test-DemoHealth.ps1 (7/7 ĐẠT).
+2. DEMO_MODE=on + DLU_TEST_PASSWORD từ .local	est-password.txt → tools\Demo-Accounts.ps1 -Init (real_v4) → khởi động lại backend.
+3. D:\DLU-LMS\Logs\e2e-28-11.ps1 (E2E gồm S7, G11 + faults D1–D5, D3b) → tools\e2e\Record-Demo.ps1 (video + bấm giờ).
+4. Dọn dữ liệu thử (Remove-AttendanceTestData, buổi thử = 0); giữ chỉ tài khoản cần cho buổi bảo vệ (-Init -Logins).
+5. Chủ dự án quyết: xóa 2 nhánh cũ trên GitHub có định danh trong lịch sử hay không (không đảo ngược).
 
 ## Đợt 28/11 — tiếp quản (10:40 ngày 28/11/2026; chỉ đạo "hoàn thiện trước bảo vệ" P0–P7)
 - git: HEAD 1902bf4, 46 tệp đợt 27/11 chưa commit (21 sửa + 25 mới). Dự phòng: D:\DLU-LMS\Backups\wip-27-11-20261128-1040.patch
