@@ -11,7 +11,7 @@ origin/bao-ve-hoi-dong = 2ce43e8) · Writer: Claude Code. Cây làm việc sạc
 
 ## NEXT_ACTION (29/11)
 1. tools\Start-Demo.ps1 → tools\Test-DemoHealth.ps1 (7/7 ĐẠT).
-2. DEMO_MODE=on + DLU_TEST_PASSWORD từ .local	est-password.txt → tools\Demo-Accounts.ps1 -Init (real_v4) → khởi động lại backend.
+2. DEMO_MODE=on + DLU_TEST_PASSWORD từ .local\test-password.txt → tools\Demo-Accounts.ps1 -Init (real_v4) → khởi động lại backend.
 3. D:\DLU-LMS\Logs\e2e-28-11.ps1 (E2E gồm S7, G11 + faults D1–D5, D3b) → tools\e2e\Record-Demo.ps1 (video + bấm giờ).
 4. Dọn dữ liệu thử (Remove-AttendanceTestData, buổi thử = 0); giữ chỉ tài khoản cần cho buổi bảo vệ (-Init -Logins).
 5. Chủ dự án quyết: xóa 2 nhánh cũ trên GitHub có định danh trong lịch sử hay không (không đảo ngược).
