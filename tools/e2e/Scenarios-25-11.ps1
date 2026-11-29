@@ -1,4 +1,4 @@
-# 25/11 — kịch bản E2E chặt hơn (dot-source trong Run-E2E-V3.ps1 sau Scenarios-24-11.ps1; dùng chung Scenario/Assert/Get-Api/Shot/$state).
+﻿# 25/11 — kịch bản E2E chặt hơn (dot-source trong Run-E2E-V3.ps1 sau Scenarios-24-11.ps1; dùng chung Scenario/Assert/Get-Api/Shot/$state).
 # Không dựa vào "có chữ giống ngày bất kỳ" hay "có chữ Đã học": mỗi bước đối chiếu ĐÚNG mục (id), ĐÚNG ngày, ĐÚNG số với API.
 # Dữ liệu thử: buổi điểm danh is_test (G2/G7), mục kế hoạch có ghi chú "E2E <RunLabel>"; xóa ở cuối kịch bản.
 
@@ -241,7 +241,10 @@ Scenario 'S3-ke-hoach-ca-nhan' {
     Tap-Node $btn
     Tap-Ui ("^Ngày mai " + [regex]::Escape((Vi-Dm $d1)) + '$') 10 | Out-Null
     Tap-Ui '^45 phút$' 5 | Out-Null
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[-1]); Send-Text $note; Hide-KeyboardIfShown
+    if ($env:DLU_E2E_DEBUG) { Dump-Ui 'S3-1-sheet' }
+    Tap-Node (@(Get-UiNodes | Where-Object Editable)[-1]); Send-Text $note
+    if ($env:DLU_E2E_DEBUG) { Dump-Ui 'S3-2-typed' }
+    Start-Sleep -Milliseconds 500   # không ẩn bàn phím: Back/ESC đóng luôn bảng nhập
     # Bấm đúp nút lưu (hai lần chạm liên tiếp): chỉ được tạo MỘT mục.
     $save = @(Find-Ui '^Thêm vào kế hoạch$' -Clickable | Sort-Object Y)[-1]
     Adb-Ok shell "input tap $($save.X) $($save.Y); input tap $($save.X) $($save.Y)" | Out-Null
@@ -326,7 +329,12 @@ Scenario 'S3-ke-hoach-ca-nhan' {
     }
     $gone = Wait-Api { if (@(Plan-Items $s | Where-Object { $_.note -eq $note }).Count -eq 0) { $true } } 15
     if (-not $gone) { foreach ($o in @(Plan-Items $s | Where-Object { $_.note -eq $note })) { Del-Api "/dev/students/$($s.userId)/study-plan/items/$($o.id)" $s | Out-Null } }
-    Assert ([bool]$gone) 'đã xóa mục thử qua giao diện'
+    if ($row) { Assert ([bool]$gone) 'đã xóa mục thử qua giao diện' }
+    else {
+        # 29/11: ngày mới ở tuần sau (vd. chạy vào Chủ nhật) → mục không có trên màn tuần này; đã dọn qua API.
+        Assert (@(Plan-Items $s | Where-Object { $_.note -eq $note }).Count -eq 0) 'mục thử (tuần sau) đã dọn qua API'
+        $notes['S3-ke-hoach-ca-nhan'] = 'ngày mới ở tuần sau: kiểm sau mở lại và dọn qua API'
+    }
     Back; Start-Sleep 1; Back; Start-Sleep 1
     Sign-Out
 }

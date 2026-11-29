@@ -26,7 +26,12 @@ Scenario 'G6-sua-sau-chot' {
     Assert ([bool](Wait-Ui 'Chưa lưu: 1 thay đổi' 10)) 'một thay đổi chưa lưu'
     Tap-Ui '^Lưu sửa$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui 'Sửa buổi đã chốt' 10)) 'hỏi lý do khi sửa sau chốt'
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E sua sau chot'; Hide-KeyboardIfShown
+    if ($env:DLU_E2E_DEBUG) { Dump-Ui 'G6-1-dialog' }
+    Start-Sleep 1; Tap-Node (Dialog-Field)
+    if ($env:DLU_E2E_DEBUG) { Dump-Ui 'G6-2-tapped' }
+    Send-Text 'E2E sua sau chot'
+    if ($env:DLU_E2E_DEBUG) { Dump-Ui 'G6-3-typed' }
+    # Không ẩn bàn phím: hộp thoại vẫn hiện đủ nút; Back/ESC sẽ đóng luôn hộp thoại.
     Shot 'G6-ly-do'
     Tap-Ui '^Xác nhận$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui '^Đã lưu$' 20)) 'đã lưu'
@@ -111,7 +116,7 @@ Scenario 'G7-xung-dot-mat-mang-huy' {
     # Hủy buổi thử theo quyền, có lý do.
     Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Y -lt 300 -and $_.X -gt 900 })[-1]); Start-Sleep 1
     Tap-Ui '^Hủy buổi$' 10 | Out-Null
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E huy buoi thu'; Hide-KeyboardIfShown
+    Start-Sleep 1; Tap-Node (Dialog-Field); Send-Text 'E2E huy buoi thu'; Start-Sleep -Milliseconds 500
     Tap-Ui '^Xác nhận$' 10 -Clickable | Out-Null; Start-Sleep 3
     Assert ((Session-Get $sid 'limit=1').session.status -eq 'CANCELLED') 'buổi đã hủy'
     Shot 'G7-da-huy'
