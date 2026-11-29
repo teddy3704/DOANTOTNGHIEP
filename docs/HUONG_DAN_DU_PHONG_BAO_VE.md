@@ -37,6 +37,19 @@ Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi c
 
 | Việc | Lệnh (PowerShell 7, tại thư mục repo) |
 |---|---|
-| Tạo tài khoản trước buổi (chỉ người cần đăng nhập) | `$env:DEMO_MODE='on'; $env:DLU_TEST_PASSWORD=(Get-Content -Raw .local\test-password.txt).Trim(); .\tools\Demo-Accounts.ps1 -Init -Logins <MSSV>,<tên GV>` |
+| Tạo tài khoản trước buổi (bỏ `-Logins` = mọi người dùng hợp lệ của dữ liệu; 29/11 đã mở 2.930: 2.906 SV, 24 GV) | `$env:DEMO_MODE='on'; $env:DEMO_PASSWORD_POLICY='local-test'; $env:DLU_TEST_PASSWORD=(Get-Content -Raw .local\test-password.txt).Trim(); .\tools\Demo-Accounts.ps1 -Init [-Logins <MSSV>,<tên GV>]` |
 | Kiểm số tài khoản | `.\tools\Demo-Accounts.ps1 -Check` |
 | Thu hồi sau buổi | `.\tools\Demo-Accounts.ps1 -Revoke` rồi khởi động lại backend |
+
+## 5. Bằng chứng đã chạy (29/11/2026, trên real_v4 + tài khoản thật)
+
+| Việc | Kết quả |
+|---|---|
+| Kiểm tra sức khỏe | 7/7 ĐẠT |
+| E2E trên emulator (lượt `v4b-29-11i`) | 18/18 ĐẠT, gồm S7 và G11 |
+| Lỗi có kiểm soát D1–D5 + D3b (lượt `faults-v4b-29-11c`) | 6/6 ĐẠT |
+| Video dự phòng | `D:\DLU-LMS\RealData\video-bao-ve\` (`phan-1-sinh-vien.mp4`; `phan-2-giang-vien.mp4` ở chế độ trình chiếu), bấm giờ `bam-gio.csv`: phần sinh viên khoảng 1 phút 40 giây, phần giảng viên khoảng 45 giây |
+| Dữ liệu điểm danh thử còn lại | 0 |
+
+Chạy lại E2E: backend phải hiện MSSV (`Start-Demo.ps1 -AttendanceTestData -AllowNames`, chỉ khi không trình chiếu) vì kịch bản đối chiếu
+dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-AttendanceTestData.ps1 -Apply` và bật lại `Start-Demo.ps1` (ẩn danh).

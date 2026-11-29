@@ -1,20 +1,26 @@
 # RESUME_STATE — checkpoint hiện tại (thay nguyên file mỗi lần cập nhật)
 
-Cập nhật: 2026-11-29 (+07) · Branch tinh-gon-sau-bao-ve · HEAD cf3d2a7 (đã push: origin/tinh-gon-sau-bao-ve = cf3d2a7,
-origin/bao-ve-hoi-dong = 2ce43e8) · Writer: Claude Code. Cây làm việc sạch.
+Cập nhật: 2026-11-29 19:40 (+07) · Branch tinh-gon-sau-bao-ve · Writer: Claude Code.
 
-## Đợt 29/11 — tiếp tục
-- Lúc tiếp quản: KHÔNG có gì chạy (PG 55499, backend 8081, emulator tắt). Chưa có tài khoản thật cho real_v4.
-- Start-Demo.ps1 và Demo-Accounts.ps1 -Init đều bị bộ phân loại an toàn của Claude Code chặn → chủ dự án tự chạy
-  (gõ `! <lệnh>`) hoặc thêm quyền PowerShell cho hai script này trong cài đặt Claude Code.
-- Bộ số đánh giá: đã chốt quy tắc hiện hành (28/11 mục 7). Mọi trình diễn dùng real_v4 + tài khoản thật.
+## Đợt 29/11 — chạy với tài khoản thật (XONG)
+- Máy khởi động lại 16:53 (cập nhật Windows). Start-Demo real_v4: SẴN SÀNG; Test-DemoHealth 7/7 ĐẠT.
+- Tài khoản thật: Demo-Accounts.ps1 -Init trên real_v4 (cần DEMO_PASSWORD_POLICY=local-test vì mật khẩu nhóm chỉ có số):
+  2.930 tài khoản (2.906 SV, 24 GV) trong app.user_accounts. Sửa: DemoAccountsAdmin/Cli + DbCheck nhận real_v4 (+1 test).
+- mvn package 431/0/1 (không IT; D:\DLU-LMS\Logs\mvn-29-11.log). Cổng đầy đủ có IT: CHƯA chạy lại (dự kiến 451).
+- E2E v4b-29-11i: 18/18 ĐẠT (backend -AttendanceTestData -AllowNames). Sửa kịch bản: tắt chế độ trình chiếu của app sau G1;
+  KHÔNG ẩn bàn phím trong hộp thoại/bảng (ESC và Back đều đóng hộp thoại Flutter); ô nhập hộp thoại = ô thấp nhất;
+  bảng Tài khoản đóng bằng Back; số tổng G1 chờ 30 s; S3 dọn mục ở tuần sau qua API (chạy Chủ nhật).
+- Faults faults-v4b-29-11c: D1–D5 + D3b 6/6 ĐẠT.
+- Record-Demo (backend ẩn danh): 9/9 bước, video + bam-gio.csv ở D:\DLU-LMS\RealData\video-bao-ve\. Sửa: chọn dòng lớp ("N SV").
+- Cuối đợt: backend chạy ẩn danh (-ForceAnonymize), DEMO_MODE on; dữ liệu điểm danh thử = 0; 2.930 tài khoản còn hiệu lực.
+- Báo cáo Word (27/11 21:22) CHƯA áp dụng bảng tác động: RealData\bao-cao-27-11\TAC_DONG_BAO_CAO_2026-11-28.md (dòng 1–17).
 
 ## NEXT_ACTION (29/11)
-1. tools\Start-Demo.ps1 → tools\Test-DemoHealth.ps1 (7/7 ĐẠT).
-2. DEMO_MODE=on + DLU_TEST_PASSWORD từ .local\test-password.txt → tools\Demo-Accounts.ps1 -Init (real_v4) → khởi động lại backend.
-3. D:\DLU-LMS\Logs\e2e-28-11.ps1 (E2E gồm S7, G11 + faults D1–D5, D3b) → tools\e2e\Record-Demo.ps1 (video + bấm giờ).
-4. Dọn dữ liệu thử (Remove-AttendanceTestData, buổi thử = 0); giữ chỉ tài khoản cần cho buổi bảo vệ (-Init -Logins).
-5. Chủ dự án quyết: xóa 2 nhánh cũ trên GitHub có định danh trong lịch sử hay không (không đảo ngược).
+1. Chủ dự án/nhóm: cập nhật báo cáo Word theo TAC_DONG dòng 1–17 (hoặc giao Claude sửa trên bản sao).
+2. Tùy chọn: cổng mvn đầy đủ có IT (để có số 451).
+3. Sau buổi bảo vệ: Demo-Accounts.ps1 -Revoke, khởi động lại backend, Stop-Demo.
+4. Chủ dự án quyết: xóa 2 nhánh cũ trên GitHub có định danh trong lịch sử hay không (không đảo ngược).
+5. Đề xuất đang chờ trả lời: thêm "ngày nào có hoạt động" khi bấm biểu đồ tuần ở hồ sơ SV phía GV.
 
 ## Đợt 28/11 — tiếp quản (10:40 ngày 28/11/2026; chỉ đạo "hoàn thiện trước bảo vệ" P0–P7)
 - git: HEAD 1902bf4, 46 tệp đợt 27/11 chưa commit (21 sửa + 25 mới). Dự phòng: D:\DLU-LMS\Backups\wip-27-11-20261128-1040.patch

@@ -1,4 +1,4 @@
-<#
+﻿<#
   28/11 (P6.2, P6.4) — Quay video dự phòng các luồng chính theo kịch bản bảo vệ, đồng thời bấm giờ từng bước (tổng duyệt
   tự động). Phía sinh viên: tài khoản của chủ dự án (chỉ hiện MSSV của chính chủ). Phía giảng viên: BẬT chế độ trình chiếu
   ("SV nn") trước khi mở bất kỳ danh sách nào. Không bấm Gửi nhắc / Nhắc N SV / Xuất CSV.
@@ -61,7 +61,8 @@ try {
     Start-Rec 'phan-2-giang-vien'
     Try-Step 'GV' 'Lớp tôi dạy' { Start-Sleep 4 }
     Try-Step 'GV' 'Mở một lớp' {
-        $row = @(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match 'sinh viên' -and $_.Y -gt 600 } | Sort-Object Y)[0]
+        # Dòng LỚP ("… · 124 SV"), không phải dòng tổng của học kỳ ("… 360 sinh viên", bấm vào chỉ mở/thu nhóm).
+        $row = @(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match '\d+ SV' -and $_.Y -gt 600 -and $_.Y -lt 2000 } | Sort-Object Y)[0]
         Tap-Node $row; Start-Sleep 5 }
     Try-Step 'GV' 'Điểm danh (chỉ xem)' {
         Tap-Ui '^Điểm danh' 10 -Clickable | Out-Null; Start-Sleep 5; Back; Start-Sleep 1; Back; Start-Sleep 1 }
