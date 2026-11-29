@@ -88,6 +88,12 @@ class DemoAccountsAdminTest {
     }
 
     @Test
+    void initAcceptsRealV4() {
+        when(jdbc.queryForObject("SELECT current_database()", String.class)).thenReturn("lms_mobile_group_real_v4");
+        assertEquals(DemoAccountsAdmin.EXIT_OK, admin.init("on", PW, List.of()));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void initStoresOneBcryptHashPerUserAndPrintsOnlyCounts() {
         assertEquals(DemoAccountsAdmin.EXIT_OK, admin.init("on", PW, List.of()));

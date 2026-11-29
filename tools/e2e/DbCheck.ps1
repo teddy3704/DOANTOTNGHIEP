@@ -1,6 +1,6 @@
 ﻿# Dot-source. Strict read-only database checks for tools\Run-E2E.ps1.
 # - Target comes from .local\backend.json (the database the backend really uses) and must be loopback +
-#   lms_mobile_group_real or _real_v2; the connected server is re-checked with current_database()/inet_server_port().
+#   lms_mobile_group_real or _real_v2/_v3/_v4; the connected server is re-checked with current_database()/inet_server_port().
 # - psql runs as a child process with ON_ERROR_STOP, -w (never prompts) and a timeout; the password is put only into the
 #   CHILD's environment, so the caller's environment (PGPASSWORD etc.) is never changed.
 # - Non-zero exit, timeout, empty output or output that does not match the expected pattern throws (DB_EXIT_n,
@@ -11,8 +11,8 @@ $script:PsqlExe = 'D:\DLU-LMS\Toolchains\pgsql-18-verified\bin\psql.exe'
 function Get-DbTarget([string]$ConfigPath = (Join-Path (Split-Path (Split-Path $PSScriptRoot)) '.local\backend.json')) {
     if (-not (Test-Path -LiteralPath $ConfigPath)) { throw 'DB_TARGET_MISSING: .local\backend.json not found' }
     $c = [IO.File]::ReadAllText($ConfigPath) | ConvertFrom-Json
-    $m = [regex]::Match([string]$c.DB_URL, '^jdbc:postgresql://(127\.0\.0\.1|localhost):(\d+)/(lms_mobile_group_real(?:_v2|_v3)?)(?:\?.*)?$')
-    if (-not $m.Success) { throw 'DB_TARGET_INVALID: backend.json DB_URL is not a loopback lms_mobile_group_real(_v2) database' }
+    $m = [regex]::Match([string]$c.DB_URL, '^jdbc:postgresql://(127\.0\.0\.1|localhost):(\d+)/(lms_mobile_group_real(?:_v2|_v3|_v4)?)(?:\?.*)?$')
+    if (-not $m.Success) { throw 'DB_TARGET_INVALID: backend.json DB_URL is not a loopback lms_mobile_group_real(_v2|_v3|_v4) database' }
     return [pscustomobject]@{
         Host = '127.0.0.1'; Port = [int]$m.Groups[2].Value; Database = $m.Groups[3].Value
         User = [string]$c.DB_USERNAME; Password = [string]$c.DB_PASSWORD

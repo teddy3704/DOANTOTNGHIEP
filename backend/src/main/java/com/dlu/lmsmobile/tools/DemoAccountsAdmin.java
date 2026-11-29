@@ -27,7 +27,7 @@ public class DemoAccountsAdmin {
     public static final int EXIT_OK = 0;
     public static final int EXIT_REFUSED = 2;
     public static final int EXIT_ERROR = 1;
-    static final Set<String> DATABASES = Set.of("lms_mobile_group_real", "lms_mobile_group_real_v2", "lms_mobile_group_real_v3");
+    static final Set<String> DATABASES = Set.of("lms_mobile_group_real", "lms_mobile_group_real_v2", "lms_mobile_group_real_v3", "lms_mobile_group_real_v4");
 
     static final String ELIGIBLE_SQL = """
         WITH teachers AS (SELECT DISTINCT teacherid AS id FROM derived.teacher_course_overview WHERE teacherid IS NOT NULL),
@@ -152,7 +152,7 @@ public class DemoAccountsAdmin {
     private int guardDatabase() {
         String db = jdbc.queryForObject("SELECT current_database()", String.class);
         if (!DATABASES.contains(db)) {
-            out.println("TỪ CHỐI: chỉ chạy trên lms_mobile_group_real, _v2 hoặc _v3.");
+            out.println("TỪ CHỐI: chỉ chạy trên lms_mobile_group_real, _v2, _v3 hoặc _v4.");
             return EXIT_REFUSED;
         }
         return EXIT_OK;
@@ -324,7 +324,7 @@ public class DemoAccountsAdmin {
     private int guard() {
         String db = jdbc.queryForObject("SELECT current_database()", String.class);
         if (!DATABASES.contains(db)) {
-            out.println("TỪ CHỐI: chỉ chạy trên lms_mobile_group_real, _v2 hoặc _v3.");
+            out.println("TỪ CHỐI: chỉ chạy trên lms_mobile_group_real, _v2, _v3 hoặc _v4.");
             return EXIT_REFUSED;
         }
         Boolean table = jdbc.queryForObject("SELECT to_regclass('app.user_accounts') IS NOT NULL", Boolean.class);

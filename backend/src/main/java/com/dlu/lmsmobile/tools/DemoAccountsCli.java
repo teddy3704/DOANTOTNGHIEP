@@ -31,8 +31,8 @@ public final class DemoAccountsCli {
             System.exit(DemoAccountsAdmin.EXIT_ERROR);
         }
         String url = System.getenv("DB_URL");
-        if (url == null || !url.matches("^jdbc:postgresql://(?:localhost|127\\.0\\.0\\.1):[0-9]+/lms_mobile_group_real(?:_v2|_v3)?(?:\\?.*)?$")) {
-            out.println("TỪ CHỐI: DB_URL phải là lms_mobile_group_real, _v2 hoặc _v3 trên máy này.");
+        if (url == null || !url.matches("^jdbc:postgresql://(?:localhost|127\\.0\\.0\\.1):[0-9]+/lms_mobile_group_real(?:_v2|_v3|_v4)?(?:\\?.*)?$")) {
+            out.println("TỪ CHỐI: DB_URL phải là lms_mobile_group_real, _v2, _v3 hoặc _v4 trên máy này.");
             System.exit(DemoAccountsAdmin.EXIT_REFUSED);
         }
         SingleConnectionDataSource ds = new SingleConnectionDataSource(url, System.getenv("DB_USERNAME"),
