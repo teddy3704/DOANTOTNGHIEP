@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [ValidateSet('lms_mobile_group_real_v3')][string]$Database = 'lms_mobile_group_real_v3',
+    [ValidateSet('lms_mobile_group_real_v3', 'lms_mobile_group_real_v4')][string]$Database = 'lms_mobile_group_real_v4',
     [ValidateSet(55432, 55499)][int]$Port = 55499,
     # Without -Apply only counts are shown.
     [switch]$Apply

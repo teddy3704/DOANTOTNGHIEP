@@ -85,6 +85,11 @@ function Send-Text([string]$Text) {
 function Clear-Field { Adb-Ok shell input keyevent KEYCODE_MOVE_END | Out-Null; Adb-Ok shell input keyevent (@(67) * 40) | Out-Null }
 function Hide-Keyboard { Adb-Ok shell input keyevent 111 | Out-Null }   # ESC closes the IME without leaving the screen
 function Back { Adb-Ok shell input keyevent 4 | Out-Null }
+# 29/11: chỉ gửi ESC khi bàn phím đang hiện — ESC lúc không có bàn phím sẽ ĐÓNG hộp thoại (vd. hộp lý do sửa sau chốt).
+function Hide-KeyboardIfShown {
+    Start-Sleep -Milliseconds 500
+    if ((Adb-Ok shell dumpsys input_method | Out-String) -match 'mInputShown=true') { Hide-Keyboard; Start-Sleep -Milliseconds 400 }
+}
 function Swipe-Up([int]$Distance = 900) { Adb-Ok shell input swipe 540 1700 540 (1700 - $Distance) 350 | Out-Null }
 function Swipe-Down([int]$Distance = 900) { Adb-Ok shell input swipe 540 700 540 (700 + $Distance) 350 | Out-Null }
 

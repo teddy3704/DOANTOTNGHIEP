@@ -241,7 +241,7 @@ Scenario 'S3-ke-hoach-ca-nhan' {
     Tap-Node $btn
     Tap-Ui ("^Ngày mai " + [regex]::Escape((Vi-Dm $d1)) + '$') 10 | Out-Null
     Tap-Ui '^45 phút$' 5 | Out-Null
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[-1]); Send-Text $note; Hide-Keyboard; Start-Sleep -Milliseconds 500
+    Tap-Node (@(Get-UiNodes | Where-Object Editable)[-1]); Send-Text $note; Hide-KeyboardIfShown
     # Bấm đúp nút lưu (hai lần chạm liên tiếp): chỉ được tạo MỘT mục.
     $save = @(Find-Ui '^Thêm vào kế hoạch$' -Clickable | Sort-Object Y)[-1]
     Adb-Ok shell "input tap $($save.X) $($save.Y); input tap $($save.X) $($save.Y)" | Out-Null

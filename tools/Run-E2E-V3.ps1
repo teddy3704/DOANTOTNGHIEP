@@ -168,6 +168,13 @@ $tLogin = LoginOf $tf
 Scenario 'G1-lop-toi-day' {
     Restart-App
     Sign-In $tLogin 'lượt ghi danh' 'GV đăng nhập → Lớp tôi dạy'
+    # 29/11: E2E đối chiếu dòng trên màn với API theo MSSV → TẮT "Chế độ trình chiếu" của app nếu còn bật
+    # (Record-Demo bật nó cho video). Chỉ có tác dụng khi backend không ép ẩn danh (Start-Demo -AllowNames).
+    Tap-Ui '^Tài khoản$' 10 -Clickable | Out-Null; Start-Sleep 2
+    $sw = @(Get-UiNodes | Where-Object { $_.Label -match 'Chế độ trình chiếu' })[0]
+    if ($sw -and ($sw.Checked -or $sw.Selected)) { Tap-Node $sw; Start-Sleep 1 }
+    Back; Start-Sleep 1
+    Assert ([bool](Wait-Ui 'lượt ghi danh' 20)) 'quay lại Lớp tôi dạy'
     $state.gv = Login-Api $tLogin
     $sum = Get-Api "/dev/teachers/$($state.gv.userId)/classes/summary?groupBy=term" $state.gv
     Assert ([bool](Find-Ui ([regex]::Escape((TotalsText $sum))))) 'số tổng trên màn = API summary'

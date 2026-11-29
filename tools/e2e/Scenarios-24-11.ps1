@@ -26,7 +26,7 @@ Scenario 'G6-sua-sau-chot' {
     Assert ([bool](Wait-Ui 'Chưa lưu: 1 thay đổi' 10)) 'một thay đổi chưa lưu'
     Tap-Ui '^Lưu sửa$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui 'Sửa buổi đã chốt' 10)) 'hỏi lý do khi sửa sau chốt'
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E sua sau chot'; Hide-Keyboard
+    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E sua sau chot'; Hide-KeyboardIfShown
     Shot 'G6-ly-do'
     Tap-Ui '^Xác nhận$' 10 -Clickable | Out-Null
     Assert ([bool](Wait-Ui '^Đã lưu$' 20)) 'đã lưu'
@@ -111,7 +111,7 @@ Scenario 'G7-xung-dot-mat-mang-huy' {
     # Hủy buổi thử theo quyền, có lý do.
     Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Y -lt 300 -and $_.X -gt 900 })[-1]); Start-Sleep 1
     Tap-Ui '^Hủy buổi$' 10 | Out-Null
-    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E huy buoi thu'; Hide-Keyboard
+    Tap-Node (@(Get-UiNodes | Where-Object Editable)[0]); Send-Text 'E2E huy buoi thu'; Hide-KeyboardIfShown
     Tap-Ui '^Xác nhận$' 10 -Clickable | Out-Null; Start-Sleep 3
     Assert ((Session-Get $sid 'limit=1').session.status -eq 'CANCELLED') 'buổi đã hủy'
     Shot 'G7-da-huy'
