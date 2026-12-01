@@ -105,11 +105,14 @@ class TeachingScopeV3IT {
             long teacher = ((Number) e.get("user_id")).longValue();
             Set<Long> want = new TreeSet<>();
             for (Object o : (List<Object>) e.get("course_ids")) want.add(((Number) o).longValue());
+            // 01/12: "Lớp tôi dạy" chỉ gồm lớp có trong CSDL LMS (DAY_DU) → đáp án = CSV ∩ lớp có trong CSDL.
+            want.retainAll(jdbc.queryForList(
+                "SELECT courseid FROM derived.teaching_courses WHERE data_scope = 'DAY_DU'", Long.class));
             List<Map<String, Object>> got = allClasses(teacher, null, "term", null);
             Set<Long> ids = new TreeSet<>();
             for (Map<String, Object> c : got) ids.add(((Number) c.get("courseId")).longValue());
             assertEquals(got.size(), ids.size(), "phân trang không được trùng lớp");
-            assertEquals(want, ids, "tập lớp API = tập lớp từ CSV gốc");
+            assertEquals(want, ids, "tập lớp API = tập lớp từ CSV gốc có trong CSDL");
             Map<String, Object> summary = classes.summary(teacher, null, null, "term");
             Map<String, Object> totals = (Map<String, Object>) summary.get("totals");
             assertEquals(want.size(), ((Number) totals.get("classes")).intValue());
@@ -145,6 +148,7 @@ class TeachingScopeV3IT {
         assertThrows(ForbiddenException.class, () -> attendance.classAttendance(teacher, other));
         List<Map<String, Object>> co = jdbc.queryForList("""
             SELECT courseid, min(teacherid) AS a, max(teacherid) AS b FROM derived.teaching_assignments
+            WHERE courseid IN (SELECT courseid FROM derived.teaching_courses WHERE data_scope = 'DAY_DU')
             GROUP BY courseid HAVING count(*) >= 2 ORDER BY courseid LIMIT 1""");
         assertFalse(co.isEmpty(), "bản xuất có lớp đồng giảng");
         long c = ((Number) co.get(0).get("courseid")).longValue();
@@ -160,6 +164,7 @@ class TeachingScopeV3IT {
         // Lớp có sinh viên ghi danh bằng nhiều phương thức (nếu có), nếu không thì lớp lớn nhất.
         List<Map<String, Object>> pick = jdbc.queryForList("""
             SELECT a.teacherid, r.courseid FROM realimport.scope_roster r JOIN derived.teaching_assignments a ON a.courseid = r.courseid
+            WHERE r.courseid IN (SELECT courseid FROM derived.teaching_courses WHERE data_scope = 'DAY_DU')
             ORDER BY (r.enrolment_rows > 1) DESC, r.courseid LIMIT 1""");
         long teacher = ((Number) pick.get(0).get("teacherid")).longValue();
         long course = ((Number) pick.get(0).get("courseid")).longValue();
@@ -380,7 +385,9 @@ class TeachingScopeV3IT {
         Map<String, Object> out = classes.comparison(teacher, "all", null);
         List<Map<String, Object>> rows = new ArrayList<>();
         for (String k : List.of("comparable", "lowCoverage", "noData")) rows.addAll((List<Map<String, Object>>) out.get(k));
-        long assigned = jdbc.queryForObject("SELECT count(DISTINCT courseid) FROM derived.teaching_assignments WHERE teacherid = ?",
+        long assigned = jdbc.queryForObject("""
+            SELECT count(DISTINCT a.courseid) FROM derived.teaching_assignments a
+            JOIN derived.teaching_courses c ON c.courseid = a.courseid AND c.data_scope = 'DAY_DU' WHERE a.teacherid = ?""",
             Long.class, teacher);
         assertEquals(assigned, rows.size());
         assertEquals(assigned, rows.stream().map(r -> r.get("courseId")).distinct().count());

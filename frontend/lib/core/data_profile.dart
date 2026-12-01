@@ -54,7 +54,7 @@ class DataProfile {
   static String get streak => isReal ? 'Chuỗi ngày nộp bài' : 'Chuỗi học';
 
   static String get portalNotLinked => isReal
-      ? 'Chưa có dữ liệu Portal cho MSSV này'
+      ? 'Chưa có bảng điểm cho tài khoản này'
       : 'Tài khoản chưa liên kết Portal đào tạo';
 
   static const transcriptSource = 'Bảng điểm: sinh viên nhập từ Portal đào tạo';

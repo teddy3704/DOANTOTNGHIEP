@@ -21,6 +21,7 @@ import '../../widgets/peer_comparison_widgets.dart';
 import 'student_goals_screen.dart';
 import 'student_flashcard_screen.dart';
 import '../../core/data_clock.dart';
+import '../../widgets/chart_tooltips.dart';
 
 class StudentAnalyticsScreen extends StatefulWidget {
   final ApiService? apiService;
@@ -403,6 +404,9 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
                   // Touch a point: which week and how many graded activities were completed.
                   lineTouchData: LineTouchData(
                     touchTooltipData: LineTouchTooltipData(
+                      getTooltipColor: (_) => const Color(0xEE263238),
+                      tooltipBorderRadius: BorderRadius.circular(8),
+                      maxContentWidth: 260,
                       fitInsideHorizontally: true,
                       fitInsideVertically: true,
                       getTooltipItems: (spots) => [
@@ -410,11 +414,7 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
                           LineTooltipItem(
                             'Tuần từ ${points[s.x.toInt()].weekStart.day}/${points[s.x.toInt()].weekStart.month}\n'
                             '${s.y.toInt()} ${DataProfile.isReal ? 'hoạt động có chấm điểm đã hoàn thành' : 'bài đã hoàn thành'}',
-                            const TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
+                            chartTipStyle,
                           ),
                       ],
                     ),

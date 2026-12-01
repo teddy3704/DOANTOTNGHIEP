@@ -68,7 +68,7 @@ class _TermSectionState extends State<TermSection> {
         return const EmptyState(
           'Chưa có học phần nào',
           subtitle:
-              'Học phần sẽ hiện khi có bảng điểm Portal hoặc khi bạn được ghi danh vào lớp trên LMS.',
+              'Học phần sẽ hiện khi có bảng điểm hoặc khi bạn được ghi danh vào lớp trên LMS.',
         );
       }
       final term = data.terms.firstWhere(
@@ -86,15 +86,6 @@ class _TermSectionState extends State<TermSection> {
       key: const Key('term-section'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!data.complete && data.note != null)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: Text(
-              data.note!,
-              key: const Key('terms-incomplete'),
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
         SingleChildScrollView(
           key: const Key('term-chips'),
           scrollDirection: Axis.horizontal,
@@ -125,11 +116,6 @@ class _TermSectionState extends State<TermSection> {
           key: const Key('term-summary'),
           style: theme.textTheme.titleSmall,
         ),
-        if (s.lmsOnly > 0)
-          Text(
-            '${s.lmsOnly} lớp trên LMS chưa có số tín chỉ (không có trong bảng điểm Portal).',
-            style: theme.textTheme.bodySmall,
-          ),
         const SizedBox(height: 4),
         for (final c in term.courses) _row(context, c),
       ],
@@ -150,19 +136,6 @@ class _TermSectionState extends State<TermSection> {
     TermCourseStatus.scored =>
       '${_vn(c.score10)} / 10 · ${c.letter ?? ''} · ${_vn(c.score4)} / 4',
   };
-
-  static const noGradesLabel = 'Có lớp trên LMS, chưa có điểm trong dữ liệu';
-
-  String _source(TermCourse c) => c.lmsNoGrades
-      ? noGradesLabel
-      : switch (c.source) {
-          TermSource.both => 'Có lớp trên LMS',
-          TermSource.portalOnly => 'Chỉ có trên Portal',
-          TermSource.lmsOnly =>
-            c.notInPortal
-                ? 'Chưa có trong bảng điểm Portal'
-                : 'Chỉ có trên LMS',
-        };
 
   Widget _row(BuildContext context, TermCourse c) {
     final theme = Theme.of(context);
@@ -204,24 +177,6 @@ class _TermSectionState extends State<TermSection> {
                       ].join(' · '),
                       style: theme.textTheme.bodySmall,
                     ),
-                    Text(
-                      _source(c),
-                      key: Key(
-                        'term-source-${c.code ?? c.lmsCourseId ?? c.name}',
-                      ),
-                      style: theme.textTheme.labelSmall,
-                    ),
-                    if (c.termFromStartDate)
-                      Text(
-                        'Học kỳ suy từ ngày bắt đầu',
-                        key: Key(
-                          'term-guessed-${c.code ?? c.lmsCourseId ?? c.name}',
-                        ),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                          fontStyle: FontStyle.italic,
-                        ),
-                      ),
                     if (warn && c.reason != null)
                       Text(
                         'Mức ${c.level!.label}: ${c.reason}',

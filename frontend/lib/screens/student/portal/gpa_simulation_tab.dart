@@ -353,7 +353,7 @@ class _GpaSimulationViewState extends State<GpaSimulationView> {
           );
         } else if (c.credits > 0) {
           lines.add(
-            '$step. ${c.name}: điểm ${e.value} không đạt nên không vào GPA tích lũy (như Portal).',
+            '$step. ${c.name}: điểm ${e.value} không đạt nên không vào GPA tích lũy.',
           );
         }
         step++;
@@ -438,7 +438,7 @@ class _CoursePicker extends StatelessWidget {
       course.improvement
           ? 'Học cải thiện ${course.credits} tín chỉ (thay điểm cũ ${vn(course.previousScore4)} / 4 nếu cao hơn)'
           : '${course.credits} tín chỉ',
-      if (lms) 'LMS: ${course.lmsCourseName}',
+
       if (course.forecastPercent != null)
         'điểm hiện có ${vn(course.forecastPercent, 1)}%',
       if (!lms && course.status == ProgramStatus.inProgress) 'Đang học',

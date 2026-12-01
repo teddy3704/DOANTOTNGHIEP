@@ -5,6 +5,7 @@ import '../../../models/portal.dart';
 import '../../../services/api_service.dart';
 import '../../../widgets/learning_widgets.dart';
 import '../../../widgets/portal_widgets.dart';
+import '../../../widgets/chart_tooltips.dart';
 
 /// V3-P4: own conduct (rèn luyện) scores per term.
 class ConductTab extends StatelessWidget {
@@ -38,9 +39,22 @@ class ConductTab extends StatelessWidget {
               Card(
                 child: ListTile(
                   title: Text(t.label),
-                  subtitle: Text(
-                    'Tự đánh giá ${vn(t.selfScore, 0)} · Lớp ${vn(t.classScore, 0)} · Khoa ${vn(t.departmentScore, 0)}',
-                  ),
+                  // 01/12: chỉ hiện điểm từng cấp khi có; dữ liệu chỉ có điểm tổng thì không hiện dòng "— · — · —".
+                  subtitle:
+                      t.selfScore == null &&
+                          t.classScore == null &&
+                          t.departmentScore == null
+                      ? null
+                      : Text(
+                          [
+                            if (t.selfScore != null)
+                              'Tự đánh giá ${vn(t.selfScore, 0)}',
+                            if (t.classScore != null)
+                              'Lớp ${vn(t.classScore, 0)}',
+                            if (t.departmentScore != null)
+                              'Khoa ${vn(t.departmentScore, 0)}',
+                          ].join(' · '),
+                        ),
                   trailing: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.end,
@@ -78,6 +92,14 @@ class _ConductChart extends StatelessWidget {
             BarChartData(
               minY: 0,
               maxY: 100,
+              barTouchData: clearBarTouch((x) {
+                if (x < 0 || x >= terms.length) return null;
+                final t = terms[x];
+                final score = t.finalScore;
+                return '${t.label}\n'
+                    '${score == null ? 'Chưa có điểm' : '${score.round()} điểm'}'
+                    '${t.classification == null || t.classification!.isEmpty ? '' : ' · ${t.classification}'}';
+              }),
               gridData: const FlGridData(drawVerticalLine: false),
               borderData: FlBorderData(show: false),
               titlesData: FlTitlesData(

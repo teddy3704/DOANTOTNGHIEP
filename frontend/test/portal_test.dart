@@ -421,7 +421,7 @@ void main() {
       expect(find.textContaining('Thiếu: TIN3206'), findsOneWidget);
       await tester.tap(find.text('Học kỳ 5'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('LMS: Software Testing'), findsOneWidget);
+      expect(find.textContaining('LMS: Software Testing'), findsNothing);
     });
 
     testWidgets('14/11: target rows show "cần x / 4" only when feasible, never above 4', (

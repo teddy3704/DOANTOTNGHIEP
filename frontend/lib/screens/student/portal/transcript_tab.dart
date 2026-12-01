@@ -5,6 +5,7 @@ import '../../../models/portal.dart';
 import '../../../services/api_service.dart';
 import '../../../widgets/learning_widgets.dart';
 import '../../../widgets/portal_widgets.dart';
+import '../../../widgets/chart_tooltips.dart';
 
 /// V3-P1: transcript by term, GPA (term and cumulative) and a failed-courses filter.
 class TranscriptTab extends StatefulWidget {
@@ -164,6 +165,16 @@ class GpaChart extends StatelessWidget {
                   maxX: (terms.length - 1).toDouble(),
                   gridData: const FlGridData(drawVerticalLine: false),
                   borderData: FlBorderData(show: false),
+                  lineTouchData: clearLineTouch((x, _) {
+                    if (x < 0 || x >= terms.length) return null;
+                    final t = terms[x];
+                    return [
+                      t.label,
+                      if (t.gpa4 != null) 'GPA học kỳ: ${viNum(t.gpa4!)}',
+                      if (t.cumulativeGpa4 != null)
+                        'GPA tích lũy: ${viNum(t.cumulativeGpa4!)}',
+                    ].join('\n');
+                  }),
                   titlesData: FlTitlesData(
                     topTitles: const AxisTitles(),
                     rightTitles: const AxisTitles(),

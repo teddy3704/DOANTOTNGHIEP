@@ -7,6 +7,7 @@ import 'chart_axis.dart';
 import '../models/peer_comparison.dart';
 import '../models/student_course.dart';
 import '../services/api_service.dart';
+import 'chart_tooltips.dart';
 
 /// V2-N3 card for one course: conclusion text plus a 5-bin histogram with "my" bar highlighted.
 /// Hidden when the request fails, so it never blocks the rest of the screen.
@@ -84,8 +85,7 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
                 metric.suppressed
                     ? 'Chỉ so sánh khi lớp có từ ${data.minClassSize} sinh viên có dữ liệu '
                           '(hiện có ${metric.classSize}), để không ai đoán được kết quả của người khác.'
-                    : 'Ẩn danh: chỉ có số lượng theo khoảng 20%, không có tên hay điểm của ai. '
-                          'Lớp có ${metric.classSize} sinh viên có dữ liệu.',
+                    : 'Lớp có ${metric.classSize} sinh viên có dữ liệu. Chạm vào một cột để xem số sinh viên.',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -106,7 +106,13 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
           maxY: maxCount.toDouble(),
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
-          barTouchData: BarTouchData(enabled: false),
+          barTouchData: clearBarTouch(
+            (x) => x < 0 || x > 4
+                ? null
+                : 'Khoảng ${x * 20}–${x * 20 + 20}%\n'
+                      '${metric.histogram[x]} sinh viên'
+                      '${x == metric.myBin ? ' · bạn ở khoảng này' : ''}',
+          ),
           titlesData: FlTitlesData(
             topTitles: const AxisTitles(),
             rightTitles: const AxisTitles(),

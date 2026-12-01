@@ -159,6 +159,13 @@ function Sign-In([string]$login, [string]$ready, [string]$what) {
     Timed $what { Tap-Ui '^Đăng nhập$' 10 -Clickable | Out-Null } "$ready|^Bỏ qua$" 60 | Out-Null
     if (Find-Ui '^Bỏ qua$' -Clickable) { Tap-Ui '^Bỏ qua$' 5 -Clickable | Out-Null; Assert ([bool](Wait-Ui $ready 40)) "$what (after intro)" }
 }
+# 01/12: "Lớp tôi dạy" chỉ gồm lớp có trong CSDL LMS (data_scope DAY_DU) → đáp án = lớp trong CSV có trong CSDL.
+. (Join-Path $PSScriptRoot 'e2e\DbCheck.ps1')
+function In-Db([long[]]$ids) {
+    if ($ids.Count -eq 0) { return @() }
+    $csv = Invoke-DbScalar -Target (Get-DbTarget) -Expect '[0-9,]*' -Sql ("SELECT coalesce(string_agg(courseid::text, ',' ORDER BY courseid), '') FROM derived.teaching_courses WHERE data_scope = 'DAY_DU' AND courseid IN (" + ($ids -join ',') + ")")
+    return @(if ($csv) { $csv -split ',' | ForEach-Object { [long]$_ } })
+}
 function TotalsText($s) { '{0} lớp · {1} sinh viên · {2} lượt ghi danh' -f $s.totals.classes, $s.totals.uniqueStudents, $s.totals.enrolments }
 
 Write-Host "E2E $RunLabel on $Serial, APK $($apkSha.Substring(0,8))"
@@ -171,8 +178,8 @@ Scenario 'G1-lop-toi-day' {
     $state.gv = Login-Api $tLogin
     $sum = Get-Api "/dev/teachers/$($state.gv.userId)/classes/summary?groupBy=term" $state.gv
     Assert ([bool](Wait-Ui ([regex]::Escape((TotalsText $sum))) 30)) 'số tổng trên màn = API summary'
-    $want = @((Get-Content -Raw $tf.FullName | ConvertFrom-Json).course_ids).Count
-    Assert ($sum.totals.classes -eq $want) "API classes = CSV gốc ($want)"
+    $want = @(In-Db @((Get-Content -Raw $tf.FullName | ConvertFrom-Json).course_ids | ForEach-Object { [long]$_ })).Count
+    Assert ($sum.totals.classes -eq $want) "API classes = lớp trong CSV gốc có trong CSDL ($want)"
     Shot 'G1-lop-toi-day'
     # 29/11: E2E đối chiếu dòng trên màn với API theo MSSV → TẮT "Chế độ trình chiếu" của app nếu còn bật
     # (Record-Demo bật nó cho video). Chỉ có tác dụng khi backend không ép ẩn danh (Start-Demo -AllowNames).

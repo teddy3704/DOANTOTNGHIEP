@@ -133,7 +133,6 @@ class _CourseTile extends StatelessWidget {
       if (c.code != null) c.code!,
       if (c.credits != null) '${c.credits} TC',
       c.compulsory ? 'Bắt buộc' : 'Tự chọn',
-      if (c.lmsCourseName != null) 'LMS: ${c.lmsCourseName}',
     ].join(' · ');
     return ListTile(
       dense: true,

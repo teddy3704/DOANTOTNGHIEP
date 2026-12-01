@@ -41,7 +41,7 @@ void main() {
       DataProfile.activityChartTitle,
       'Số lượt nộp bài và làm bài kiểm tra theo ngày',
     );
-    expect(DataProfile.portalNotLinked, 'Chưa có dữ liệu Portal cho MSSV này');
+    expect(DataProfile.portalNotLinked, 'Chưa có bảng điểm cho tài khoản này');
     expect(DataProfile.noAttendance, startsWith('Không có dữ liệu'));
     for (final label in [
       DataProfile.learningHealthIntro,

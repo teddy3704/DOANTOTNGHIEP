@@ -24,7 +24,6 @@ import '../student/calendar_screen.dart';
 import '../student/flashcard_review_screen.dart';
 import '../student/focus_timer_screen.dart';
 import '../student/grade_forecast_screen.dart';
-import '../portal_sources_screen.dart';
 import '../search_screen.dart';
 import '../student/portal/conduct_tab.dart';
 import '../student/portal/decisions_tab.dart';
@@ -695,7 +694,7 @@ class GpaHomeCard extends StatelessWidget {
         child: ListTile(
           leading: const Icon(Icons.cloud_off_outlined),
           title: const Text('GPA'),
-          subtitle: const Text('Chưa tải được bảng điểm Portal.'),
+          subtitle: const Text('Chưa tải được bảng điểm.'),
           trailing: TextButton(
             key: const Key('gpa-card-retry'),
             onPressed: onRetry,
@@ -716,7 +715,7 @@ class GpaHomeCard extends StatelessWidget {
                 ? (DataProfile.isReal
                       ? DataProfile.portalNotLinked
                       : 'Tài khoản chưa liên kết bảng điểm Portal')
-                : 'Chưa có GPA tích lũy trong bảng điểm Portal',
+                : 'Chưa có GPA tích lũy',
           ),
           trailing: const Icon(Icons.chevron_right),
           onTap: onOpen,
@@ -1055,8 +1054,9 @@ class _GpaTabState extends State<GpaTab> {
   );
 }
 
-/// Học vụ: bốn mục của Portal, mỗi mục một dòng có mô tả ngắn.
-class AcademicRecordsSection extends StatelessWidget {
+/// Học vụ: bốn mục (bảng điểm, chương trình đào tạo, rèn luyện, quyết định học vụ).
+/// 01/12: mục nào máy chủ không có dữ liệu cho sinh viên này thì không hiện nút (không mở ra một màn trống).
+class AcademicRecordsSection extends StatefulWidget {
   final ApiService api;
   const AcademicRecordsSection({super.key, required this.api});
 
@@ -1087,6 +1087,33 @@ class AcademicRecordsSection extends StatelessWidget {
     ),
   ];
 
+  @override
+  State<AcademicRecordsSection> createState() => _AcademicRecordsSectionState();
+}
+
+class _AcademicRecordsSectionState extends State<AcademicRecordsSection> {
+  ApiService get api => widget.api;
+
+  /// Bảng điểm luôn có lối vào (màn đó tự báo khi chưa có); ba mục còn lại chỉ hiện khi tải được.
+  final Set<String> _available = {'transcript'};
+
+  @override
+  void initState() {
+    super.initState();
+    _probe('program', () => api.getProgramProgress());
+    _probe('conduct', () => api.getConduct());
+    _probe('decisions', () => api.getDecisions());
+  }
+
+  Future<void> _probe(String id, Future<Object?> Function() load) async {
+    try {
+      await load();
+      if (mounted) setState(() => _available.add(id));
+    } catch (_) {
+      // Không có nguồn dữ liệu cho mục này: ẩn nút.
+    }
+  }
+
   Widget _page(BuildContext context, String id) => switch (id) {
     'transcript' => TranscriptTab(api: api),
     'program' => ProgramTab(api: api),
@@ -1115,19 +1142,20 @@ class AcademicRecordsSection extends StatelessWidget {
       spacing: 8,
       runSpacing: 8,
       children: [
-        for (final e in entries)
-          Tooltip(
-            message: e.$4,
-            child: OutlinedButton.icon(
-              key: Key('academic-${e.$1}'),
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
+        for (final e in AcademicRecordsSection.entries)
+          if (_available.contains(e.$1))
+            Tooltip(
+              message: e.$4,
+              child: OutlinedButton.icon(
+                key: Key('academic-${e.$1}'),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                ),
+                onPressed: () => _open(context, e),
+                icon: Icon(e.$2, size: 18),
+                label: Text(e.$3),
               ),
-              onPressed: () => _open(context, e),
-              icon: Icon(e.$2, size: 18),
-              label: Text(e.$3),
             ),
-          ),
       ],
     ),
   );
@@ -1356,18 +1384,6 @@ class PersonalTab extends StatelessWidget {
         Card(
           child: Column(
             children: [
-              _tile(
-                context,
-                'sources',
-                Icons.hub_outlined,
-                'Nguồn dữ liệu',
-                'LMS, Portal và thời điểm cập nhật',
-                () => Scaffold(
-                  appBar: AppBar(title: const Text('Nguồn dữ liệu')),
-                  body: PortalSourcesScreen(api: api),
-                ),
-              ),
-              const Divider(indent: 56),
               ListTile(
                 key: const Key('personal-intro'),
                 leading: const Icon(Icons.slideshow_outlined),

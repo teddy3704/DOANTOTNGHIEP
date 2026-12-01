@@ -9,6 +9,7 @@ import '../../models/study_session.dart';
 import '../../services/api_exception.dart';
 import '../../services/api_service.dart';
 import '../../services/focus_session_store.dart';
+import '../../widgets/chart_tooltips.dart';
 
 enum _Phase { setup, focus, saving, rest, done }
 
@@ -759,6 +760,12 @@ class _StudyMinutesChartState extends State<StudyMinutesChart> {
                   BarChartData(
                     minY: 0,
                     maxY: max < 30 ? 30 : (max * 1.15).ceilToDouble(),
+                    barTouchData: clearBarTouch((x) {
+                      if (x < 0 || x >= s.days.length) return null;
+                      final d = s.days[x].date;
+                      return '${_weekdays[d.weekday - 1]} ${d.day}/${d.month}\n'
+                          '${s.days[x].minutes} phút học';
+                    }),
                     gridData: const FlGridData(drawVerticalLine: false),
                     borderData: FlBorderData(show: false),
                     titlesData: FlTitlesData(

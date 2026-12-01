@@ -327,7 +327,8 @@ class _ClassAnalyticsBodyState extends State<ClassAnalyticsBody> {
               lines: [
                 '${d.weeklyChange!.worsened.length} sinh viên xuống mức kém hơn,'
                     ' ${d.weeklyChange!.improved.length} sinh viên lên mức tốt hơn',
-                'Bài quá hạn: ${d.weeklyChange!.overdueBefore} → ${d.weeklyChange!.overdueNow} lượt',
+                // 01/12: máy chủ đếm SINH VIÊN có bài quá hạn (overdue_students), không phải số lượt.
+                'Sinh viên có bài quá hạn: ${d.weeklyChange!.overdueBefore} → ${d.weeklyChange!.overdueNow}',
               ],
             ),
           ],

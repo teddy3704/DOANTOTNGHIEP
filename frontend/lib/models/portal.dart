@@ -34,7 +34,7 @@ class DataUntil {
 
   String get label => DataProfile.isReal
       // Real export: the student's own transcript file; the term is the text they typed.
-      ? '${DataProfile.transcriptSource} · đến ${termLabel(termId)} $yearStudy'
+      ? 'Tính đến ${termLabel(termId)} $yearStudy'
       : 'Dữ liệu Portal đến ${termLabel(termId)} năm $yearStudy';
 }
 
