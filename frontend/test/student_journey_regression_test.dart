@@ -93,7 +93,10 @@ void main() {
         now,
         grouping: TaskGrouping.course,
       );
-      expect(groups.map((g) => g.tasks.length).fold<int>(0, (a, b) => a + b), 3);
+      expect(
+        groups.map((g) => g.tasks.length).fold<int>(0, (a, b) => a + b),
+        3,
+      );
     });
 
     test('search ignores accents and filters by course', () {
@@ -102,13 +105,21 @@ void main() {
         task(2, courseId: 2, course: 'Lập trình web'),
       ];
       expect(
-        filterTasks(tasks, TaskFilter.all, now, query: 'toan roi')
-            .map((t) => t.sourceId),
+        filterTasks(
+          tasks,
+          TaskFilter.all,
+          now,
+          query: 'toan roi',
+        ).map((t) => t.sourceId),
         [1],
       );
       expect(
-        filterTasks(tasks, TaskFilter.all, now, courseKey: 'id:2')
-            .map((t) => t.sourceId),
+        filterTasks(
+          tasks,
+          TaskFilter.all,
+          now,
+          courseKey: 'id:2',
+        ).map((t) => t.sourceId),
         [2],
       );
       expect(foldSearch('Đường  Ưu'), 'duong uu');
@@ -120,7 +131,9 @@ void main() {
     ) async {
       await tester.pumpWidget(
         MaterialApp(
-          home: Scaffold(body: CompactTaskTile(task: task(9), now: now)),
+          home: Scaffold(
+            body: CompactTaskTile(task: task(9), now: now),
+          ),
         ),
       );
       expect(find.textContaining('Chưa có hạn'), findsOneWidget);
@@ -134,10 +147,7 @@ void main() {
     tearDown(() => AppFeatures.debugSetCompact(false));
 
     test('keys are stable and unique', () {
-      expect(
-        simCourseKeys([sim('A'), sim('B'), sim('A')]),
-        ['A', 'B', 'A#2'],
-      );
+      expect(simCourseKeys([sim('A'), sim('B'), sim('A')]), ['A', 'B', 'A#2']);
     });
 
     Future<void> pump(WidgetTester tester, GpaSimulation s) =>
@@ -154,27 +164,28 @@ void main() {
     ChoiceChip chip(WidgetTester tester, String code, String letter) =>
         tester.widget<ChoiceChip>(find.byKey(Key('pick-$code-$letter')));
 
-    testWidgets('choice follows the course after refresh, reorder and removal', (
-      tester,
-    ) async {
-      await pump(tester, simulation([sim('A'), sim('B', forecast: 'C')]));
-      await tester.ensureVisible(find.byKey(const Key('pick-A-A')));
-      await tester.tap(find.byKey(const Key('pick-A-A')));
-      await tester.pump();
-      expect(chip(tester, 'A', 'A').selected, isTrue);
+    testWidgets(
+      'choice follows the course after refresh, reorder and removal',
+      (tester) async {
+        await pump(tester, simulation([sim('A'), sim('B', forecast: 'C')]));
+        await tester.ensureVisible(find.byKey(const Key('pick-A-A')));
+        await tester.tap(find.byKey(const Key('pick-A-A')));
+        await tester.pump();
+        expect(chip(tester, 'A', 'A').selected, isTrue);
 
-      // Refresh with the list reordered: A keeps "A", B keeps its forecast.
-      await pump(tester, simulation([sim('B', forecast: 'C'), sim('A')]));
-      expect(chip(tester, 'A', 'A').selected, isTrue);
-      expect(chip(tester, 'B', 'C').selected, isTrue);
-      expect(chip(tester, 'B', 'A').selected, isFalse);
+        // Refresh with the list reordered: A keeps "A", B keeps its forecast.
+        await pump(tester, simulation([sim('B', forecast: 'C'), sim('A')]));
+        expect(chip(tester, 'A', 'A').selected, isTrue);
+        expect(chip(tester, 'B', 'C').selected, isTrue);
+        expect(chip(tester, 'B', 'A').selected, isFalse);
 
-      // A removed: no crash, the choice is not moved to B.
-      await pump(tester, simulation([sim('B', forecast: 'C')]));
-      expect(tester.takeException(), isNull);
-      expect(chip(tester, 'B', 'C').selected, isTrue);
-      expect(chip(tester, 'B', 'A').selected, isFalse);
-    });
+        // A removed: no crash, the choice is not moved to B.
+        await pump(tester, simulation([sim('B', forecast: 'C')]));
+        expect(tester.takeException(), isNull);
+        expect(chip(tester, 'B', 'C').selected, isTrue);
+        expect(chip(tester, 'B', 'A').selected, isFalse);
+      },
+    );
 
     testWidgets('an untouched course follows the new forecast after refresh', (
       tester,
@@ -210,27 +221,27 @@ void main() {
         course(2, 'Lập trình web', overdue: 2),
       ], null);
       expect(
-        filterCourseGroups(groups, 'toan', CourseFilter.all)
-            .single
-            .courses
-            .single
-            .courseId,
+        filterCourseGroups(
+          groups,
+          'toan',
+          CourseFilter.all,
+        ).single.courses.single.courseId,
         1,
       );
       expect(
-        filterCourseGroups(groups, 'hp2', CourseFilter.all)
-            .single
-            .courses
-            .single
-            .courseId,
+        filterCourseGroups(
+          groups,
+          'hp2',
+          CourseFilter.all,
+        ).single.courses.single.courseId,
         2,
       );
       expect(
-        filterCourseGroups(groups, '', CourseFilter.overdue)
-            .single
-            .courses
-            .single
-            .courseId,
+        filterCourseGroups(
+          groups,
+          '',
+          CourseFilter.overdue,
+        ).single.courses.single.courseId,
         2,
       );
       expect(filterCourseGroups(groups, 'xyz', CourseFilter.all), isEmpty);
@@ -270,86 +281,77 @@ void main() {
     });
   });
 
-  group('Chuyên cần: hai nguồn tải và thử lại độc lập', () {
-    testWidgets('LMS fails, app attendance still shows; retry LMS alone', (
-      tester,
-    ) async {
-      var lmsFails = true;
-      var appCalls = 0;
-      final api = testApi(
-        client: MockClient((r) async {
-          final p = r.url.path;
-          const json = {'content-type': 'application/json; charset=utf-8'};
-          if (p.endsWith('/courses/7/attendance')) {
-            return lmsFails
-                ? http.Response('{}', 500)
-                : http.Response(
-                    jsonEncode({'attendance_percentage': 80}),
-                    200,
-                    headers: json,
-                  );
-          }
-          if (p.endsWith('/attendance')) {
-            appCalls++;
-            return http.Response(
-              jsonEncode({
-                'appAvailable': true,
-                'testData': false,
-                'courses': [
-                  {
-                    'courseId': 7,
-                    'courseName': 'Toán rời rạc',
-                    'sessions': [
-                      {
-                        'sessionId': 3,
-                        'date': '2026-11-20',
-                        'status': 'PRESENT',
-                        'counted': true,
+  group('Chuyên cần: chỉ xem điểm danh từ Portal (01/12)', () {
+    testWidgets(
+      'chỉ một khối Chuyên cần, không gọi điểm chuyên cần LMS; tải lỗi thì Thử lại',
+      (tester) async {
+        var appCalls = 0;
+        var lmsCalls = 0;
+        final api = testApi(
+          client: MockClient((r) async {
+            final p = r.url.path;
+            const json = {'content-type': 'application/json; charset=utf-8'};
+            if (p.endsWith('/courses/7/attendance')) {
+              lmsCalls++;
+              return http.Response('{}', 500);
+            }
+            if (p.endsWith('/attendance')) {
+              appCalls++;
+              return http.Response(
+                jsonEncode({
+                  'appAvailable': true,
+                  'testData': false,
+                  'courses': [
+                    {
+                      'courseId': 7,
+                      'courseName': 'Toán rời rạc',
+                      'sessions': [
+                        {
+                          'sessionId': 3,
+                          'date': '2026-11-20',
+                          'status': 'PRESENT',
+                          'counted': true,
+                        },
+                      ],
+                      'stats': {
+                        'countedSessions': 1,
+                        'present': 1,
+                        'late': 0,
+                        'excused': 0,
+                        'absent': 0,
+                        'unmarked': 0,
+                        'rateNumerator': 1,
+                        'rateDenominator': 1,
+                        'attendanceRate': 100.0,
                       },
-                    ],
-                    'stats': {
-                      'countedSessions': 1,
-                      'present': 1,
-                      'late': 0,
-                      'excused': 0,
-                      'absent': 0,
-                      'unmarked': 0,
-                      'rateNumerator': 1,
-                      'rateDenominator': 1,
-                      'attendanceRate': 100.0,
                     },
-                  },
-                ],
-              }),
-              200,
-              headers: json,
-            );
-          }
-          return http.Response('[]', 200, headers: json);
-        }),
-      );
-      await tester.pumpWidget(
-        MaterialApp(
-          home: StudentCourseDetailScreen(
-            course: StudentCourse(courseId: 7, courseName: 'Toán rời rạc'),
-            apiService: api,
-            initialTab: 4,
+                  ],
+                }),
+                200,
+                headers: json,
+              );
+            }
+            return http.Response('[]', 200, headers: json);
+          }),
+        );
+        await tester.pumpWidget(
+          MaterialApp(
+            home: StudentCourseDetailScreen(
+              course: StudentCourse(courseId: 7, courseName: 'Toán rời rạc'),
+              apiService: api,
+              initialTab: 4,
+            ),
           ),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('attendance-retry-lms')), findsOneWidget);
-      expect(find.byKey(const Key('my-attendance-app')), findsOneWidget);
-      expect(find.byKey(const Key('my-session-3')), findsOneWidget);
-
-      lmsFails = false;
-      await tester.tap(find.byKey(const Key('attendance-retry-lms')));
-      await tester.pumpAndSettle();
-      expect(find.byKey(const Key('attendance-retry-lms')), findsNothing);
-      expect(find.textContaining('80'), findsWidgets);
-      // Retrying LMS did not reload the app source.
-      expect(appCalls, 1);
-    });
+        );
+        await tester.pumpAndSettle();
+        expect(find.byKey(const Key('attendance-source-lms')), findsNothing);
+        expect(find.byKey(const Key('my-attendance-app')), findsOneWidget);
+        expect(find.byKey(const Key('my-session-3')), findsOneWidget);
+        expect(find.text('Chuyên cần'), findsWidgets);
+        expect(appCalls, 1);
+        expect(lmsCalls, 0, reason: 'API điểm chuyên cần LMS không được gọi');
+      },
+    );
   });
 
   group('Tổng quan: GPA tải lại thật sự', () {
@@ -365,7 +367,10 @@ void main() {
             return fail
                 ? http.Response('{}', 500)
                 : http.Response(
-                    jsonEncode({'cumulativeGpa4': 3.1, 'cumulativeCredits': 80}),
+                    jsonEncode({
+                      'cumulativeGpa4': 3.1,
+                      'cumulativeCredits': 80,
+                    }),
                     200,
                     headers: json,
                   );
@@ -460,10 +465,12 @@ void main() {
         expect(keys, contains(k));
       }
       // Rèn luyện lives in Học vụ (with transcript, programme, decisions).
-      expect(
-        AcademicRecordsSection.entries.map((e) => e.$1),
-        ['transcript', 'program', 'conduct', 'decisions'],
-      );
+      expect(AcademicRecordsSection.entries.map((e) => e.$1), [
+        'transcript',
+        'program',
+        'conduct',
+        'decisions',
+      ]);
     });
   });
 }

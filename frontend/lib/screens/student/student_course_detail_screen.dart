@@ -168,36 +168,36 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
           runSpacing: 8,
           children: [
             OutlinedButton.icon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StudentReflectionScreen(
-                        api: _api,
-                        courseId: course.courseId,
-                        courseName: course.courseName,
-                      ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => StudentReflectionScreen(
+                      api: _api,
+                      courseId: course.courseId,
+                      courseName: course.courseName,
                     ),
-                  );
-                },
-                icon: const Icon(Icons.book),
-                label: const Text('Nhật ký học tập'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.book),
+              label: const Text('Nhật ký học tập'),
             ),
             FilledButton.tonalIcon(
-                onPressed: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => StudentFlashcardScreen(
-                        api: _api,
-                        courseId: course.courseId,
-                        courseName: course.courseName,
-                      ),
+              onPressed: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => StudentFlashcardScreen(
+                      api: _api,
+                      courseId: course.courseId,
+                      courseName: course.courseName,
                     ),
-                  );
-                },
-                icon: const Icon(Icons.style),
-                label: const Text('Thẻ ôn tập'),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.style),
+              label: const Text('Thẻ ôn tập'),
             ),
           ],
         ),
@@ -401,7 +401,8 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
         return _CourseSection(
           key: PageStorageKey('grades-${course.courseId}-${entry.key}'),
           title: gradeCategoryLabel(title),
-          summary: '${entry.value.where((grade) => grade.isGraded).length}'
+          summary:
+              '${entry.value.where((grade) => grade.isGraded).length}'
               ' / ${entry.value.length} hoạt động đã có điểm',
           initiallyExpanded: groups.length == 1 && entry.value.length <= 5,
           children: [
@@ -419,7 +420,6 @@ class _StudentCourseDetailScreenState extends State<StudentCourseDetailScreen> {
       }),
     ];
   }
-
 }
 
 /// Collapsing a section keeps its contents reachable without a long mobile page.
@@ -441,10 +441,7 @@ class _CourseSection extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       ExpansionTile(
-        title: Text(
-          title,
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
+        title: Text(title, style: Theme.of(context).textTheme.titleMedium),
         subtitle: Text(summary),
         initiallyExpanded: initiallyExpanded,
         tilePadding: const EdgeInsets.symmetric(horizontal: 4),
@@ -468,7 +465,6 @@ class _CourseAttendanceTab extends StatefulWidget {
 
 class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
     with AutomaticKeepAliveClientMixin {
-  late Future<StudentAttendance?> _lms;
   late Future<MyAttendance> _app;
 
   @override
@@ -477,20 +473,13 @@ class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
   @override
   void initState() {
     super.initState();
-    _lms = widget.api.getStudentAttendance(courseId: widget.courseId);
     _app = widget.api.getMyAttendance();
   }
 
-  Future<void> _refresh({bool lms = true, bool app = true}) async {
-    setState(() {
-      if (lms) _lms = widget.api.getStudentAttendance(courseId: widget.courseId);
-      if (app) _app = widget.api.getMyAttendance();
-    });
-    // Each FutureBuilder reports its own error; the other source remains usable.
-    await Future.wait([
-      if (lms) _lms.then<void>((_) {}, onError: (Object _) {}),
-      if (app) _app.then<void>((_) {}, onError: (Object _) {}),
-    ]);
+  // 01/12: chỉ còn một nguồn (điểm danh từ Portal đào tạo); không gọi điểm chuyên cần LMS.
+  Future<void> _refresh() async {
+    setState(() => _app = widget.api.getMyAttendance());
+    await _app.then<void>((_) {}, onError: (Object _) {});
   }
 
   @override
@@ -500,18 +489,12 @@ class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
       onRefresh: _refresh,
       child: CourseTabList(
         children: [
-          _source<StudentAttendance?>(
-            id: 'lms',
-            title: 'Chuyên cần trên LMS',
-            future: _lms,
-            refresh: () => _refresh(app: false),
-            children: _lmsAttendance,
-          ),
+          // 01/12: điểm danh lấy từ Portal đào tạo, sinh viên chỉ xem; không hiện khối điểm chuyên cần LMS.
           _source<MyAttendance>(
             id: 'app',
-            title: 'Điểm danh trên ứng dụng',
+            title: 'Chuyên cần',
             future: _app,
-            refresh: () => _refresh(lms: false),
+            refresh: _refresh,
             children: _appAttendance,
           ),
         ],
@@ -562,29 +545,9 @@ class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
     },
   );
 
-  List<Widget> _lmsAttendance(StudentAttendance? data) => data == null
-      ? [Text(DataProfile.noAttendanceForCourse)]
-      : [
-              DetailLine(
-                DataProfile.attendanceRate,
-                detailValue(data.percentage, suffix: '%'),
-              ),
-              if (DataProfile.isReal)
-                const Text('Điểm chuyên cần từ LMS; không phải tỷ lệ có mặt theo buổi.'),
-              // Real export: no session tables, so no per-session breakdown is shown.
-              if (!DataProfile.isReal) ...[
-                DetailLine('Tổng số buổi', detailValue(data.totalSessions)),
-                DetailLine('Có mặt', detailValue(data.present)),
-                DetailLine('Đi trễ', detailValue(data.late)),
-                if (data.excused != null)
-                  DetailLine('Có phép', detailValue(data.excused)),
-                DetailLine('Vắng', detailValue(data.absent)),
-              ],
-        ];
-
   List<Widget> _appAttendance(MyAttendance data) {
     if (!data.appAvailable) {
-      return [const Text('Điểm danh trên ứng dụng hiện chưa khả dụng.')];
+      return [const Text('Chưa có dữ liệu điểm danh.')];
     }
     final courseAttendance = data.forCourse(widget.courseId);
     final stats = courseAttendance?.stats;
@@ -598,17 +561,18 @@ class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (sessions.isEmpty)
-              const Text('Chưa có buổi đã chốt cho học phần này.')
+              const Text('Học phần chưa có buổi điểm danh.')
             else if (stats == null)
-              const Text('Chưa có thống kê chuyên cần. Bạn vẫn có thể xem từng buổi bên dưới.')
+              const Text(
+                'Chưa có thống kê chuyên cần. Bạn vẫn có thể xem từng buổi bên dưới.',
+              )
             else ...[
               DetailLine('Tỷ lệ có mặt', detailValue(stats.rate, suffix: '%')),
-              DetailLine('Buổi đã chốt được tính', '${stats.countedSessions}'),
-              Text('Có mặt ${stats.present} · Đi trễ ${stats.late} · '
-                  'Vắng có phép ${stats.excused} · Vắng ${stats.absent} · '
-                  'Chưa ghi nhận ${stats.unmarked}'),
-              const SizedBox(height: 8),
-              const Text('Tỷ lệ tính từ lượt có mặt và đi trễ trên tổng lượt có mặt, đi trễ và vắng. Buổi chưa tới không được tính.'),
+              DetailLine('Số buổi', '${stats.countedSessions}'),
+              Text(
+                'Có mặt ${stats.present} · Đi trễ ${stats.late} · '
+                'Vắng có phép ${stats.excused} · Vắng ${stats.absent}',
+              ),
             ],
           ],
         ),
@@ -618,20 +582,24 @@ class _CourseAttendanceTabState extends State<_CourseAttendanceTab>
           key: PageStorageKey('attendance-sessions-${widget.courseId}'),
           title: 'Lịch sử điểm danh',
           summary: '${sessions.length} buổi',
-          initiallyExpanded: sessions.length <= 5,
+          initiallyExpanded: true,
           children: [
             for (final session in sessions)
               ListTile(
                 key: Key('my-session-${session.sessionId}'),
-                title: Text([
-                  viDate(session.date),
-                  ?session.startTime,
-                  ?session.title,
-                ].join(' · ')),
-                subtitle: Text([
-                  session.status?.label ?? 'Chưa ghi nhận',
-                  if (!session.counted) 'Buổi chưa tới, chưa tính',
-                ].join(' · ')),
+                title: Text(
+                  [
+                    viDate(session.date),
+                    ?session.startTime,
+                    ?session.title,
+                  ].join(' · '),
+                ),
+                subtitle: Text(
+                  [
+                    session.status?.label ?? 'Chưa ghi nhận',
+                    if (!session.counted) 'Buổi chưa tới, chưa tính',
+                  ].join(' · '),
+                ),
               ),
           ],
         ),

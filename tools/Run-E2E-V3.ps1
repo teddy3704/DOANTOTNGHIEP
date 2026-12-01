@@ -209,9 +209,9 @@ Scenario 'G2-diem-danh-chi-xem' {
     $row = Wait-Ui ("^" + [regex]::Escape(($cls.courseName -split '\s+')[0])) 20 -Clickable
     Assert ([bool]$row) 'lớp tìm được theo mã'
     Timed 'mở chi tiết lớp' { Tap-Node $row } '^Điểm danh' 30 | Out-Null
-    Timed 'mở Điểm danh lớp' { Tap-Ui '^Điểm danh' 10 -Clickable | Out-Null } '^Chuyên cần$' 30 | Out-Null
+    Timed 'mở Điểm danh lớp' { Tap-Ui '^Điểm danh' 10 -Clickable | Out-Null } 'Chuyên cần' 30 | Out-Null
     Assert (-not (Find-Ui 'Tạo buổi điểm danh')) 'không có nút tạo buổi (chỉ xem)'
-    Assert ([bool](Wait-Ui ("^" + $att.app.stats.countedSessions + " buổi · Tỷ lệ có mặt") 15)) 'số buổi trên màn = API'
+    Assert ([bool](Wait-Ui ("(^|\s)" + $att.app.stats.countedSessions + " buổi · Tỷ lệ có mặt") 15)) 'số buổi trên màn = API'
     Assert ([bool](Find-Ui ("^Vắng nhiều \(" + $sum.groups.FREQUENT_ABSENT + "\)$"))) 'nhóm Vắng nhiều = API'
     Assert ([bool](Find-Ui ("^Đi học đều \(" + $sum.groups.REGULAR + "\)$"))) 'nhóm Đi học đều = API'
     Shot 'G2-diem-danh-lop'
@@ -221,7 +221,7 @@ Scenario 'G2-diem-danh-chi-xem' {
     $s = $state.session
     Tap-Node (Scroll-To ([regex]::Escape($s.title)) 15); Start-Sleep 3
     $d = Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($s.sessionId)?limit=100" $state.gv
-    Assert ([bool](Wait-Ui ("^Có mặt " + $d.counts.present + " · Đi trễ " + $d.counts.late + " · Vắng có phép " + $d.counts.excused + " · Vắng " + $d.counts.absent + " / " + $d.counts.total + "$") 20)) 'số của buổi trên màn = API'
+    Assert ([bool](Wait-Ui ("Có mặt " + $d.counts.present + " · Đi trễ " + $d.counts.late + " · Vắng có phép " + $d.counts.excused + " · Vắng " + $d.counts.absent + " / " + $d.counts.total + "$") 20)) 'số của buổi trên màn = API'
     $state.marked = @($d.items | Where-Object { $_.status })
     Shot 'G2-mot-buoi'
     Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1

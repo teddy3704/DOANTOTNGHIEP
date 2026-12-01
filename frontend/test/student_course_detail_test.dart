@@ -197,10 +197,9 @@ void main() {
       expect(tester.takeException(), isNull);
       if (tab == 'Điểm') expect(find.text('0,0%'), findsOneWidget);
       if (tab == 'Chuyên cần') {
-        expect(
-          find.text('Khóa học chưa có dữ liệu chuyên cần'),
-          findsOneWidget,
-        );
+        // 01/12: chỉ một khối Chuyên cần (điểm danh từ Portal), không còn khối điểm chuyên cần LMS.
+        expect(find.byKey(const Key('attendance-source-app')), findsOneWidget);
+        expect(find.byKey(const Key('attendance-source-lms')), findsNothing);
       }
     }
   });

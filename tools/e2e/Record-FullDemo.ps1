@@ -117,6 +117,10 @@ try {
         Step 'Lọc: Có bài quá hạn' { Tap-Ui '^Có bài quá hạn$' 10 -Clickable | Out-Null } 2
         Step 'Bỏ lọc, mở chi tiết một học phần' { Tap-Ui '^Tất cả$' 10 -Clickable | Out-Null; Start-Sleep 1; Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match 'Phát triển ứng dụng Desktop' -and $_.Y -gt 400 } | Sort-Object Y)[0]) } 4
         Step 'Chi tiết học phần: điểm, việc cần làm, điểm danh' { Slow-Scroll 1 700 } 3
+        Step 'Điểm danh của bạn: tỷ lệ có mặt và từng buổi (dữ liệu từ Portal đào tạo)' {
+            $n = Scroll-To '^Chuyên cần|^Điểm danh' 8
+            if ($n -and $n.Clickable) { Tap-Node $n; Start-Sleep 3; Slow-Scroll 1 500; Back }
+        } 4
         Step 'Hoạt động trên LMS: lần vào gần nhất, số ngày hoạt động' { Scroll-To 'Hoạt động trên LMS|Lần cuối bạn vào|ngày hoạt động' 8 | Out-Null } 3
         Step 'So sánh với lớp: chạm một cột để xem số sinh viên' {
             $c = Scroll-To 'So sánh|bạn ở khoảng|Tiến độ' 8
@@ -271,23 +275,14 @@ try {
         Stop-Seg
     }
     if (Want 'gv07') {
-        Start-Seg 'gv07-diem-danh' 'Giảng viên · Điểm danh trên điện thoại'
+        Start-Seg 'gv07-diem-danh' 'Giảng viên · Điểm danh (dữ liệu từ Portal đào tạo)'
         Step 'Mở lớp, chọn Điểm danh' { Back-To-Tab 0; Top; Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match '\d+ SV' -and $_.Y -gt 500 } | Sort-Object Y)[0]); Start-Sleep 3; Tap-Text '^Điểm danh' } 4
-        Step 'Tạo buổi điểm danh (buổi thử)' { Tap-Ui 'Tạo buổi điểm danh' 10 -Clickable | Out-Null; Tap-Ui '^Tạo$' 10 -Clickable | Out-Null; Wait-Ui 'Chưa ghi nhận \d+ / \d+' 30 | Out-Null } 4
-        Step 'Ghi nhận: Có mặt, Đi trễ, Vắng có phép, Vắng' {
-            $labels = @('Có mặt', 'Đi trễ', 'Vắng có phép', 'Vắng')
-            for ($i = 0; $i -lt 4; $i++) {
-                $nodes = Get-UiNodes
-                $rows = @($nodes | Where-Object { $_.Label -match '^(SV \d+|\d{7}) · ' } | Sort-Object Y)
-                $y1 = $rows[$i].Y; $y2 = if ($i + 1 -lt $rows.Count) { $rows[$i + 1].Y } else { 9999 }
-                $chip = @($nodes | Where-Object { $_.Label -eq $labels[$i] -and $_.Y -gt $y1 -and $_.Y -lt $y2 })[0]
-                Tap-Node $chip; Start-Sleep -Milliseconds 700
-            }
-        } 3
-        Step 'Lưu nháp' { Tap-Ui '^Lưu nháp$' 10 -Clickable | Out-Null; Wait-Ui '^Đã lưu$' 20 | Out-Null } 3
-        Step 'Chốt buổi: hỏi rõ số sinh viên chưa ghi nhận' { Tap-Ui '^Chốt$' 10 -Clickable | Out-Null } 4
-        Step 'Chốt, giữ chưa ghi nhận' { Tap-Ui 'Chốt, giữ chưa ghi nhận' 10 -Clickable | Out-Null; Wait-Ui '^Đã chốt' 20 | Out-Null } 3
-        Step 'Lịch sử thay đổi của buổi' { Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Y -lt 300 -and $_.X -gt 900 })[-1]); Start-Sleep 1; Tap-Ui '^Lịch sử thay đổi$' 10 | Out-Null } 4
+        Step 'Chuyên cần của lớp: số buổi, tỷ lệ có mặt (ứng dụng chỉ xem)' { Wait-Ui '^Chuyên cần$' 20 | Out-Null } 4
+        Step 'Vắng nhiều: vắng từ 3 buổi hoặc có mặt dưới 80%' { Tap-Ui '^Vắng nhiều \(' 10 -Clickable | Out-Null; Slow-Scroll 1 500 } 4
+        Step 'Đi học đều: có mặt từ 90%, vắng không quá 1 buổi' { Top; Tap-Ui '^Đi học đều \(' 10 -Clickable | Out-Null } 4
+        Step 'Danh sách các buổi học' { Scroll-To '^Các buổi học' 12 | Out-Null; Slow-Scroll 1 500 } 3
+        Step 'Mở một buổi: trạng thái từng sinh viên' { Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match 'Buổi \d+' } | Sort-Object Y)[0]) } 4
+        Step 'Lọc sinh viên vắng của buổi' { Tap-Ui '^Vắng$' 10 -Clickable | Out-Null } 4
         Step 'Quay lại' { Back; Start-Sleep 1; Back; Start-Sleep 1; Back } 1
         Stop-Seg
     }
