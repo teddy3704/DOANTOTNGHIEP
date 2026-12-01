@@ -35,6 +35,10 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
   late Future<ClassForecast> _future = _load();
   PassBand? _filter;
 
+  // 01/12: lớp đông làm danh sách rất dài → mặc định ẩn danh sách sinh viên; chỉ hiện khi chạm vào một nhóm
+  // hoặc bấm "Xem cả N sinh viên".
+  bool _showAll = false;
+
   Future<ClassForecast> _load() =>
       widget.api.getClassForecast(courseId: widget.courseId);
 
@@ -117,8 +121,10 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
                       ),
                       label: Text('${band.label} (${data.counts[band]})'),
                       selected: _filter == band,
-                      onSelected: (on) =>
-                          setState(() => _filter = on ? band : null),
+                      onSelected: (on) => setState(() {
+                        _filter = on ? band : null;
+                        if (!on) _showAll = false;
+                      }),
                     ),
               ],
             ),
@@ -172,7 +178,29 @@ class _ClassForecastSectionState extends State<ClassForecastSection> {
               ],
             ),
             const SizedBox(height: 4),
-            for (final s in shown) _row(s),
+            if (_filter == null)
+              Center(
+                child: TextButton.icon(
+                  key: const Key('forecast-toggle'),
+                  onPressed: () => setState(() => _showAll = !_showAll),
+                  icon: Icon(_showAll ? Icons.expand_less : Icons.expand_more),
+                  label: Text(_showAll ? 'Thu gọn' : 'Xem cả $total sinh viên'),
+                ),
+              ),
+            if (_filter != null || _showAll) ...[
+              for (final s in shown) _row(s),
+              if (shown.length > 8)
+                Center(
+                  child: TextButton.icon(
+                    onPressed: () => setState(() {
+                      _filter = null;
+                      _showAll = false;
+                    }),
+                    icon: const Icon(Icons.expand_less),
+                    label: const Text('Thu gọn'),
+                  ),
+                ),
+            ],
           ],
         ),
       ),

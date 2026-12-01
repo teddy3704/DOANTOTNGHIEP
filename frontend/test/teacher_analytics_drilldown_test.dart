@@ -521,6 +521,13 @@ void main() {
 
       // B. Who stopped and since when.
       expect(find.text('Lịch sử vào học theo tuần'), findsOneWidget);
+      // 01/12: danh sách sinh viên ẩn mặc định; bấm nút mới hiện.
+      expect(find.text('Ngừng từ 24/8'), findsNothing);
+      final toggle = find.byKey(const Key('heatmap-toggle'));
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pumpAndSettle();
       expect(find.text('Ngừng từ 24/8'), findsOneWidget);
       expect(find.text('Chưa vào học'), findsOneWidget);
       expect(

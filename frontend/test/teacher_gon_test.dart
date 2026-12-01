@@ -195,6 +195,12 @@ void main() {
 
     testWidgets('chạm một sinh viên mở ghi chú của em đó', (tester) async {
       await openForecast(tester);
+      // 01/12: danh sách ẩn mặc định; bấm "Xem cả N sinh viên" mới hiện.
+      expect(find.text('SV 1'), findsNothing);
+      await tester.ensureVisible(find.byKey(const Key('forecast-toggle')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('forecast-toggle')));
+      await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('SV 1'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('SV 1'));

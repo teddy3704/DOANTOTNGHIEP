@@ -498,7 +498,8 @@ class ActivityHeatmapSection extends StatefulWidget {
 }
 
 class _ActivityHeatmapSectionState extends State<ActivityHeatmapSection> {
-  static const _collapsedRows = 8;
+  // 01/12: lớp đông làm danh sách rất dài → mặc định thu gọn (chỉ tóm tắt, chú thích màu và nút mở);
+  // bấm nút mới hiện từng hàng sinh viên.
   bool _expanded = false;
 
   InsightStudent? _student(int id) =>
@@ -509,15 +510,7 @@ class _ActivityHeatmapSectionState extends State<ActivityHeatmapSection> {
     final h = widget.heatmap;
     if (h.rows.isEmpty || h.weeks.isEmpty) return const SizedBox.shrink();
     final primary = Theme.of(context).colorScheme.primary;
-    final flagged = h.rows.where((r) => r.status != HeatStatus.active).length;
-    // Collapsed: every flagged student, and at least a few rows for comparison.
-    final shownCount = _expanded
-        ? h.rows.length
-        : (flagged > _collapsedRows ? flagged : _collapsedRows).clamp(
-            0,
-            h.rows.length,
-          );
-    final shown = h.rows.take(shownCount).toList();
+    final shown = _expanded ? h.rows : const <HeatmapRow>[];
     final step = h.weeks.length > 8 ? 2 : 1;
 
     // V2-N15: 4 intensity levels (quarters of the class maximum), same rule as the API.
@@ -559,25 +552,39 @@ class _ActivityHeatmapSectionState extends State<ActivityHeatmapSection> {
         'Sinh viên ngừng học và chưa vào học được xếp lên đầu danh sách.',
       ],
       children: [
-        // Week labels.
-        Row(
-          children: [
-            const SizedBox(width: 112),
-            for (var i = 0; i < h.weeks.length; i++)
-              Expanded(
-                child: i % step == 0
-                    ? FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          _dm(h.weeks[i]),
-                          style: TextStyle(fontSize: 9, color: context.muted),
-                        ),
-                      )
-                    : const SizedBox.shrink(),
-              ),
-          ],
+        // Nút mở/thu gọn danh sách (mặc định thu gọn).
+        Center(
+          child: TextButton.icon(
+            key: const Key('heatmap-toggle'),
+            onPressed: () => setState(() => _expanded = !_expanded),
+            icon: Icon(_expanded ? Icons.expand_less : Icons.expand_more),
+            label: Text(
+              _expanded
+                  ? 'Thu gọn'
+                  : 'Xem lịch sử vào học của ${h.rows.length} sinh viên',
+            ),
+          ),
         ),
-        const SizedBox(height: 4),
+        // Week labels.
+        if (_expanded)
+          Row(
+            children: [
+              const SizedBox(width: 112),
+              for (var i = 0; i < h.weeks.length; i++)
+                Expanded(
+                  child: i % step == 0
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _dm(h.weeks[i]),
+                            style: TextStyle(fontSize: 9, color: context.muted),
+                          ),
+                        )
+                      : const SizedBox.shrink(),
+                ),
+            ],
+          ),
+        if (_expanded) const SizedBox(height: 4),
         for (final r in shown)
           InkWell(
             onTap: widget.onDetail != null && _student(r.id) != null
@@ -643,15 +650,12 @@ class _ActivityHeatmapSectionState extends State<ActivityHeatmapSection> {
               ),
             ),
           ),
-        if (h.rows.length > shownCount || _expanded)
+        if (_expanded && h.rows.length > 8)
           Center(
-            child: TextButton(
-              onPressed: () => setState(() => _expanded = !_expanded),
-              child: Text(
-                _expanded
-                    ? 'Thu gọn'
-                    : 'Hiện tất cả ${h.rows.length} sinh viên',
-              ),
+            child: TextButton.icon(
+              onPressed: () => setState(() => _expanded = false),
+              icon: const Icon(Icons.expand_less),
+              label: const Text('Thu gọn'),
             ),
           ),
         const SizedBox(height: 4),

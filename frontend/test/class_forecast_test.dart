@@ -94,6 +94,10 @@ void main() {
     expect(find.text('Chưa có điểm (2)'), findsOneWidget);
     expect(find.textContaining('An toàn'), findsNothing);
     expect(find.byKey(const Key('forecast-limit')), findsOneWidget);
+    // 01/12: danh sách ẩn mặc định, bấm mới hiện.
+    expect(find.text('Chưa có bài nào được chấm · còn 13 bài'), findsNothing);
+    await tester.tap(find.text('Xem cả 2 sinh viên'));
+    await tester.pumpAndSettle();
     expect(find.text('Chưa có bài nào được chấm · còn 13 bài'), findsNWidgets(2));
     expect(find.textContaining('Hiện tại Chưa có dữ liệu'), findsNothing);
   });
@@ -134,6 +138,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Không còn khả thi (1)'), findsOneWidget);
     expect(find.text('An toàn (1)'), findsOneWidget);
+    // 01/12: danh sách ẩn mặc định; "Xem cả 3 sinh viên" mở toàn bộ.
+    expect(find.text('Chi'), findsNothing);
+    await tester.tap(find.byKey(const Key('forecast-toggle')));
+    await tester.pumpAndSettle();
     expect(find.text('Chi'), findsOneWidget);
     expect(
       find.text('An toàn · Cần trung bình 60,0% ở các bài còn lại'),

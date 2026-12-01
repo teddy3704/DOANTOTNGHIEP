@@ -53,3 +53,12 @@ Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi c
 
 Chạy lại E2E: backend phải hiện MSSV (`Start-Demo.ps1 -AttendanceTestData -AllowNames`, chỉ khi không trình chiếu) vì kịch bản đối chiếu
 dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-AttendanceTestData.ps1 -Apply` và bật lại `Start-Demo.ps1` (ẩn danh).
+
+## 6. Bản cài 1.2.3+15 (01/12/2026)
+
+- Thay đổi: ở màn Phân tích của học phần (giảng viên), "Lịch sử vào học theo tuần" và "Dự báo qua môn" mặc định ẩn danh sách sinh viên;
+  bấm "Xem lịch sử vào học của N sinh viên" / "Xem cả N sinh viên" (hoặc chạm một nhóm dự báo) mới hiện, có nút "Thu gọn".
+- `D:\DLU-LMS\Artifactseal\dlu-lms-group-defense.apk` = `dlu-lms-group-v4c-A330B95C.apk` (SHA-256 A330B95C92AB…), đã cài trên điện thoại thật.
+- Kiểm: flutter analyze sạch; flutter test 554/554 ở cả hai chế độ; kiểm tay trên điện thoại (mở/thu gọn, ẩn danh). E2E trên emulator CHƯA chạy lại cho bản này.
+- Bản trước đã qua E2E 18/18: `dlu-lms-group-v4b-6750987B.apk` (1.2.2+14), dùng nếu bản mới có vấn đề: `adb install -r -d -t <tệp>`.
+- Điện thoại thật: `tools\Start-Demo.ps1 -PhysicalDevice`.
