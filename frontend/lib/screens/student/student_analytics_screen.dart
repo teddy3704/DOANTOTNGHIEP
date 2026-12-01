@@ -359,86 +359,99 @@ class _StudentAnalyticsScreenState extends State<StudentAnalyticsScreen> {
               style: TextStyle(fontSize: 13, color: context.muted),
             ),
             const SizedBox(height: 16),
-            SizedBox(
-              height: 200,
-              child: LineChart(
-                LineChartData(
-                  gridData: const FlGridData(
-                    show: true,
-                    drawVerticalLine: false,
-                  ),
-                  titlesData: FlTitlesData(
-                    leftTitles: countAxisTitles(context, maxY * 1.2),
-                    show: true,
-                    topTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
+            ChartWithDetail(
+              hint: 'Chạm vào một tuần để xem số bài đã hoàn thành.',
+              chart: (context, pick) => SizedBox(
+                height: 200,
+                child: LineChart(
+                  LineChartData(
+                    gridData: const FlGridData(
+                      show: true,
+                      drawVerticalLine: false,
                     ),
-                    rightTitles: const AxisTitles(
-                      sideTitles: SideTitles(showTitles: false),
-                    ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 22,
-                        getTitlesWidget: (value, meta) {
-                          final idx = value.toInt();
-                          if (idx >= 0 && idx < points.length) {
-                            final date = points[idx].weekStart;
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 8.0),
-                              child: Text(
-                                '${date.day}/${date.month}',
-                                style: TextStyle(
-                                  fontSize: 10,
-                                  color: context.muted,
+                    titlesData: FlTitlesData(
+                      leftTitles: countAxisTitles(context, maxY * 1.2),
+                      show: true,
+                      topTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      rightTitles: const AxisTitles(
+                        sideTitles: SideTitles(showTitles: false),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 22,
+                          getTitlesWidget: (value, meta) {
+                            final idx = value.toInt();
+                            if (idx >= 0 && idx < points.length) {
+                              final date = points[idx].weekStart;
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 8.0),
+                                child: Text(
+                                  '${date.day}/${date.month}',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    color: context.muted,
+                                  ),
                                 ),
-                              ),
-                            );
-                          }
-                          return const Text('');
-                        },
+                              );
+                            }
+                            return const Text('');
+                          },
+                        ),
                       ),
                     ),
-                  ),
-                  borderData: FlBorderData(show: false),
-                  // Touch a point: which week and how many graded activities were completed.
-                  lineTouchData: LineTouchData(
-                    touchTooltipData: LineTouchTooltipData(
-                      getTooltipColor: (_) => const Color(0xEE263238),
-                      tooltipBorderRadius: BorderRadius.circular(8),
-                      maxContentWidth: 260,
-                      fitInsideHorizontally: true,
-                      fitInsideVertically: true,
-                      getTooltipItems: (spots) => [
-                        for (final s in spots)
-                          LineTooltipItem(
-                            'Tuần từ ${points[s.x.toInt()].weekStart.day}/${points[s.x.toInt()].weekStart.month}\n'
-                            '${s.y.toInt()} ${DataProfile.isReal ? 'hoạt động có chấm điểm đã hoàn thành' : 'bài đã hoàn thành'}',
-                            chartTipStyle,
-                          ),
-                      ],
-                    ),
-                  ),
-                  minX: 0,
-                  maxX: (points.length - 1).toDouble(),
-                  minY: 0,
-                  maxY: maxY + (maxY * 0.2),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots,
-                      isCurved: true,
-                      color: Theme.of(context).colorScheme.primary,
-                      barWidth: 3,
-                      isStrokeCapRound: true,
-                      dotData: const FlDotData(show: true),
-                      belowBarData: BarAreaData(
-                        show: true,
-                        color: Theme.of(
-                          context,
-                        ).colorScheme.primary.withValues(alpha: 0.1),
+                    borderData: FlBorderData(show: false),
+                    // Touch a point: which week and how many graded activities were completed.
+                    lineTouchData: LineTouchData(
+                      touchCallback: (event, response) {
+                        final sp = response?.lineBarSpots;
+                        if (sp == null || sp.isEmpty) return;
+                        final i = sp.first.x.toInt();
+                        if (i < 0 || i >= points.length) return;
+                        pick(
+                          'Tuần từ ${points[i].weekStart.day}/${points[i].weekStart.month}: '
+                          '${sp.first.y.toInt()} ${DataProfile.isReal ? 'hoạt động có chấm điểm đã hoàn thành' : 'bài đã hoàn thành'}',
+                        );
+                      },
+                      touchTooltipData: LineTouchTooltipData(
+                        getTooltipColor: (_) => const Color(0xEE263238),
+                        tooltipBorderRadius: BorderRadius.circular(8),
+                        maxContentWidth: 260,
+                        fitInsideHorizontally: true,
+                        fitInsideVertically: true,
+                        getTooltipItems: (spots) => [
+                          for (final s in spots)
+                            LineTooltipItem(
+                              'Tuần từ ${points[s.x.toInt()].weekStart.day}/${points[s.x.toInt()].weekStart.month}\n'
+                              '${s.y.toInt()} ${DataProfile.isReal ? 'hoạt động có chấm điểm đã hoàn thành' : 'bài đã hoàn thành'}',
+                              chartTipStyle,
+                            ),
+                        ],
                       ),
                     ),
-                  ],
+                    minX: 0,
+                    maxX: (points.length - 1).toDouble(),
+                    minY: 0,
+                    maxY: maxY + (maxY * 0.2),
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: spots,
+                        isCurved: true,
+                        color: Theme.of(context).colorScheme.primary,
+                        barWidth: 3,
+                        isStrokeCapRound: true,
+                        dotData: const FlDotData(show: true),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: Theme.of(
+                            context,
+                          ).colorScheme.primary.withValues(alpha: 0.1),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

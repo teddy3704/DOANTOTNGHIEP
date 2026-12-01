@@ -672,8 +672,9 @@ void main() {
           }
           if (p.endsWith('/notifications')) return _json([]);
           if (p.endsWith('/notes')) return _json([]);
-          if (p.contains('/portal/'))
+          if (p.contains('/portal/')) {
             return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
+          }
           return _json({'message': 'not mocked $p'}, 404);
         });
 
@@ -1152,8 +1153,9 @@ void main() {
           ],
         });
       }
-      if (p.endsWith('/notifications') || p.endsWith('/notes'))
+      if (p.endsWith('/notifications') || p.endsWith('/notes')) {
         return _json([]);
+      }
       return _json({'code': 'PORTAL_NOT_LINKED'}, 404);
     });
 

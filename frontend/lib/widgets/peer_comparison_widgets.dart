@@ -78,14 +78,20 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
               ),
               if (!metric.suppressed && metric.histogram.length == 5) ...[
                 const SizedBox(height: 12),
-                SizedBox(height: 150, child: _chart(context, metric)),
+                ChartWithDetail(
+                  hint: 'Chạm vào một cột để xem số sinh viên trong khoảng đó.',
+                  chart: (context, pick) => SizedBox(
+                    height: 150,
+                    child: _chart(context, metric, pick),
+                  ),
+                ),
               ],
               const SizedBox(height: 6),
               Text(
                 metric.suppressed
                     ? 'Chỉ so sánh khi lớp có từ ${data.minClassSize} sinh viên có dữ liệu '
                           '(hiện có ${metric.classSize}), để không ai đoán được kết quả của người khác.'
-                    : 'Lớp có ${metric.classSize} sinh viên có dữ liệu. Chạm vào một cột để xem số sinh viên.',
+                    : 'Lớp có ${metric.classSize} sinh viên có dữ liệu.',
                 style: theme.textTheme.bodySmall,
               ),
             ],
@@ -95,7 +101,11 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
     },
   );
 
-  Widget _chart(BuildContext context, PeerMetric metric) {
+  Widget _chart(
+    BuildContext context,
+    PeerMetric metric,
+    ValueChanged<String?> pick,
+  ) {
     final scheme = Theme.of(context).colorScheme;
     final maxCount = metric.histogram.fold<int>(1, (a, b) => b > a ? b : a);
     return Semantics(
@@ -107,6 +117,7 @@ class _PeerComparisonCardState extends State<PeerComparisonCard> {
           gridData: const FlGridData(show: false),
           borderData: FlBorderData(show: false),
           barTouchData: clearBarTouch(
+            onPick: pick,
             (x) => x < 0 || x > 4
                 ? null
                 : 'Khoảng ${x * 20}–${x * 20 + 20}%\n'

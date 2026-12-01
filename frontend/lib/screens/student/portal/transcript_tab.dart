@@ -155,71 +155,76 @@ class GpaChart extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
         child: Column(
           children: [
-            SizedBox(
-              height: 180,
-              child: LineChart(
-                LineChartData(
-                  minY: 0,
-                  maxY: 4,
-                  minX: 0,
-                  maxX: (terms.length - 1).toDouble(),
-                  gridData: const FlGridData(drawVerticalLine: false),
-                  borderData: FlBorderData(show: false),
-                  lineTouchData: clearLineTouch((x, _) {
-                    if (x < 0 || x >= terms.length) return null;
-                    final t = terms[x];
-                    return [
-                      t.label,
-                      if (t.gpa4 != null) 'GPA học kỳ: ${viNum(t.gpa4!)}',
-                      if (t.cumulativeGpa4 != null)
-                        'GPA tích lũy: ${viNum(t.cumulativeGpa4!)}',
-                    ].join('\n');
-                  }),
-                  titlesData: FlTitlesData(
-                    topTitles: const AxisTitles(),
-                    rightTitles: const AxisTitles(),
-                    leftTitles: const AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 28,
-                        interval: 1,
+            ChartWithDetail(
+              hint: 'Chạm vào một học kỳ để xem GPA học kỳ và GPA tích lũy.',
+              chart: (context, pick) => SizedBox(
+                height: 180,
+                child: LineChart(
+                  LineChartData(
+                    minY: 0,
+                    maxY: 4,
+                    minX: 0,
+                    maxX: (terms.length - 1).toDouble(),
+                    gridData: const FlGridData(drawVerticalLine: false),
+                    borderData: FlBorderData(show: false),
+                    lineTouchData: clearLineTouch(onPick: pick, (x, _) {
+                      if (x < 0 || x >= terms.length) return null;
+                      final t = terms[x];
+                      return [
+                        t.label,
+                        if (t.gpa4 != null) 'GPA học kỳ: ${viNum(t.gpa4!)}',
+                        if (t.cumulativeGpa4 != null)
+                          'GPA tích lũy: ${viNum(t.cumulativeGpa4!)}',
+                      ].join('\n');
+                    }),
+                    titlesData: FlTitlesData(
+                      topTitles: const AxisTitles(),
+                      rightTitles: const AxisTitles(),
+                      leftTitles: const AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 28,
+                          interval: 1,
+                        ),
+                      ),
+                      bottomTitles: AxisTitles(
+                        sideTitles: SideTitles(
+                          showTitles: true,
+                          reservedSize: 24,
+                          interval: 1,
+                          getTitlesWidget: (v, meta) {
+                            final i = v.toInt();
+                            if (i < 0 ||
+                                i >= terms.length ||
+                                v != i.toDouble()) {
+                              return const SizedBox.shrink();
+                            }
+                            return Padding(
+                              padding: const EdgeInsets.only(top: 6),
+                              child: Text(
+                                terms[i].shortLabel,
+                                style: const TextStyle(fontSize: 9),
+                              ),
+                            );
+                          },
+                        ),
                       ),
                     ),
-                    bottomTitles: AxisTitles(
-                      sideTitles: SideTitles(
-                        showTitles: true,
-                        reservedSize: 24,
-                        interval: 1,
-                        getTitlesWidget: (v, meta) {
-                          final i = v.toInt();
-                          if (i < 0 || i >= terms.length || v != i.toDouble()) {
-                            return const SizedBox.shrink();
-                          }
-                          return Padding(
-                            padding: const EdgeInsets.only(top: 6),
-                            child: Text(
-                              terms[i].shortLabel,
-                              style: const TextStyle(fontSize: 9),
-                            ),
-                          );
-                        },
+                    lineBarsData: [
+                      LineChartBarData(
+                        spots: spots((t) => t.gpa4),
+                        color: scheme.tertiary,
+                        barWidth: 2,
+                        dotData: const FlDotData(show: true),
                       ),
-                    ),
+                      LineChartBarData(
+                        spots: spots((t) => t.cumulativeGpa4),
+                        color: scheme.primary,
+                        barWidth: 3,
+                        dotData: const FlDotData(show: true),
+                      ),
+                    ],
                   ),
-                  lineBarsData: [
-                    LineChartBarData(
-                      spots: spots((t) => t.gpa4),
-                      color: scheme.tertiary,
-                      barWidth: 2,
-                      dotData: const FlDotData(show: true),
-                    ),
-                    LineChartBarData(
-                      spots: spots((t) => t.cumulativeGpa4),
-                      color: scheme.primary,
-                      barWidth: 3,
-                      dotData: const FlDotData(show: true),
-                    ),
-                  ],
                 ),
               ),
             ),

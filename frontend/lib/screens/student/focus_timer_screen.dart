@@ -754,63 +754,66 @@ class _StudyMinutesChartState extends State<StudyMinutesChart> {
                 ),
               ),
               const SizedBox(height: 12),
-              SizedBox(
-                height: 160,
-                child: BarChart(
-                  BarChartData(
-                    minY: 0,
-                    maxY: max < 30 ? 30 : (max * 1.15).ceilToDouble(),
-                    barTouchData: clearBarTouch((x) {
-                      if (x < 0 || x >= s.days.length) return null;
-                      final d = s.days[x].date;
-                      return '${_weekdays[d.weekday - 1]} ${d.day}/${d.month}\n'
-                          '${s.days[x].minutes} phút học';
-                    }),
-                    gridData: const FlGridData(drawVerticalLine: false),
-                    borderData: FlBorderData(show: false),
-                    titlesData: FlTitlesData(
-                      topTitles: const AxisTitles(),
-                      rightTitles: const AxisTitles(),
-                      leftTitles: const AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 36,
+              ChartWithDetail(
+                hint: 'Chạm vào một cột để xem số phút học của ngày đó.',
+                chart: (context, pick) => SizedBox(
+                  height: 160,
+                  child: BarChart(
+                    BarChartData(
+                      minY: 0,
+                      maxY: max < 30 ? 30 : (max * 1.15).ceilToDouble(),
+                      barTouchData: clearBarTouch(onPick: pick, (x) {
+                        if (x < 0 || x >= s.days.length) return null;
+                        final d = s.days[x].date;
+                        return '${_weekdays[d.weekday - 1]} ${d.day}/${d.month}\n'
+                            '${s.days[x].minutes} phút học';
+                      }),
+                      gridData: const FlGridData(drawVerticalLine: false),
+                      borderData: FlBorderData(show: false),
+                      titlesData: FlTitlesData(
+                        topTitles: const AxisTitles(),
+                        rightTitles: const AxisTitles(),
+                        leftTitles: const AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 36,
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 24,
+                            getTitlesWidget: (v, meta) {
+                              final i = v.toInt();
+                              if (i < 0 || i >= s.days.length) {
+                                return const SizedBox.shrink();
+                              }
+                              return Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  _weekdays[s.days[i].date.weekday - 1],
+                                  style: const TextStyle(fontSize: 11),
+                                ),
+                              );
+                            },
+                          ),
                         ),
                       ),
-                      bottomTitles: AxisTitles(
-                        sideTitles: SideTitles(
-                          showTitles: true,
-                          reservedSize: 24,
-                          getTitlesWidget: (v, meta) {
-                            final i = v.toInt();
-                            if (i < 0 || i >= s.days.length) {
-                              return const SizedBox.shrink();
-                            }
-                            return Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                _weekdays[s.days[i].date.weekday - 1],
-                                style: const TextStyle(fontSize: 11),
+                      barGroups: [
+                        for (var i = 0; i < s.days.length; i++)
+                          BarChartGroupData(
+                            x: i,
+                            barRods: [
+                              BarChartRodData(
+                                toY: s.days[i].minutes.toDouble(),
+                                color: color,
+                                width: 16,
+                                borderRadius: BorderRadius.circular(4),
                               ),
-                            );
-                          },
-                        ),
-                      ),
+                            ],
+                          ),
+                      ],
                     ),
-                    barGroups: [
-                      for (var i = 0; i < s.days.length; i++)
-                        BarChartGroupData(
-                          x: i,
-                          barRods: [
-                            BarChartRodData(
-                              toY: s.days[i].minutes.toDouble(),
-                              color: color,
-                              width: 16,
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ],
-                        ),
-                    ],
                   ),
                 ),
               ),

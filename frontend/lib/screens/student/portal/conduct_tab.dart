@@ -86,65 +86,68 @@ class _ConductChart extends StatelessWidget {
     return Card(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(8, 16, 16, 8),
-        child: SizedBox(
-          height: 170,
-          child: BarChart(
-            BarChartData(
-              minY: 0,
-              maxY: 100,
-              barTouchData: clearBarTouch((x) {
-                if (x < 0 || x >= terms.length) return null;
-                final t = terms[x];
-                final score = t.finalScore;
-                return '${t.label}\n'
-                    '${score == null ? 'Chưa có điểm' : '${score.round()} điểm'}'
-                    '${t.classification == null || t.classification!.isEmpty ? '' : ' · ${t.classification}'}';
-              }),
-              gridData: const FlGridData(drawVerticalLine: false),
-              borderData: FlBorderData(show: false),
-              titlesData: FlTitlesData(
-                topTitles: const AxisTitles(),
-                rightTitles: const AxisTitles(),
-                leftTitles: const AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 40,
-                    interval: 25,
+        child: ChartWithDetail(
+          hint: 'Chạm vào một cột để xem điểm rèn luyện của học kỳ đó.',
+          chart: (context, pick) => SizedBox(
+            height: 170,
+            child: BarChart(
+              BarChartData(
+                minY: 0,
+                maxY: 100,
+                barTouchData: clearBarTouch(onPick: pick, (x) {
+                  if (x < 0 || x >= terms.length) return null;
+                  final t = terms[x];
+                  final score = t.finalScore;
+                  return '${t.label}\n'
+                      '${score == null ? 'Chưa có điểm' : '${score.round()} điểm'}'
+                      '${t.classification == null || t.classification!.isEmpty ? '' : ' · ${t.classification}'}';
+                }),
+                gridData: const FlGridData(drawVerticalLine: false),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  leftTitles: const AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 40,
+                      interval: 25,
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 24,
+                      getTitlesWidget: (v, meta) {
+                        final i = v.toInt();
+                        return i < 0 || i >= terms.length
+                            ? const SizedBox.shrink()
+                            : Padding(
+                                padding: const EdgeInsets.only(top: 6),
+                                child: Text(
+                                  terms[i].shortLabel,
+                                  style: const TextStyle(fontSize: 9),
+                                ),
+                              );
+                      },
+                    ),
                   ),
                 ),
-                bottomTitles: AxisTitles(
-                  sideTitles: SideTitles(
-                    showTitles: true,
-                    reservedSize: 24,
-                    getTitlesWidget: (v, meta) {
-                      final i = v.toInt();
-                      return i < 0 || i >= terms.length
-                          ? const SizedBox.shrink()
-                          : Padding(
-                              padding: const EdgeInsets.only(top: 6),
-                              child: Text(
-                                terms[i].shortLabel,
-                                style: const TextStyle(fontSize: 9),
-                              ),
-                            );
-                    },
-                  ),
-                ),
+                barGroups: [
+                  for (var i = 0; i < terms.length; i++)
+                    BarChartGroupData(
+                      x: i,
+                      barRods: [
+                        BarChartRodData(
+                          toY: terms[i].finalScore ?? 0,
+                          color: color,
+                          width: 16,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ],
+                    ),
+                ],
               ),
-              barGroups: [
-                for (var i = 0; i < terms.length; i++)
-                  BarChartGroupData(
-                    x: i,
-                    barRods: [
-                      BarChartRodData(
-                        toY: terms[i].finalScore ?? 0,
-                        color: color,
-                        width: 16,
-                        borderRadius: BorderRadius.circular(4),
-                      ),
-                    ],
-                  ),
-              ],
             ),
           ),
         ),
