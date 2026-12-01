@@ -7,11 +7,11 @@ Tài liệu này không có số liệu hay dữ liệu cá nhân. Kịch bản 
 
 | Việc | Lệnh | Kết quả mong đợi |
 |---|---|---|
-| Bật cả chuỗi | `tools\Start-Demo.ps1` | PG 55499 tách rời; backend real_v4 với đăng nhập bằng tài khoản thật (MSSV / tên đăng nhập LMS), màn giảng viên luôn ẩn danh; emulator; `adb reverse 8081`; cài bản `dlu-lms-group-defense.apk` nếu SHA trên máy khác |
+| Bật cả chuỗi | `tools\Start-Demo.ps1` | PG 55499 tách rời; backend real_v4 với đăng nhập bằng tài khoản thật (MSSV / tên đăng nhập LMS), màn giảng viên hiện MSSV thật hay "SV nn" theo công tắc "Chế độ trình chiếu" trong app (Tài khoản); emulator; `adb reverse 8081`; cài bản `dlu-lms-group-defense.apk` nếu SHA trên máy khác |
 | Kiểm tra sức khỏe | `tools\Test-DemoHealth.ps1` | Từng thành phần ĐẠT; dòng cuối "KẾT LUẬN: ĐẠT"; mã thoát 0 |
 | Tắt | `tools\Stop-Demo.ps1` | PG dừng bằng `pg_ctl stop -m fast` (không đóng cửa sổ chứa PG) |
 
-Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi cô hướng dẫn đã đồng ý.
+Từ 01/12 backend không ép ẩn danh: tắt "Chế độ trình chiếu" = MSSV thật trong CSDL, bật = "SV 01", "SV 02"…. Muốn ép ẩn danh bất kể công tắc: `tools\Start-Demo.ps1 -ForceAnonymize`.
 
 ## 2. Phương án dự phòng
 
@@ -27,7 +27,7 @@ Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi c
 ## 3. Những thứ không làm khi trình chiếu
 
 - Không bấm "Gửi nhắc riêng", "Nhắc N SV" hay "Xuất CSV".
-- Không mở màn có dữ liệu của sinh viên khác khi chưa bật ẩn danh.
+- Không mở màn có dữ liệu của sinh viên khác khi chưa bật "Chế độ trình chiếu" (nếu không muốn lộ MSSV trên màn chiếu).
 - Toàn bộ buổi trình diễn dùng dữ liệu thật (real_v4) và tài khoản thật, không dùng CSDL demo.
 
 ## 4. Tài khoản đăng nhập (dữ liệu thật)
@@ -51,8 +51,8 @@ Chỉ dùng `-AllowNames` (hiện họ tên/MSSV trên màn giảng viên) khi c
 | Video dự phòng | `D:\DLU-LMS\RealData\video-bao-ve\` (`phan-1-sinh-vien.mp4`; `phan-2-giang-vien.mp4` ở chế độ trình chiếu), bấm giờ `bam-gio.csv`: phần sinh viên khoảng 1 phút 40 giây, phần giảng viên khoảng 45 giây |
 | Dữ liệu điểm danh thử còn lại | 0 |
 
-Chạy lại E2E: backend phải hiện MSSV (`Start-Demo.ps1 -AttendanceTestData -AllowNames`, chỉ khi không trình chiếu) vì kịch bản đối chiếu
-dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-AttendanceTestData.ps1 -Apply` và bật lại `Start-Demo.ps1` (ẩn danh).
+Chạy lại E2E: backend phải hiện MSSV (`Start-Demo.ps1 -AttendanceTestData`, tắt "Chế độ trình chiếu"; E2E tự tắt công tắc này) vì kịch bản đối chiếu
+dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-AttendanceTestData.ps1 -Apply` và bật lại `Start-Demo.ps1`.
 
 ## 6. Bản cài 1.2.3+15 (01/12/2026)
 

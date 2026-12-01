@@ -100,7 +100,8 @@ function Adb { Invoke-Adb -s $script:serial @args }
 $finalApk = 'D:\DLU-LMS\Artifacts\final\dlu-lms-group-final-debug.apk'
 $deviceName = 'chưa có'
 $isRealDb = $Database -in @('real', 'real_v2', 'real_v3', 'real_v4')
-if ($Database -eq 'real_v4' -and -not $AllowNames) { $ForceAnonymize = [switch]::new($true) }
+# 01/12 (chủ dự án): không ép ẩn danh nữa; công tắc "Chế độ trình chiếu" trong app quyết định (tắt = MSSV thật, bật = "SV nn").
+# -ForceAnonymize vẫn dùng được khi muốn ép ẩn danh bất kể công tắc; -AllowNames giữ để tương thích, không còn tác dụng.
 # real_v3 is on the separate test cluster (D:\DLU-LMS\RealData\pgtest\data, port 55499).
 $pgPort = if ($Database -in 'real_v3', 'real_v4') { 55499 } else { 55432 }
 
