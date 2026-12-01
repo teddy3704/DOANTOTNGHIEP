@@ -58,7 +58,7 @@ dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-Atten
 
 - Thay đổi: ở màn Phân tích của học phần (giảng viên), "Lịch sử vào học theo tuần" và "Dự báo qua môn" mặc định ẩn danh sách sinh viên;
   bấm "Xem lịch sử vào học của N sinh viên" / "Xem cả N sinh viên" (hoặc chạm một nhóm dự báo) mới hiện, có nút "Thu gọn".
-- `D:\DLU-LMS\Artifactseal\dlu-lms-group-defense.apk` = `dlu-lms-group-v4c-A330B95C.apk` (SHA-256 A330B95C92AB…), đã cài trên điện thoại thật.
+- `D:\DLU-LMS\Artifacts\real\dlu-lms-group-defense.apk` = `dlu-lms-group-v4c-A330B95C.apk` (SHA-256 A330B95C92AB…), đã cài trên điện thoại thật.
 - Kiểm: flutter analyze sạch; flutter test 554/554 ở cả hai chế độ; kiểm tay trên điện thoại (mở/thu gọn, ẩn danh). E2E trên emulator CHƯA chạy lại cho bản này.
 - Bản trước đã qua E2E 18/18: `dlu-lms-group-v4b-6750987B.apk` (1.2.2+14), dùng nếu bản mới có vấn đề: `adb install -r -d -t <tệp>`.
 - Điện thoại thật: `tools\Start-Demo.ps1 -PhysicalDevice`.
