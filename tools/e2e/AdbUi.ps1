@@ -83,7 +83,13 @@ function Send-Text([string]$Text) {
     Adb-Ok shell input text $escaped | Out-Null
 }
 function Clear-Field { Adb-Ok shell input keyevent KEYCODE_MOVE_END | Out-Null; Adb-Ok shell input keyevent (@(67) * 40) | Out-Null }
-function Hide-Keyboard { Adb-Ok shell input keyevent 111 | Out-Null }   # ESC closes the IME without leaving the screen
+# ESC đóng bàn phím trên emulator; bàn phím Samsung (điện thoại thật, 01/12) bỏ qua ESC → còn hiện thì dùng Back
+# (Back khi bàn phím đang hiện chỉ đóng bàn phím). Không dùng trong hộp thoại/bảng nhập (xem ghi chú bên dưới).
+function Hide-Keyboard {
+    Adb-Ok shell input keyevent 111 | Out-Null
+    Start-Sleep -Milliseconds 300
+    if ((Adb-Ok shell dumpsys input_method | Out-String) -match 'mInputShown=true') { Adb-Ok shell input keyevent 4 | Out-Null; Start-Sleep -Milliseconds 400 }
+}
 function Back { Adb-Ok shell input keyevent 4 | Out-Null }
 # 29/11: KHÔNG ẩn bàn phím trong hộp thoại/bảng nhập của Flutter: cả ESC lẫn Back đều đóng luôn hộp thoại/bảng
 # (đã kiểm trên emulator API 34). Hộp thoại vẫn hiện đủ nút khi bàn phím mở → bấm thẳng nút.

@@ -796,6 +796,16 @@ class ApiService {
         _map(await _getJson('${_teacherBase()}/classes/$courseId/attendance')),
       );
 
+  /// 01/12 — tổng hợp chuyên cần từng sinh viên của lớp (đi học đều / vắng nhiều).
+  Future<AttendanceSummary> getAttendanceSummary(int courseId) async =>
+      AttendanceSummary.fromJson(
+        _map(
+          await _getJson(
+            '${_teacherBase()}/classes/$courseId/attendance/summary',
+          ),
+        ),
+      );
+
   Future<AppAttendanceSession> createAttendanceSession(
     int courseId, {
     required String requestId,

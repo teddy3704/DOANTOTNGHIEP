@@ -318,6 +318,7 @@ class AttendanceStats {
 
 class AppAttendanceSession {
   final int sessionId, courseId, version, roster, marked, unmarked;
+  final int present, late, excused, absent;
   final String? title, startTime, cancelReason;
   final String date, status, timezone;
   final bool isTest, future, createdByMe;
@@ -330,6 +331,10 @@ class AppAttendanceSession {
     this.title,
     this.startTime,
     this.timezone = 'Asia/Ho_Chi_Minh',
+    this.present = 0,
+    this.late = 0,
+    this.excused = 0,
+    this.absent = 0,
     this.isTest = false,
     this.future = false,
     this.createdByMe = false,
@@ -355,6 +360,10 @@ class AppAttendanceSession {
         roster: _i(j['roster']),
         marked: _i(j['marked']),
         unmarked: _i(j['unmarked']),
+        present: _i(j['present']),
+        late: _i(j['late']),
+        excused: _i(j['excused']),
+        absent: _i(j['absent']),
       );
 
   bool get draft => status == 'DRAFT';
@@ -391,6 +400,72 @@ class ClassAttendance {
         app['sessions'],
       ).map(AppAttendanceSession.fromJson).toList(),
       stats: AttendanceStats.fromJson(app['stats']),
+    );
+  }
+}
+
+/// 01/12 — tổng hợp chuyên cần từng sinh viên của lớp (dữ liệu điểm danh từ Portal đào tạo, chỉ xem).
+enum AttendanceGroup {
+  frequentAbsent('FREQUENT_ABSENT', 'Vắng nhiều'),
+  normal('NORMAL', 'Bình thường'),
+  regular('REGULAR', 'Đi học đều'),
+  noData('NO_DATA', 'Chưa có buổi');
+
+  final String code, label;
+  const AttendanceGroup(this.code, this.label);
+  static AttendanceGroup parse(Object? v) =>
+      values.firstWhere((g) => g.code == v, orElse: () => noData);
+}
+
+class AttendanceSummaryRow {
+  final int userId;
+  final String code;
+  final AttendanceStats stats;
+  final AttendanceGroup group;
+  const AttendanceSummaryRow({
+    required this.userId,
+    required this.code,
+    required this.stats,
+    required this.group,
+  });
+  factory AttendanceSummaryRow.fromJson(Map<String, dynamic> j) =>
+      AttendanceSummaryRow(
+        userId: _i(j['userId']),
+        code: _s(j['student_code']) ?? noStudentCode(_i(j['userId'])),
+        stats: AttendanceStats.fromJson(j),
+        group: AttendanceGroup.parse(j['group']),
+      );
+}
+
+class AttendanceSummary {
+  final int countedSessions;
+  final double regularMinRate, frequentAbsentMaxRate;
+  final int regularMaxAbsent, frequentAbsentMin;
+  final Map<AttendanceGroup, int> groups;
+  final List<AttendanceSummaryRow> students;
+  const AttendanceSummary({
+    this.countedSessions = 0,
+    this.regularMinRate = 90,
+    this.frequentAbsentMaxRate = 80,
+    this.regularMaxAbsent = 1,
+    this.frequentAbsentMin = 3,
+    this.groups = const {},
+    this.students = const [],
+  });
+  factory AttendanceSummary.fromJson(Map<String, dynamic> j) {
+    final g = j['groups'] is Map ? j['groups'] as Map : const {};
+    return AttendanceSummary(
+      countedSessions: _i(j['countedSessions']),
+      regularMinRate: _d(j['regularMinRate']) ?? 90,
+      frequentAbsentMaxRate: _d(j['frequentAbsentMaxRate']) ?? 80,
+      regularMaxAbsent: _i(j['regularMaxAbsent']),
+      frequentAbsentMin: _i(j['frequentAbsentMin']),
+      groups: {for (final x in AttendanceGroup.values) x: _i(g[x.code])},
+      students: [
+        for (final r
+            in (j['students'] is List ? j['students'] as List : const []))
+          if (r is Map<String, dynamic>) AttendanceSummaryRow.fromJson(r),
+      ],
     );
   }
 }

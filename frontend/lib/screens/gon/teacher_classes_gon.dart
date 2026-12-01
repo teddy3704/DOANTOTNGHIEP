@@ -794,10 +794,8 @@ class _ClassDetailScreenState extends State<ClassDetailScreen> {
                 key: const Key('class-attendance'),
                 leading: const Icon(Icons.fact_check_outlined),
                 title: const Text('Điểm danh'),
-                subtitle: Text(
-                  lms.kind == 'GRADE_ONLY'
-                      ? 'Trên ứng dụng · LMS: điểm chuyên cần của ${lms.studentsWithGrade} SV'
-                      : 'Trên ứng dụng · LMS: chưa có dữ liệu điểm danh',
+                subtitle: const Text(
+                  'Chuyên cần từng buổi · ai đi học đều, ai vắng nhiều',
                 ),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () =>

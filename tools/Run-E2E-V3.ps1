@@ -84,6 +84,7 @@ function Nav([int]$i) {
 }
 function Scenario([string]$id, [scriptblock]$body) {
     if ($Only -and $id -notin $Only) { return }
+    if ($script:SkipIds -and $id -in $script:SkipIds) { return }
     Write-Host "[$id]" -ForegroundColor Cyan
     try { & $body; $results[$id] = 'PASS'; Write-Host '  PASS' -ForegroundColor Green }
     catch {
@@ -192,33 +193,41 @@ Scenario 'G1-lop-toi-day' {
     Assert ([bool](Wait-Ui 'lượt ghi danh' 40)) 'quay lại Lớp tôi dạy'
 }
 
-Scenario 'G2-tao-buoi' {
-    # Lớp đủ dữ liệu, đang học, 5–200 SV, có SV đăng nhập được (MSSV 7 số).
+Scenario 'G2-diem-danh-chi-xem' {
+    # 01/12: điểm danh từ Portal đào tạo, ứng dụng CHỈ XEM. Lớp đang học có buổi điểm danh.
     $page = Get-Api "/dev/teachers/$($state.gv.userId)/classes?groupBy=term&limit=100" $state.gv
-    $cls = @($page.items | Where-Object { $_.dataScope -eq 'DAY_DU' -and $_.studentCount -ge 5 -and $_.studentCount -le 200 } |
-        Sort-Object @{ e = { $_.inProgress }; Descending = $true }, studentCount)[0]
-    Assert ([bool]$cls) 'có lớp đủ dữ liệu để điểm danh'
+    $cls = $null; $att = $null
+    foreach ($c in @($page.items | Where-Object { $_.dataScope -eq 'DAY_DU' -and $_.inProgress } | Sort-Object studentCount)) {
+        $a = Get-Api "/dev/teachers/$($state.gv.userId)/classes/$($c.courseId)/attendance" $state.gv
+        if (@($a.app.sessions).Count -gt 0) { $cls = $c; $att = $a; break }
+    }
+    Assert ([bool]$cls) 'có lớp đang học có dữ liệu điểm danh'
     $state.cls = $cls
+    $sum = Get-Api "/dev/teachers/$($state.gv.userId)/classes/$($cls.courseId)/attendance/summary" $state.gv
     $search = @(Get-UiNodes | Where-Object Editable)[0]
     Tap-Node $search; Start-Sleep -Milliseconds 400; Send-Text "$($cls.courseId)"; Hide-Keyboard
     $row = Wait-Ui ("^" + [regex]::Escape(($cls.courseName -split '\s+')[0])) 20 -Clickable
     Assert ([bool]$row) 'lớp tìm được theo mã'
     Timed 'mở chi tiết lớp' { Tap-Node $row } '^Điểm danh' 30 | Out-Null
-    Shot 'G2-chi-tiet-lop'
-    Timed 'mở Điểm danh lớp' { Tap-Ui '^Điểm danh' 10 -Clickable | Out-Null } 'Trên LMS \(chỉ đọc\)' 30 | Out-Null
-    $before = @((Get-Api "/dev/teachers/$($state.gv.userId)/classes/$($cls.courseId)/attendance" $state.gv).app.sessions).Count
+    Timed 'mở Điểm danh lớp' { Tap-Ui '^Điểm danh' 10 -Clickable | Out-Null } '^Chuyên cần$' 30 | Out-Null
+    Assert (-not (Find-Ui 'Tạo buổi điểm danh')) 'không có nút tạo buổi (chỉ xem)'
+    Assert ([bool](Wait-Ui ("^" + $att.app.stats.countedSessions + " buổi · Tỷ lệ có mặt") 15)) 'số buổi trên màn = API'
+    Assert ([bool](Find-Ui ("^Vắng nhiều \(" + $sum.groups.FREQUENT_ABSENT + "\)$"))) 'nhóm Vắng nhiều = API'
+    Assert ([bool](Find-Ui ("^Đi học đều \(" + $sum.groups.REGULAR + "\)$"))) 'nhóm Đi học đều = API'
     Shot 'G2-diem-danh-lop'
-    Tap-Ui 'Tạo buổi điểm danh' 10 -Clickable | Out-Null
-    Tap-Ui '^Tạo$' 10 -Clickable | Out-Null
-    Assert ([bool](Wait-Ui 'Chưa ghi nhận \d+ / \d+' 30)) 'màn ghi nhận mở, mặc định Chưa ghi nhận'
-    $att = Get-Api "/dev/teachers/$($state.gv.userId)/classes/$($cls.courseId)/attendance" $state.gv
-    Assert (@($att.app.sessions).Count -eq $before + 1) 'đúng MỘT buổi mới'
+    Tap-Ui ("^Đi học đều \(") 10 -Clickable | Out-Null; Start-Sleep 2
+    Shot 'G2-di-hoc-deu'
     $state.session = @($att.app.sessions)[0]
-    Assert ($state.session.isTest -eq $true) 'buổi có nhãn dữ liệu thử trong mô hình dữ liệu'
-    $d = Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)?limit=5" $state.gv
-    Assert ($d.counts.unmarked -eq $d.counts.total -and $d.counts.total -eq $cls.studentCount) 'mặc định mọi SV Chưa ghi nhận, đủ sĩ số'
-    Shot 'G2-buoi-moi'
+    $s = $state.session
+    Tap-Node (Scroll-To ([regex]::Escape($s.title)) 15); Start-Sleep 3
+    $d = Get-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($s.sessionId)?limit=100" $state.gv
+    Assert ([bool](Wait-Ui ("^Có mặt " + $d.counts.present + " · Đi trễ " + $d.counts.late + " · Vắng có phép " + $d.counts.excused + " · Vắng " + $d.counts.absent + " / " + $d.counts.total + "$") 20)) 'số của buổi trên màn = API'
+    $state.marked = @($d.items | Where-Object { $_.status })
+    Shot 'G2-mot-buoi'
+    Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1
 }
+# 01/12: G3/G6/G5/G7 (ghi, chốt, sửa sau chốt, mở lại buổi, xung đột) thuộc chức năng ghi điểm danh trên ứng dụng — đã bỏ.
+$script:SkipIds = @('G3-ghi-luu-chot', 'G6-sua-sau-chot', 'G5-mo-lai-app', 'G7-xung-dot-mat-mang-huy')
 
 Scenario 'G3-ghi-luu-chot' {
     $labels = @('Có mặt', 'Đi trễ', 'Vắng có phép', 'Vắng')
@@ -252,7 +261,7 @@ Scenario 'G3-ghi-luu-chot' {
     # 24/11: G6 tiếp tục trên màn này (sửa sau chốt), rồi mới quay lại.
 }
 Run-G6
-if ($results['G6-sua-sau-chot'] -ne 'PASS') { Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1; Hide-Keyboard; Start-Sleep 1 }
+if ($results.Contains('G6-sua-sau-chot') -and $results['G6-sua-sau-chot'] -ne 'PASS') { Back; Start-Sleep 1; Back; Start-Sleep 1; Back; Start-Sleep 1; Hide-Keyboard; Start-Sleep 1 }
 
 Scenario 'G4-can-ho-tro-theo-lop' {
     Hide-Keyboard; Start-Sleep 1; Timed 'mở Cần hỗ trợ' { Tap-Node (Nav 1) } 'cần hỗ trợ' 60 | Out-Null
@@ -305,7 +314,10 @@ Scenario 'S1-sinh-vien-luong-chinh' {
     Shot 'S1-viec-can-lam'
     Timed 'Điểm cần đạt' { Tap-Node (Nav 3) } 'Điểm cần đạt' 40 | Out-Null
     Timed 'Học vụ' { Tap-Node (Nav 4) } '^Học vụ$' 40 | Out-Null
+    # 01/12: mục không có dữ liệu thì không hiện nút → chỉ mở các mục đang hiện.
+    Start-Sleep 3
     foreach ($entry in @('Bảng điểm', 'Chương trình đào tạo', 'Rèn luyện', 'Quyết định học vụ')) {
+        if (-not (Find-Ui ("^" + [regex]::Escape($entry) + "(\s|$)") -Clickable)) { continue }
         Tap-Ui ("^" + [regex]::Escape($entry) + "(\s|$)") 10 -Clickable | Out-Null
         Assert ([bool](Wait-Ui ("^" + [regex]::Escape($entry) + "$") 10)) "mở $entry"
         Start-Sleep 2; Back; Start-Sleep 1
@@ -330,25 +342,24 @@ Scenario 'S1-sinh-vien-luong-chinh' {
 }
 
 Scenario 'S2-sinh-vien-diem-danh' {
+    # 01/12: sinh viên chỉ xem điểm danh của mình (dữ liệu từ Portal đào tạo).
     $mine = Get-Api "/dev/students/$($state.sv.userId)/attendance" $state.sv
     $c = @($mine.courses | Where-Object { $_.courseId -eq $state.cls.courseId })[0]
     Assert ([bool]$c) 'API SV có lớp của buổi'
-    Assert (@($c.sessions | Where-Object { $_.sessionId -eq $state.session.sessionId -and $_.status -eq $state.svStatus }).Count -eq 1) 'API SV: buổi đã chốt, đúng trạng thái của mình'
+    Assert (@($c.sessions | Where-Object { $_.sessionId -eq $state.session.sessionId -and $_.status -eq $state.svStatus }).Count -eq 1) 'API SV: đúng trạng thái của mình ở buổi đó'
     $other = Status-Api "/dev/students/$($state.sv.userId + 1)/attendance" $state.sv
     Assert ($other -eq 403) 'SV đọc điểm danh người khác → 403'
     $tg = Status-Api "/dev/teachers/$($state.gv.userId)/attendance/sessions/$($state.session.sessionId)" $state.sv
     Assert ($tg -eq 403) 'SV gọi API GV → 403'
     Tap-Node (Nav 1); Start-Sleep 2
     $word = ($state.cls.courseName -split '\s+')[0]
-    # Tìm bằng chữ không dấu (bàn phím ADB chỉ gõ ASCII): kiểm luôn tìm không dấu trên dữ liệu thật.
     $ascii = (($state.cls.courseName -split '\s+' | Select-Object -First 2) -join ' ').Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '' -replace 'đ', 'd' -replace 'Đ', 'D'
     Tap-Search
     Clear-Field; Send-Text $ascii; Hide-Keyboard; Start-Sleep 2
     Tap-Node (@(Find-Ui ("^" + [regex]::Escape($word)) -Clickable | Where-Object { -not $_.Editable })[0]); Start-Sleep 3
-    Tap-Ui '^Chuyên cần|^Điểm chuyên cần' 15 | Out-Null
+    Tap-Ui '^Chuyên cần|^Điểm chuyên cần|^Điểm danh' 15 | Out-Null
     $label = @{ PRESENT = 'Có mặt'; LATE = 'Đi trễ'; EXCUSED = 'Vắng có phép'; ABSENT = 'Vắng' }[$state.svStatus]
-    Assert ([bool](Wait-Ui 'Chuyên cần trên LMS' 30)) 'nguồn LMS có khối riêng'
-    Assert ([bool](Wait-Ui 'Điểm danh trên ứng dụng' 30)) 'nguồn ứng dụng có khối riêng'
+    Assert ([bool](Wait-Ui '^Chuyên cần' 30)) 'khối Chuyên cần'
     Assert ([bool](Wait-Ui "(^|\s|\| )$label$" 10)) 'buổi hiện đúng trạng thái của mình'
     Shot 'S2-chuyen-can'
     Back; Start-Sleep 1

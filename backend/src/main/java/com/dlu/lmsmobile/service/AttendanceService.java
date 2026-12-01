@@ -114,6 +114,60 @@ public class AttendanceService {
         return out;
     }
 
+    /** 01/12 — ngưỡng nhóm chuyên cần (tỷ lệ có mặt = (có mặt + trễ) / (có mặt + trễ + vắng), như stats()). */
+    static final double REGULAR_MIN_RATE = 90.0, FREQUENT_ABSENT_MAX_RATE = 80.0;
+    static final long REGULAR_MAX_ABSENT = 1, FREQUENT_ABSENT_MIN = 3;
+
+    static String attendanceGroup(Map<String, Object> st) {
+        long absent = lng(st.get("absent"));
+        Object rate = st.get("attendanceRate");
+        if (lng(st.get("countedSessions")) == 0 || rate == null) return "NO_DATA";
+        double r = ((Number) rate).doubleValue();
+        if (absent >= FREQUENT_ABSENT_MIN || r < FREQUENT_ABSENT_MAX_RATE) return "FREQUENT_ABSENT";
+        if (r >= REGULAR_MIN_RATE && absent <= REGULAR_MAX_ABSENT) return "REGULAR";
+        return "NORMAL";
+    }
+
+    /**
+     * 01/12 — tổng hợp chuyên cần của lớp (chỉ đọc; dữ liệu điểm danh từ Portal đào tạo): từng sinh viên với số buổi
+     * có mặt/trễ/có phép/vắng, tỷ lệ có mặt và nhóm (đi học đều / vắng nhiều). Vắng nhiều xếp trước.
+     */
+    public Map<String, Object> summary(long teacherId, long courseId) {
+        checkClass(teacherId, courseId);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("courseId", courseId);
+        out.put("regularMinRate", REGULAR_MIN_RATE);
+        out.put("regularMaxAbsent", REGULAR_MAX_ABSENT);
+        out.put("frequentAbsentMin", FREQUENT_ABSENT_MIN);
+        out.put("frequentAbsentMaxRate", FREQUENT_ABSENT_MAX_RATE);
+        List<Map<String, Object>> students = new ArrayList<>();
+        Map<String, Long> groups = new LinkedHashMap<>();
+        for (String g : List.of("FREQUENT_ABSENT", "NORMAL", "REGULAR", "NO_DATA")) groups.put(g, 0L);
+        long counted = 0;
+        if (repo.available()) {
+            for (Map<String, Object> r : repo.studentSummary(courseId, test, today())) {
+                Map<String, Object> st = stats(r);
+                counted = lng(r.get("counted_sessions"));
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("userId", lng(r.get("userid")));
+                m.put("student_code", r.get("student_code"));
+                m.putAll(st);
+                String g = attendanceGroup(st);
+                m.put("group", g);
+                groups.merge(g, 1L, Long::sum);
+                students.add(m);
+            }
+        }
+        List<String> order = List.of("FREQUENT_ABSENT", "NORMAL", "REGULAR", "NO_DATA");
+        students.sort(Comparator.comparing((Map<String, Object> m) -> order.indexOf(str(m.get("group"))))
+            .thenComparing(m -> -lng(m.get("absent")))
+            .thenComparing(m -> m.get("attendanceRate") == null ? 101.0 : ((Number) m.get("attendanceRate")).doubleValue()));
+        out.put("countedSessions", counted);
+        out.put("groups", groups);
+        out.put("students", students);
+        return out;
+    }
+
     Map<String, Object> lms(long courseId) {
         Map<String, Object> g = teaching.lmsAttendanceGrade(courseId);
         Map<String, Object> m = new LinkedHashMap<>();
@@ -489,6 +543,8 @@ public class AttendanceService {
             m.put("roster", lng(s.get("roster")));
             m.put("marked", lng(s.get("marked")));
             m.put("unmarked", lng(s.get("roster")) - lng(s.get("marked")));
+            // 01/12: số theo trạng thái của buổi (danh sách buổi chỉ xem).
+            for (String k : List.of("present", "late", "excused", "absent")) if (s.containsKey(k)) m.put(k, lng(s.get(k)));
         }
         return m;
     }

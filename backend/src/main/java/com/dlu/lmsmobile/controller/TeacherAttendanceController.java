@@ -27,6 +27,12 @@ public class TeacherAttendanceController {
         return service.classAttendance(teacherId, courseId);
     }
 
+    /** 01/12 — tổng hợp chuyên cần từng sinh viên (đi học đều / vắng nhiều); MSSV được ẩn khi trình chiếu. */
+    @GetMapping("/classes/{courseId}/attendance/summary")
+    public Map<String, Object> summary(@PathVariable Long teacherId, @PathVariable Long courseId) {
+        return service.summary(teacherId, courseId);
+    }
+
     @PostMapping("/classes/{courseId}/attendance/sessions")
     public Map<String, Object> create(@PathVariable Long teacherId, @PathVariable Long courseId,
                                       @RequestBody AttendanceService.Create body) {

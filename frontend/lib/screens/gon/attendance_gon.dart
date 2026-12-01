@@ -79,64 +79,90 @@ class ClassAttendanceScreen extends StatefulWidget {
 }
 
 class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
-  late Future<ClassAttendance> _future = widget.api.getClassAttendance(
-    widget.cls.courseId,
-  );
-  bool _creating = false;
+  // 01/12 (chủ dự án): điểm danh thật làm trên Portal đào tạo; ứng dụng CHỈ XEM. Không tạo/ghi buổi trên ứng dụng.
+  late Future<(ClassAttendance, AttendanceSummary)> _future = _load();
+  AttendanceGroup _group = AttendanceGroup.frequentAbsent;
 
-  void _reload() => setState(() {
-    _future = widget.api.getClassAttendance(widget.cls.courseId);
-  });
+  Future<(ClassAttendance, AttendanceSummary)> _load() async {
+    final r = await Future.wait<Object>([
+      widget.api.getClassAttendance(widget.cls.courseId),
+      widget.api.getAttendanceSummary(widget.cls.courseId),
+    ]);
+    return (r[0] as ClassAttendance, r[1] as AttendanceSummary);
+  }
 
-  Future<void> _create() async {
-    final draft = await showDialog<_NewSession>(
-      context: context,
-      builder: (_) => const _NewSessionDialog(),
-    );
-    if (draft == null || !mounted) return;
-    setState(() => _creating = true);
-    // Cùng requestId cho mọi lần thử lại của thao tác này.
-    final requestId = newRequestId();
-    AppAttendanceSession? created;
-    Object? error;
-    for (var attempt = 0; attempt < 2 && created == null; attempt++) {
-      try {
-        created = await widget.api.createAttendanceSession(
-          widget.cls.courseId,
-          requestId: requestId,
-          date: draft.date,
-          startTime: draft.time,
-          title: draft.title,
-        );
-      } catch (e) {
-        error = e;
-        if (e is ApiException && e.statusCode != null && e.code != 'RETRY') {
-          break;
-        }
-      }
-    }
-    if (!mounted) return;
-    setState(() => _creating = false);
-    if (created == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Chưa tạo được buổi: ${apiErrorMessage(error ?? '')}'),
-        ),
-      );
-      return;
-    }
-    _reload();
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => AttendanceSessionScreen(
-          api: widget.api,
-          sessionId: created!.sessionId,
-          cls: widget.cls,
+  void _reload() => setState(() => _future = _load());
+
+  static String _pct(double? v) =>
+      v == null ? '—' : '${v.toStringAsFixed(1).replaceAll('.', ',')}%';
+
+  Widget _overview(ClassAttendance a, AttendanceSummary s) => Card(
+    key: const Key('attendance-app-stats'),
+    margin: const EdgeInsets.fromLTRB(12, 8, 12, 6),
+    child: InkWell(
+      onTap: () => showDialog<void>(
+        context: context,
+        builder: (d) => AlertDialog(
+          title: const Text('Cách tính'),
+          content: Text(
+            'Tỷ lệ có mặt = (Có mặt + Đi trễ) / (Có mặt + Đi trễ + Vắng); vắng có phép không vào mẫu số.\n\n'
+            'Đi học đều: tỷ lệ có mặt từ ${_pct(s.regularMinRate)} và vắng không quá ${s.regularMaxAbsent} buổi.\n'
+            'Vắng nhiều: vắng từ ${s.frequentAbsentMin} buổi hoặc tỷ lệ có mặt dưới ${_pct(s.frequentAbsentMaxRate)}.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(d),
+              child: const Text('Đóng'),
+            ),
+          ],
         ),
       ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Chuyên cần', style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 4),
+            if (a.stats.countedSessions == 0)
+              const Text('Lớp chưa có buổi điểm danh.')
+            else ...[
+              Text(
+                '${a.stats.countedSessions} buổi · Tỷ lệ có mặt ${rateText(a.stats)}',
+                key: const Key('attendance-class-rate'),
+              ),
+              Text(
+                'Có mặt ${a.stats.present} · Đi trễ ${a.stats.late} · Vắng có phép ${a.stats.excused} · Vắng ${a.stats.absent}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
+
+  Widget _studentRow(AttendanceSummaryRow r) {
+    final theme = Theme.of(context);
+    final st = r.stats;
+    final color = switch (r.group) {
+      AttendanceGroup.frequentAbsent => theme.colorScheme.error,
+      AttendanceGroup.regular => const Color(0xFF2E7D32),
+      _ => theme.colorScheme.outline,
+    };
+    return ListTile(
+      key: Key('attendance-student-${r.userId}'),
+      dense: true,
+      leading: CircleAvatar(radius: 6, backgroundColor: color),
+      title: Text(r.code, style: theme.textTheme.titleSmall),
+      subtitle: Text(
+        'Có mặt ${st.present} · Trễ ${st.late} · Có phép ${st.excused} · Vắng ${st.absent} / ${st.countedSessions} buổi',
+      ),
+      trailing: Text(
+        _pct(st.rate),
+        style: theme.textTheme.titleSmall?.copyWith(color: color),
+      ),
     );
-    if (mounted) _reload();
   }
 
   @override
@@ -148,7 +174,7 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
         overflow: TextOverflow.ellipsis,
       ),
     ),
-    body: FutureBuilder<ClassAttendance>(
+    body: FutureBuilder<(ClassAttendance, AttendanceSummary)>(
       future: _future,
       builder: (context, snap) {
         if (snap.connectionState != ConnectionState.done) {
@@ -178,137 +204,74 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
             ),
           );
         }
-        final a = snap.data!;
-        final lms = a.lms;
+        final (a, s) = snap.data!;
+        final shown = [
+          for (final r in s.students)
+            if (r.group == _group) r,
+        ];
         final rows = <Widget>[
-          _Info('Trên LMS (chỉ đọc)', switch (lms.kind) {
-            'SESSIONS' => [
-              'LMS có ${lms.lmsSessions} buổi điểm danh.',
-              lms.source,
-            ],
-            'GRADE_ONLY' => [
-              'Điểm chuyên cần từ LMS: ${lms.studentsWithGrade} sinh viên có điểm'
-                  '${lms.meanPercent == null ? '' : ', trung bình ${lms.meanPercent!.toStringAsFixed(1).replaceAll('.', ',')}%'}.',
-              'Đây là điểm của mục điểm danh, không phải số buổi hay tỷ lệ có mặt. LMS chưa có lịch sử từng buổi.',
-              lms.source,
-            ],
-            _ => ['LMS chưa có dữ liệu điểm danh cho lớp này.', lms.source],
-          }, boxKey: const Key('attendance-lms')),
-          if (!a.appAvailable)
-            const _Info('Trên ứng dụng', [
-              'Điểm danh trên ứng dụng chưa sẵn sàng.',
-            ])
-          else ...[
-            Card(
-              key: const Key('attendance-app-stats'),
-              margin: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-              child: InkWell(
-                onTap: () => showDialog<void>(
-                  context: context,
-                  builder: (d) => AlertDialog(
-                    title: const Text('Cách tính'),
-                    content: const Text(attendanceFormula),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(d),
-                        child: const Text('Đóng'),
-                      ),
-                    ],
-                  ),
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Trên ứng dụng',
-                              style: Theme.of(context).textTheme.titleSmall,
-                            ),
-                          ),
-                          if (a.testData)
-                            const Chip(
-                              key: Key('attendance-test-chip'),
-                              label: Text('Dữ liệu thử'),
-                              visualDensity: VisualDensity.compact,
-                            ),
-                        ],
-                      ),
-                      // No finalised session yet: say so instead of a row of zeros.
-                      if (a.stats.countedSessions == 0)
-                        const Text('Chưa có buổi đã chốt để tính tỷ lệ.')
-                      else ...[
-                        Text(
-                          '${a.stats.countedSessions} buổi đã chốt · Tỷ lệ có mặt ${rateText(a.stats)}',
-                        ),
-                        Text(
-                          'Có mặt ${a.stats.present} · Đi trễ ${a.stats.late} · Vắng có phép ${a.stats.excused} · '
-                          'Vắng ${a.stats.absent} · Chưa ghi nhận ${a.stats.unmarked}',
-                          style: Theme.of(context).textTheme.bodySmall,
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ),
+          _overview(a, s),
+          if (s.countedSessions > 0) ...[
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-              child: FilledButton.icon(
-                key: const Key('attendance-create'),
-                onPressed: _creating ? null : _create,
-                icon: const Icon(Icons.add),
-                label: Text(_creating ? 'Đang tạo…' : 'Tạo buổi điểm danh'),
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+              child: Wrap(
+                spacing: 6,
+                runSpacing: 4,
+                children: [
+                  for (final g in const [
+                    AttendanceGroup.frequentAbsent,
+                    AttendanceGroup.normal,
+                    AttendanceGroup.regular,
+                  ])
+                    ChoiceChip(
+                      key: Key('attendance-group-${g.code}'),
+                      label: Text('${g.label} (${s.groups[g] ?? 0})'),
+                      selected: _group == g,
+                      onSelected: (_) => setState(() => _group = g),
+                    ),
+                ],
               ),
             ),
-            if (a.sessions.isEmpty)
-              const EmptyState(
-                'Chưa có buổi điểm danh trên ứng dụng',
-                subtitle: 'Tạo buổi để ghi nhận có mặt cho lớp này.',
-                icon: Icons.event_note_outlined,
+            if (shown.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: Text('Không có sinh viên nào trong nhóm này.'),
+              )
+            else
+              for (final r in shown) _studentRow(r),
+            const Divider(height: 24),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 4),
+              child: Text(
+                'Các buổi học (${a.sessions.length})',
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-            for (final s in a.sessions)
-              ListTile(
-                key: Key('session-${s.sessionId}'),
-                leading: Icon(
-                  s.cancelled
-                      ? Icons.block
-                      : s.finalised
-                      ? Icons.lock_outline
-                      : Icons.edit_note,
-                ),
-                title: Text(
-                  [viDate(s.date), ?s.startTime, ?s.title].join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                subtitle: Text(
-                  [
-                    s.statusLabel,
-                    'đã ghi ${s.marked}/${s.roster}',
-                    if (s.future) 'buổi chưa tới',
-                    if (s.cancelled && s.cancelReason != null) s.cancelReason!,
-                  ].join(' · '),
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () async {
-                  await Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => AttendanceSessionScreen(
-                        api: widget.api,
-                        sessionId: s.sessionId,
-                        cls: widget.cls,
-                      ),
-                    ),
-                  );
-                  if (mounted) _reload();
-                },
-              ),
+            ),
           ],
+          for (final x in a.sessions)
+            ListTile(
+              key: Key('session-${x.sessionId}'),
+              leading: const Icon(Icons.event_available_outlined),
+              title: Text(
+                [viDate(x.date), ?x.startTime, ?x.title].join(' · '),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+              ),
+              subtitle: Text(
+                'Có mặt ${x.present} · Trễ ${x.late} · Có phép ${x.excused} · Vắng ${x.absent} / ${x.roster}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => AttendanceSessionView(
+                    api: widget.api,
+                    session: x,
+                    cls: widget.cls,
+                  ),
+                ),
+              ),
+            ),
           const SizedBox(height: 24),
         ];
         return RefreshIndicator(
@@ -321,6 +284,148 @@ class _ClassAttendanceScreenState extends State<ClassAttendanceScreen> {
       },
     ),
   );
+}
+
+/// 01/12 — một buổi điểm danh, CHỈ XEM: số theo trạng thái và trạng thái từng sinh viên.
+class AttendanceSessionView extends StatefulWidget {
+  final ApiService api;
+  final AppAttendanceSession session;
+  final TeachingClass cls;
+  const AttendanceSessionView({
+    super.key,
+    required this.api,
+    required this.session,
+    required this.cls,
+  });
+
+  @override
+  State<AttendanceSessionView> createState() => _AttendanceSessionViewState();
+}
+
+class _AttendanceSessionViewState extends State<AttendanceSessionView> {
+  final List<AttendanceRecord> _items = [];
+  AttendanceCounts? _counts;
+  AttendanceStatus? _filter;
+  int _total = 0;
+  bool _loading = false;
+  Object? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _load(reset: true);
+  }
+
+  Future<void> _load({bool reset = false}) async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+      if (reset) _items.clear();
+    });
+    try {
+      final p = await widget.api.getAttendanceSession(
+        widget.session.sessionId,
+        status: _filter?.code,
+        offset: _items.length,
+        limit: 100,
+      );
+      if (!mounted) return;
+      setState(() {
+        _counts = p.counts;
+        _total = p.total;
+        _items.addAll(p.items);
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _counts;
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          [viDate(widget.session.date), ?widget.session.title].join(' · '),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      ),
+      body: ListView(
+        key: const Key('attendance-session-view'),
+        children: [
+          if (c != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                'Có mặt ${c.present} · Đi trễ ${c.late} · Vắng có phép ${c.excused} · Vắng ${c.absent} / ${c.total}',
+                style: theme.textTheme.titleSmall,
+              ),
+            ),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Wrap(
+              spacing: 6,
+              children: [
+                ChoiceChip(
+                  label: const Text('Tất cả'),
+                  selected: _filter == null,
+                  onSelected: (_) {
+                    _filter = null;
+                    _load(reset: true);
+                  },
+                ),
+                for (final s in AttendanceStatus.values)
+                  ChoiceChip(
+                    label: Text(s.label),
+                    selected: _filter == s,
+                    onSelected: (_) {
+                      _filter = s;
+                      _load(reset: true);
+                    },
+                  ),
+              ],
+            ),
+          ),
+          if (_error != null)
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Text(apiErrorMessage(_error!)),
+            ),
+          for (final r in _items)
+            ListTile(
+              dense: true,
+              title: Text(r.code),
+              trailing: Text(
+                r.status?.label ?? 'Chưa ghi nhận',
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: r.status == AttendanceStatus.absent
+                      ? theme.colorScheme.error
+                      : null,
+                ),
+              ),
+            ),
+          if (_items.length < _total)
+            Center(
+              child: TextButton(
+                onPressed: _loading ? null : () => _load(),
+                child: const Text('Xem thêm'),
+              ),
+            ),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
 }
 
 class _NewSession {
@@ -1376,7 +1481,7 @@ class MyCourseAttendanceBody extends StatelessWidget {
     required this.course,
     required this.appAvailable,
     required this.testData,
-    this.showLms = true,
+    this.showLms = false,
   });
 
   @override
@@ -1401,18 +1506,18 @@ class MyCourseAttendanceBody extends StatelessWidget {
           ),
         if (appAvailable)
           _Info(
-            'Trên ứng dụng${testData ? ' · dữ liệu thử' : ''}',
+            'Chuyên cần',
             c == null || c.sessions.isEmpty
-                ? ['Chưa có buổi đã chốt cho học phần này.']
+                ? ['Học phần chưa có buổi điểm danh.']
                 : [
-                    'Tỷ lệ có mặt ${rateText(c.stats ?? const AttendanceStats())} trên ${c.stats?.countedSessions ?? 0} buổi đã chốt.',
-                    'Có mặt ${c.stats?.present ?? 0} · Đi trễ ${c.stats?.late ?? 0} · Vắng có phép ${c.stats?.excused ?? 0} · Vắng ${c.stats?.absent ?? 0} · Chưa ghi nhận ${c.stats?.unmarked ?? 0}',
+                    'Tỷ lệ có mặt ${rateText(c.stats ?? const AttendanceStats())} trên ${c.stats?.countedSessions ?? 0} buổi.',
+                    'Có mặt ${c.stats?.present ?? 0} · Đi trễ ${c.stats?.late ?? 0} · Vắng có phép ${c.stats?.excused ?? 0} · Vắng ${c.stats?.absent ?? 0}',
                   ],
             boxKey: const Key('my-attendance-app'),
           )
         else
-          const _Info('Trên ứng dụng', [
-            'Điểm danh trên ứng dụng chưa sẵn sàng.',
+          const _Info('Chuyên cần', [
+            'Chưa có dữ liệu điểm danh.',
           ], boxKey: Key('my-attendance-app-off')),
         if (c != null)
           for (final s in c.sessions)

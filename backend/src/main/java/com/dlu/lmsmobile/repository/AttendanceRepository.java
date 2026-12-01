@@ -199,6 +199,26 @@ public class AttendanceRepository {
             WHERE s.courseid = ? AND s.is_test = ?""" + " AND " + COUNTED, courseId, test, today);
     }
 
+    /**
+     * 01/12 — tổng hợp chuyên cần theo từng sinh viên trong danh sách lớp, trên các buổi đã chốt đã diễn ra
+     * (cùng điều kiện COUNTED với classStats). Sinh viên chưa có dòng nào vẫn có mặt trong kết quả (số 0).
+     */
+    public List<Map<String, Object>> studentSummary(long courseId, boolean test, String today) {
+        return jdbc.queryForList("""
+            WITH s AS (SELECT s.id FROM app.attendance_sessions s WHERE s.courseid = ? AND s.is_test = ?""" + " AND " + COUNTED + """
+            ),
+            roster AS (SELECT DISTINCT ON (userid) userid, student_code FROM derived.class_roster WHERE courseid = ? ORDER BY userid)
+            SELECT ro.userid, ro.student_code, (SELECT count(*) FROM s) AS counted_sessions,
+                   count(r.userid) FILTER (WHERE r.status = 'PRESENT') AS present,
+                   count(r.userid) FILTER (WHERE r.status = 'LATE') AS late,
+                   count(r.userid) FILTER (WHERE r.status = 'EXCUSED') AS excused,
+                   count(r.userid) FILTER (WHERE r.status = 'ABSENT') AS absent,
+                   count(r.userid) FILTER (WHERE r.status IS NULL) AS unmarked
+            FROM roster ro LEFT JOIN app.attendance_records r ON r.userid = ro.userid AND r.session_id IN (SELECT id FROM s)
+            GROUP BY ro.userid, ro.student_code ORDER BY ro.student_code NULLS LAST, ro.userid""",
+            courseId, test, today, courseId);
+    }
+
     /** Buổi của chính sinh viên (đã chốt, không hủy), mọi lớp. */
     public List<Map<String, Object>> studentSessions(long userId, boolean test) {
         return jdbc.queryForList("""

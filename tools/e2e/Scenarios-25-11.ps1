@@ -362,6 +362,13 @@ Scenario 'S4-hoc-vu-noi-dung' {
     $seen = [ordered]@{}
     foreach ($entry in $checks.Keys) {
         $code = Status-Api "/dev/students/$($s.userId)/portal/$($paths[$entry])" $s
+        # 01/12: không có nguồn → nút không hiện (không còn màn "chưa có dữ liệu Portal").
+        if ($code -eq 404) {
+            Start-Sleep 2
+            Assert (-not (Find-Ui ("^" + [regex]::Escape($entry) + "(\s|$)") -Clickable)) "${entry}: không có nguồn → không hiện nút"
+            $seen[$entry] = 'thiếu nguồn (404) → không hiện nút'
+            continue
+        }
         Tap-Ui ("^" + [regex]::Escape($entry) + "(\s|$)") 10 -Clickable | Out-Null
         Assert ([bool](Wait-Ui ("^" + [regex]::Escape($entry) + "$") 10)) "mở $entry"
         if ($code -eq 404) {

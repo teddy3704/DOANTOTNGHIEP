@@ -625,44 +625,101 @@ void main() {
     }
 
     testWidgets(
-      'tạo buổi: gửi một yêu cầu có requestId, mở ngay màn ghi nhận, không lỗi setState',
+      '01/12: điểm danh chỉ xem: không tạo buổi; nhóm Vắng nhiều / Đi học đều; mở một buổi xem trạng thái',
       (tester) async {
         await _phone(tester);
         final client = MockClient((r) async {
           final p = r.url.path;
-          if (r.method == 'POST' && p.endsWith('/attendance/sessions')) {
+          if (r.method != 'GET') {
             writes.add(r);
-            return _json({...session('DRAFT'), 'roster': 3, 'replayed': false});
+            return _json({'message': 'không được ghi'}, 405);
           }
           if (p.endsWith('/classes/99/attendance')) {
             return _json({
-              'lms': {
-                'kind': 'NONE',
-                'source': 'Bản xuất LMS 11/2026 (chỉ đọc)',
-              },
+              'lms': {'kind': 'NONE', 'source': ''},
               'app': {
                 'available': true,
-                'testData': true,
-                'sessions': [],
-                'stats': {},
+                'testData': false,
+                'sessions': [
+                  {
+                    ...session('FINAL'),
+                    'title': 'Buổi 1',
+                    'roster': 3,
+                    'marked': 3,
+                    'present': 1,
+                    'late': 1,
+                    'excused': 0,
+                    'absent': 1,
+                  },
+                ],
+                'stats': {
+                  'countedSessions': 1,
+                  'present': 1,
+                  'late': 1,
+                  'absent': 1,
+                  'rateNumerator': 2,
+                  'rateDenominator': 3,
+                  'attendanceRate': 66.7,
+                },
               },
+            });
+          }
+          if (p.endsWith('/classes/99/attendance/summary')) {
+            Map<String, Object> row(
+              int id,
+              String g,
+              int pr,
+              int ab,
+              double rate,
+            ) => {
+              'userId': id,
+              'student_code': '${2290000 + id}',
+              'countedSessions': 10,
+              'present': pr,
+              'late': 0,
+              'excused': 0,
+              'absent': ab,
+              'attendanceRate': rate,
+              'group': g,
+            };
+            return _json({
+              'countedSessions': 10,
+              'regularMinRate': 90.0,
+              'regularMaxAbsent': 1,
+              'frequentAbsentMin': 3,
+              'frequentAbsentMaxRate': 80.0,
+              'groups': {
+                'FREQUENT_ABSENT': 1,
+                'NORMAL': 0,
+                'REGULAR': 2,
+                'NO_DATA': 0,
+              },
+              'students': [
+                row(1, 'FREQUENT_ABSENT', 6, 4, 60.0),
+                row(2, 'REGULAR', 10, 0, 100.0),
+                row(3, 'REGULAR', 9, 1, 90.0),
+              ],
             });
           }
           if (p.contains('/attendance/sessions/')) {
             return _json({
-              'session': session('DRAFT'),
-              'counts': counts(),
+              'session': session('FINAL'),
+              'counts': {
+                'total': 3,
+                'present': 1,
+                'late': 1,
+                'excused': 0,
+                'absent': 1,
+                'unmarked': 0,
+              },
               'rosterDrift': {'added': 0, 'removed': 0},
-              'total': marks.length,
+              'total': 3,
               'offset': 0,
               'limit': 100,
               'items': [
-                for (final e in marks.entries)
-                  {
-                    'userId': e.key,
-                    'student_code': '${2290000 + e.key}',
-                    'status': e.value,
-                  },
+                {'userId': 1, 'student_code': '2290001', 'status': 'ABSENT'},
+                {'userId': 2, 'student_code': '2290002', 'status': 'PRESENT'},
+                {'userId': 3, 'student_code': '2290003', 'status': 'LATE'},
               ],
             });
           }
@@ -677,25 +734,29 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(
-          find.text('LMS chưa có dữ liệu điểm danh cho lớp này.'),
-          findsOneWidget,
-        );
-        await tester.tap(find.byKey(const Key('attendance-create')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('new-session-ok')));
-        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
-        expect(writes, hasLength(1));
+        expect(find.byKey(const Key('attendance-create')), findsNothing);
+        expect(find.text('Vắng nhiều (1)'), findsOneWidget);
+        expect(find.text('Đi học đều (2)'), findsOneWidget);
+        // Mặc định nhóm Vắng nhiều: chỉ sinh viên vắng 4 buổi.
+        expect(find.text('2290001'), findsOneWidget);
+        expect(find.text('2290002'), findsNothing);
+        await tester.tap(find.text('Đi học đều (2)'));
+        await tester.pumpAndSettle();
+        expect(find.text('2290002'), findsOneWidget);
+        expect(find.text('2290003'), findsOneWidget);
+        expect(find.text('2290001'), findsNothing);
+        // Mở một buổi: chỉ xem trạng thái từng sinh viên.
+        await tester.ensureVisible(find.byKey(const Key('session-7')));
+        await tester.tap(find.byKey(const Key('session-7')));
+        await tester.pumpAndSettle();
         expect(
-          (jsonDecode(writes.single.body) as Map)['requestId'],
-          isA<String>(),
-        );
-        expect(
-          find.byKey(const Key('session-counts')),
+          find.byKey(const Key('attendance-session-view')),
           findsOneWidget,
-          reason: 'màn ghi nhận đã mở',
         );
+        expect(find.text('Vắng'), findsWidgets);
+        expect(find.text('Đi trễ'), findsWidgets);
+        expect(writes, isEmpty, reason: 'không có yêu cầu ghi nào');
       },
     );
 
