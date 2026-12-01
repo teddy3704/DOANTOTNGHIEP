@@ -119,7 +119,7 @@ class TeacherLmsActivityCard extends StatelessWidget {
               const SizedBox(height: 8),
               Text('Hoạt động theo tuần', style: theme.textTheme.titleSmall),
               const SizedBox(height: 4),
-              WeeklyBars(weeks: a.weekly),
+              WeeklyBars(weeks: a.weekly, daily: a.daily, asOf: a.asOf),
             ],
           ],
           const SizedBox(height: 4),
@@ -131,46 +131,216 @@ class TeacherLmsActivityCard extends StatelessWidget {
 }
 
 /// Biểu đồ cột theo tuần (số sự kiện); có nhãn đọc màn hình cho cả biểu đồ.
+/// 01/12: có [daily] thì mỗi cột chạm được → bảng chi tiết 7 ngày của tuần (ngày nào vào học, bao nhiêu thao tác,
+/// mấy giờ). Ngày sau mốc dữ liệu [asOf] ghi rõ "Sau ngày xuất dữ liệu", không ghi là "Không vào học".
 class WeeklyBars extends StatelessWidget {
   final List<(DateTime, int)> weeks;
-  const WeeklyBars({super.key, required this.weeks});
+  final List<LmsDay> daily;
+  final DateTime? asOf;
+  const WeeklyBars({
+    super.key,
+    required this.weeks,
+    this.daily = const [],
+    this.asOf,
+  });
+
+  static String _dm(DateTime d) =>
+      '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final maxV = weeks.fold<int>(1, (m, w) => w.$2 > m ? w.$2 : m);
     final total = weeks.fold<int>(0, (s, w) => s + w.$2);
-    return Semantics(
-      label:
-          '${weeks.length} tuần, tổng $total hoạt động, tuần nhiều nhất $maxV',
-      excludeSemantics: true,
-      child: SizedBox(
-        key: const Key('lms-weekly-bars'),
-        height: 64,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            for (final w in weeks)
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 1.5),
-                  child: FractionallySizedBox(
-                    heightFactor: w.$2 == 0
-                        ? 0.02
-                        : (w.$2 / maxV).clamp(0.06, 1.0),
-                    alignment: Alignment.bottomCenter,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        borderRadius: const BorderRadius.vertical(
-                          top: Radius.circular(3),
+    final tappable = daily.isNotEmpty;
+    final step = weeks.length > 8 ? 2 : 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(
+          label:
+              '${weeks.length} tuần, tổng $total hoạt động, tuần nhiều nhất $maxV',
+          child: SizedBox(
+            key: const Key('lms-weekly-bars'),
+            height: 64,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < weeks.length; i++)
+                  Expanded(
+                    child: Semantics(
+                      button: tappable,
+                      label:
+                          'Tuần ${_dm(weeks[i].$1)}: ${weeks[i].$2} hoạt động',
+                      excludeSemantics: true,
+                      child: InkWell(
+                        key: Key('lms-week-$i'),
+                        onTap: tappable
+                            ? () => showWeekDays(context, weeks[i])
+                            : null,
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 1.5),
+                          child: Align(
+                            alignment: Alignment.bottomCenter,
+                            child: FractionallySizedBox(
+                              heightFactor: weeks[i].$2 == 0
+                                  ? 0.02
+                                  : (weeks[i].$2 / maxV).clamp(0.06, 1.0),
+                              widthFactor: 1,
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  color: scheme.primary,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(3),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
                         ),
                       ),
                     ),
                   ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 2),
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              for (var i = 0; i < weeks.length; i++)
+                Expanded(
+                  child: i % step == 0
+                      ? FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            _dm(weeks[i].$1),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          ),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-          ],
+            ],
+          ),
+        ),
+        if (tappable)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              'Chạm vào một cột để xem sinh viên vào học ngày nào.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    );
+  }
+
+  static const _weekdays = [
+    'Thứ Hai',
+    'Thứ Ba',
+    'Thứ Tư',
+    'Thứ Năm',
+    'Thứ Sáu',
+    'Thứ Bảy',
+    'Chủ nhật',
+  ];
+
+  /// Bảng chi tiết 7 ngày (thứ Hai → Chủ nhật) của một tuần.
+  Future<void> showWeekDays(BuildContext context, (DateTime, int) week) {
+    final start = DateTime(week.$1.year, week.$1.month, week.$1.day);
+    final byDay = {
+      for (final d in daily) DateTime(d.date.year, d.date.month, d.date.day): d,
+    };
+    final cutoff = asOf == null
+        ? null
+        : DateTime(asOf!.year, asOf!.month, asOf!.day);
+    final days = [for (var i = 0; i < 7; i++) start.add(Duration(days: i))];
+    final active = days.where(byDay.containsKey).length;
+    final counted = days
+        .where((d) => cutoff == null || !d.isAfter(cutoff))
+        .length;
+    return showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (context) {
+        final theme = Theme.of(context);
+        return SafeArea(
+          child: SingleChildScrollView(
+            key: const Key('lms-week-days'),
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Tuần ${_dm(start)} – ${_dm(days.last)}',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${week.$2} hoạt động · vào học $active/$counted ngày',
+                  style: theme.textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 8),
+                for (var i = 0; i < 7; i++)
+                  _dayTile(
+                    context,
+                    _weekdays[i],
+                    days[i],
+                    byDay[days[i]],
+                    cutoff != null && days[i].isAfter(cutoff),
+                  ),
+                const SizedBox(height: 8),
+                Text(
+                  'Theo nhật ký LMS, chỉ tính thao tác của chính sinh viên; giờ Việt Nam.',
+                  style: theme.textTheme.bodySmall,
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _dayTile(
+    BuildContext context,
+    String weekday,
+    DateTime date,
+    LmsDay? d,
+    bool afterExport,
+  ) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final String detail;
+    if (afterExport) {
+      detail = 'Sau ngày xuất dữ liệu';
+    } else if (d == null) {
+      detail = 'Không vào học';
+    } else {
+      final time = d.firstAt == null
+          ? ''
+          : d.firstAt == d.lastAt
+          ? ' · lúc ${d.firstAt}'
+          : ' · ${d.firstAt}–${d.lastAt}';
+      detail = '${d.events} hoạt động$time';
+    }
+    return ListTile(
+      dense: true,
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        d != null ? Icons.check_circle : Icons.remove_circle_outline,
+        color: d != null ? scheme.primary : scheme.outline,
+        size: 20,
+      ),
+      title: Text('$weekday ${_dm(date)}'),
+      trailing: Text(
+        detail,
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: d != null ? null : scheme.outline,
+          fontWeight: d != null ? FontWeight.w600 : null,
         ),
       ),
     );

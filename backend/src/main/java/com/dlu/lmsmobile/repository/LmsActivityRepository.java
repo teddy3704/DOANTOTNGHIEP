@@ -39,6 +39,22 @@ public class LmsActivityRepository {
             """, userId, courseId);
     }
 
+    /**
+     * 01/12 — số sự kiện theo NGÀY (giờ Việt Nam) của (sinh viên, học phần), cùng nguồn và cùng điều kiện với
+     * {@link #weekly}: chỉ hành động của chính sinh viên (không đăng nhập thay, không ẩn danh). Kèm giờ thao tác đầu và
+     * cuối trong ngày. Chỉ những ngày có sự kiện; dùng chỉ mục log_user_course_time.
+     */
+    public List<Map<String, Object>> daily(long userId, long courseId) {
+        return jdbc.queryForList("""
+            SELECT t::date AS day, count(*) AS events,
+                   to_char(min(t), 'HH24:MI') AS first_at, to_char(max(t), 'HH24:MI') AS last_at
+            FROM (SELECT to_timestamp(l.timecreated) AT TIME ZONE 'Asia/Ho_Chi_Minh' AS t
+                  FROM moodle_ext.log l
+                  WHERE l.userid = ? AND l.courseid = ? AND l.realuserid IS NULL AND l.anonymous = 0) x
+            GROUP BY 1 ORDER BY 1
+            """, userId, courseId);
+    }
+
     /** Toàn lớp (danh sách lớp đã loại tài khoản thử): số SV, chưa có dữ liệu, không vào ≥ 14 ngày tính tới mốc. */
     public Map<String, Object> classSummary(long courseId) {
         return jdbc.queryForMap("""

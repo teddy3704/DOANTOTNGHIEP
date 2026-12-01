@@ -138,6 +138,76 @@ void main() {
     },
   );
 
+  testWidgets('01/12: chạm một cột tuần hiện ngày nào sinh viên vào học', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 1200);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final api = testApi(
+      client: MockClient(
+        (r) async => _json({
+          ..._base,
+          'hasData': true,
+          'daysSinceLastAccess': 0,
+          'activeDays14': 3,
+          'resourceViews': 2,
+          'assignmentViews': 1,
+          'weekly': [
+            {'weekStart': '2026-11-02', 'events': 7},
+            {'weekStart': '2026-11-09', 'events': 3},
+          ],
+          'daily': [
+            {
+              'date': '2026-11-03',
+              'events': 5,
+              'firstAt': '08:12',
+              'lastAt': '10:45',
+            },
+            {
+              'date': '2026-11-05',
+              'events': 2,
+              'firstAt': '21:00',
+              'lastAt': '21:00',
+            },
+            {
+              'date': '2026-11-12',
+              'events': 3,
+              'firstAt': '19:50',
+              'lastAt': '20:30',
+            },
+          ],
+          'groups': [],
+        }),
+      ),
+    );
+    await tester.pumpWidget(
+      _host(TeacherLmsActivityCard(api: api, courseId: 7, studentId: 9)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Chạm vào một cột để xem sinh viên vào học ngày nào.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.byKey(const Key('lms-week-0')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tuần 02/11 – 08/11'), findsOneWidget);
+    expect(find.text('7 hoạt động · vào học 2/7 ngày'), findsOneWidget);
+    expect(find.text('Thứ Ba 03/11'), findsOneWidget);
+    expect(find.text('5 hoạt động · 08:12–10:45'), findsOneWidget);
+    expect(find.text('2 hoạt động · lúc 21:00'), findsOneWidget);
+    expect(find.text('Không vào học'), findsNWidgets(5));
+    await tester.tapAt(const Offset(200, 20));
+    await tester.pumpAndSettle();
+    // Tuần cuối: ngày sau mốc dữ liệu (12/11) không bị coi là "Không vào học".
+    await tester.tap(find.byKey(const Key('lms-week-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('3 hoạt động · vào học 1/4 ngày'), findsOneWidget);
+    expect(find.text('Sau ngày xuất dữ liệu'), findsNWidgets(3));
+    expect(find.text('Không vào học'), findsNWidgets(3));
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('chi tiết lớp: số SV không vào ≥ 14 ngày', (tester) async {
     final api = testApi(
       client: MockClient(

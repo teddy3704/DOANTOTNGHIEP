@@ -76,6 +76,16 @@ class LmsActivityV4IT {
         assertTrue(((Number) out.get("daysSinceLastAccess")).longValue() >= 0);
         assertNotNull(out.get("weekly"));
         assertNotNull(out.get("groups"));
+        // 01/12: chi tiết theo ngày cùng nguồn với biểu đồ tuần → tổng sự kiện theo ngày = tổng theo tuần.
+        @SuppressWarnings("unchecked") List<Map<String, Object>> daily = (List<Map<String, Object>>) out.get("daily");
+        @SuppressWarnings("unchecked") List<Map<String, Object>> weekly = (List<Map<String, Object>>) out.get("weekly");
+        assertFalse(daily.isEmpty(), "sinh viên có dữ liệu thì có ít nhất một ngày");
+        assertEquals(weekly.stream().mapToLong(w -> l(w.get("events"))).sum(),
+            daily.stream().mapToLong(d -> l(d.get("events"))).sum(), "tổng theo ngày = tổng theo tuần");
+        for (Map<String, Object> d : daily) {
+            assertTrue(String.valueOf(d.get("date")).compareTo("2026-11-12") <= 0, "không có ngày sau mốc dữ liệu");
+            assertTrue(String.valueOf(d.get("firstAt")).compareTo(String.valueOf(d.get("lastAt"))) <= 0);
+        }
     }
 
     @Test
@@ -104,6 +114,7 @@ class LmsActivityV4IT {
         Map<String, Object> mine = service.forStudent(l(k.get("userid")), l(k.get("courseid")));
         assertEquals(true, mine.get("hasData"));
         assertNull(mine.get("weekly"), "sinh viên không cần biểu đồ tuần");
+        assertNull(mine.get("daily"), "chi tiết theo ngày chỉ cho giảng viên");
         Long notMine = jdbc.queryForObject("""
             SELECT min(courseid) FROM moodle_ext.log WHERE courseid > 1 AND courseid NOT IN
               (SELECT courseid FROM derived.student_course_progress WHERE userid = ?)

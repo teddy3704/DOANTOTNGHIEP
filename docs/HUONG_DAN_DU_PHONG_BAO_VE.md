@@ -62,3 +62,12 @@ dòng trên màn với API theo MSSV; xong thì dọn bằng `tools\Remove-Atten
 - Kiểm: flutter analyze sạch; flutter test 554/554 ở cả hai chế độ; kiểm tay trên điện thoại (mở/thu gọn, ẩn danh). E2E trên emulator CHƯA chạy lại cho bản này.
 - Bản trước đã qua E2E 18/18: `dlu-lms-group-v4b-6750987B.apk` (1.2.2+14), dùng nếu bản mới có vấn đề: `adb install -r -d -t <tệp>`.
 - Điện thoại thật: `tools\Start-Demo.ps1 -PhysicalDevice`.
+
+## 7. Bản cài 1.2.4+16 (01/12/2026)
+
+- Thay đổi: hồ sơ sinh viên phía giảng viên › Hoạt động trên LMS › biểu đồ "Hoạt động theo tuần": chạm một cột → bảng 7 ngày của tuần
+  (ngày nào vào học, số thao tác, giờ đầu–cuối; ngày sau mốc dữ liệu ghi "Sau ngày xuất dữ liệu"). Máy chủ trả thêm `daily`
+  (chỉ cho giảng viên), cùng nguồn nhật ký với biểu đồ tuần.
+- Kiểm: mvn 453/0/1 (gồm IT v4: tổng theo ngày = tổng theo tuần); flutter analyze sạch; flutter test 555/555 cả hai chế độ.
+  E2E trên emulator CHƯA chạy lại cho bản này.
+- `dlu-lms-group-defense.apk` = `dlu-lms-group-v4d-20DDD5A3.apk`; đã cài trên điện thoại thật. Bản trước: v4c (1.2.3), v4b (1.2.2, đã qua E2E).

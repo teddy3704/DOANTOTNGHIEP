@@ -7,6 +7,9 @@ class LmsActivity {
   final DateTime? asOf, lastAccess;
   final int? daysSinceLastAccess, activeDays14, resourceViews, assignmentViews;
   final List<(DateTime, int)> weekly;
+
+  /// 01/12: những ngày có hoạt động (giảng viên chạm một cột tuần để xem chi tiết).
+  final List<LmsDay> daily;
   final List<String> groups;
   final String note;
 
@@ -20,6 +23,7 @@ class LmsActivity {
     this.resourceViews,
     this.assignmentViews,
     this.weekly = const [],
+    this.daily = const [],
     this.groups = const [],
     this.note = '',
   });
@@ -38,12 +42,35 @@ class LmsActivity {
         if (w is Map && _date(w['weekStart']) != null)
           (_date(w['weekStart'])!, _int(w['events']) ?? 0),
     ],
+    daily: [
+      for (final d in (j['daily'] is List ? j['daily'] as List : const []))
+        if (d is Map && _date(d['date']) != null)
+          LmsDay(
+            date: _date(d['date'])!,
+            events: _int(d['events']) ?? 0,
+            firstAt: d['firstAt']?.toString(),
+            lastAt: d['lastAt']?.toString(),
+          ),
+    ],
     groups: [
       for (final g in (j['groups'] is List ? j['groups'] as List : const []))
         if (g is String && g.trim().isNotEmpty) g,
     ],
     note: j['note']?.toString() ?? '',
   );
+}
+
+/// Một ngày có hoạt động: số thao tác và giờ thao tác đầu/cuối (giờ Việt Nam, "HH:mm").
+class LmsDay {
+  final DateTime date;
+  final int events;
+  final String? firstAt, lastAt;
+  const LmsDay({
+    required this.date,
+    required this.events,
+    this.firstAt,
+    this.lastAt,
+  });
 }
 
 /// Tổng hợp một lớp: số SV không vào học phần từ [inactiveDays] ngày trở lên (tính tới ngày xuất dữ liệu).

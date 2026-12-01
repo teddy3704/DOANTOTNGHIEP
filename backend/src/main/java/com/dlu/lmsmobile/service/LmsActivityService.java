@@ -52,7 +52,7 @@ public class LmsActivityService {
         if (!features.moodleExt()) return unavailable();
         if (!repo.inRoster(courseId, studentId)) throw new ForbiddenException("NOT_IN_YOUR_CLASS");
         return card(repo.asOf(), repo.studentCourse(studentId, courseId), repo.weekly(studentId, courseId),
-            repo.groupsOf(studentId, courseId));
+            repo.groupsOf(studentId, courseId), repo.daily(studentId, courseId));
     }
 
     public Map<String, Object> classSummary(long teacherId, long courseId) {
@@ -84,6 +84,12 @@ public class LmsActivityService {
 
     /** Một sinh viên × học phần. Không có sự kiện nào: hasData = false (ứng dụng hiện "Chưa có dữ liệu truy cập", không hiện 0). */
     static Map<String, Object> card(Long asOf, Map<String, Object> row, List<Map<String, Object>> weekly, List<String> groups) {
+        return card(asOf, row, weekly, groups, null);
+    }
+
+    /** 01/12: daily = ngày có hoạt động (giảng viên bấm một cột tuần để xem sinh viên vào học ngày nào, mấy giờ). */
+    static Map<String, Object> card(Long asOf, Map<String, Object> row, List<Map<String, Object>> weekly, List<String> groups,
+                                    List<Map<String, Object>> daily) {
         Map<String, Object> out = base(asOf);
         out.put("hasData", row != null);
         if (row != null) {
@@ -105,6 +111,18 @@ public class LmsActivityService {
             out.put("weekly", w);
         }
         if (groups != null) out.put("groups", groups);
+        if (daily != null) {
+            List<Map<String, Object>> d = new ArrayList<>();
+            for (Map<String, Object> r : daily) {
+                Map<String, Object> m = new LinkedHashMap<>();
+                m.put("date", String.valueOf(r.get("day")));
+                m.put("events", lng(r.get("events")));
+                m.put("firstAt", r.get("first_at"));
+                m.put("lastAt", r.get("last_at"));
+                d.add(m);
+            }
+            out.put("daily", d);
+        }
         return out;
     }
 
