@@ -77,7 +77,7 @@ function Run-AllTeachersStrict {
             Sign-In $l 'lượt ghi danh' "GV-$k đăng nhập"
             $s = Login-Api $l
             $sum = Get-Api "/dev/teachers/$($s.userId)/classes/summary?groupBy=term" $s
-            $want = @(In-Db @((Get-Content -Raw $f.FullName | ConvertFrom-Json).course_ids | ForEach-Object { [long]$_ }))
+            $want = @((Get-Content -Raw $f.FullName | ConvertFrom-Json).course_ids | ForEach-Object { [long]$_ })
             $got = @(All-Classes $s | ForEach-Object { [long]$_.courseId })
             Compare-Set $got $want "GV-${k}: tập lớp API = nguồn phân công"
             Assert ($sum.totals.classes -eq $want.Count) 'số tổng API = nguồn'

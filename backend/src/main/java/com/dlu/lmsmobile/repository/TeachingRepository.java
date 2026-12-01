@@ -58,9 +58,6 @@ public class TeachingRepository {
                        COALESCE(n.student_count, 0) AS student_count, COALESCE(co.co_teachers, 0) AS co_teachers
                 FROM mine m JOIN derived.teaching_courses c ON c.courseid = m.courseid
                 LEFT JOIN counts n ON n.courseid = m.courseid LEFT JOIN co ON co.courseid = m.courseid
-                -- 01/12 (chủ dự án): "Lớp tôi dạy" đúng theo CSDL: chỉ lớp có trong CSDL LMS (DAY_DU); lớp chỉ có
-                -- trong tệp danh sách lớp các năm trước (CHI_GHI_DANH, không có trong lms.course) không hiện.
-                WHERE c.data_scope = 'DAY_DU'
                 ORDER BY c.startdate DESC, m.courseid""", teacherId);
         }
         return jdbc.queryForList("""

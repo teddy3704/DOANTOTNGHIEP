@@ -179,8 +179,8 @@ Scenario 'G1-lop-toi-day' {
     $state.gv = Login-Api $tLogin
     $sum = Get-Api "/dev/teachers/$($state.gv.userId)/classes/summary?groupBy=term" $state.gv
     Assert ([bool](Wait-Ui ([regex]::Escape((TotalsText $sum))) 30)) 'số tổng trên màn = API summary'
-    $want = @(In-Db @((Get-Content -Raw $tf.FullName | ConvertFrom-Json).course_ids | ForEach-Object { [long]$_ })).Count
-    Assert ($sum.totals.classes -eq $want) "API classes = lớp trong CSV gốc có trong CSDL ($want)"
+    $want = @((Get-Content -Raw $tf.FullName | ConvertFrom-Json).course_ids).Count
+    Assert ($sum.totals.classes -eq $want) "API classes = CSV gốc ($want)"
     Shot 'G1-lop-toi-day'
     # 29/11: E2E đối chiếu dòng trên màn với API theo MSSV → TẮT "Chế độ trình chiếu" của app nếu còn bật
     # (Record-Demo bật nó cho video). Chỉ có tác dụng khi backend không ép ẩn danh (Start-Demo -AllowNames).

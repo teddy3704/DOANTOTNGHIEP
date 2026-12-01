@@ -21,6 +21,16 @@ $adbExe = 'D:\DLU-LMS\Android\Sdk\platform-tools\adb.exe'
 $package = 'com.example.lms_mobile_app'
 $clock = [Diagnostics.Stopwatch]::new()
 $segments = [Collections.Generic.List[object]]::new()
+# Quay lại vài đoạn (-Only): giữ các đoạn đã quay trước đó, thay đoạn trùng tên.
+$segFile = Join-Path $Out 'segments.json'
+$prev = @(if (Test-Path $segFile) { Get-Content -Raw $segFile | ConvertFrom-Json })
+function Save-Segments {
+    $all = @{}
+    foreach ($x in $prev) { $all[$x.name] = $x }
+    foreach ($x in $segments) { $all[$x.name] = $x }
+    $ordered = @($all.Values | Sort-Object @{ e = { if ($_.name -like 'sv*') { 0 } else { 1 } } }, name)
+    ConvertTo-Json -InputObject $ordered -Depth 5 | Set-Content -Encoding utf8 $segFile
+}
 $script:cur = $null
 
 function Nav([int]$i) {
@@ -50,7 +60,7 @@ function Stop-Seg {
     & $adbExe -s $Serial pull "/sdcard/$($script:cur.name).mp4" (Join-Path $Out $script:cur.file) 2>$null | Out-Null
     & $adbExe -s $Serial shell rm -f "/sdcard/$($script:cur.name).mp4" | Out-Null
     $segments.Add($script:cur)
-    ($segments | ConvertTo-Json -Depth 5) | Set-Content -Encoding utf8 (Join-Path $Out 'segments.json')
+    Save-Segments
 }
 # Một thao tác: chú thích hiện từ lúc bắt đầu thao tác; lỗi thì ghi lại và chạy tiếp.
 function Step([string]$caption, [scriptblock]$b, [int]$hold = 2) {
@@ -132,13 +142,13 @@ try {
     }
     if (Want 'sv05') {
         Start-Seg 'sv05-viec-can-lam' 'Sinh viên · Việc cần làm'
-        Step 'Việc cần làm: quá hạn, sắp hạn, đã xong' { Tap-Node (Nav 2); Top } 3
-        Step 'Lọc: Quá hạn' { Tap-Ui '^Quá hạn$' 10 -Clickable | Out-Null } 3
+        Step 'Việc cần làm: quá hạn, sắp hạn, đã xong' { Tap-Node (Nav 2); Start-Sleep 2; Wait-Ui '^Chưa làm$' 30 -Clickable | Out-Null } 3
+        Step 'Lọc: Quá hạn' { Tap-Ui '^Quá hạn$' 30 -Clickable | Out-Null } 3
         Step 'Mỗi việc: mở LMS để nộp bài, thêm vào kế hoạch' { Slow-Scroll 1 600 } 3
         Step 'Thêm một việc vào kế hoạch: chọn ngày và thời lượng' { Tap-Node (@(Find-Ui '^Thêm vào kế hoạch$' -Clickable | Sort-Object Y)[0]); Start-Sleep 2 } 4
         Step 'Đóng (không lưu)' { Back; Start-Sleep 1; if (Find-Ui '^Ngày học$') { Back } } 1
-        Step 'Lọc: Đã xong' { Top; Tap-Ui '^Đã xong$' 10 -Clickable | Out-Null } 3
-        Step 'Tất cả việc' { Tap-Ui '^Tất cả$' 10 -Clickable | Out-Null } 2
+        Step 'Lọc: Đã xong' { $n = Scroll-To '^Đã xong$' 0; if (-not $n) { Swipe-Down 900; Start-Sleep 1; Swipe-Down 900; Start-Sleep 2 }; Tap-Ui '^Đã xong$' 30 -Clickable | Out-Null } 3
+        Step 'Tất cả việc' { Tap-Ui '^Tất cả$' 30 -Clickable | Out-Null } 2
         Stop-Seg
     }
     if (Want 'sv06') {
@@ -226,7 +236,7 @@ try {
         # Máy chủ chạy -ForceAnonymize khi quay: mọi danh sách là "SV nn" bất kể công tắc.
         Start-Seg 'gv02-chi-tiet-lop' 'Giảng viên · Chi tiết lớp và hồ sơ sinh viên'
         Step 'Mở một lớp: sĩ số, đồng giảng, các chức năng của lớp' { Top; Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match '\d+ SV' -and $_.Y -gt 500 } | Sort-Object Y)[0]) } 4
-        Step 'Danh sách sinh viên của lớp (chế độ trình chiếu: SV 01, SV 02…)' { Tap-Text '^Danh sách sinh viên|^Sinh viên của lớp|sinh viên$' } 4
+        Step 'Danh sách sinh viên của lớp (chế độ trình chiếu: SV 01, SV 02…)' { Tap-Text '^Sinh viên \d+ sinh viên'; Wait-Ui '^SV \d+' 30 | Out-Null } 4
         Step 'Hồ sơ học tập của một sinh viên' { Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match '^SV \d+' } | Sort-Object Y)[0]) } 4
         Step 'Hoạt động trên LMS: lần vào gần nhất, số ngày hoạt động, theo tuần' { Scroll-To 'Hoạt động theo tuần|Hoạt động trên LMS' 10 | Out-Null } 3
         Step 'Chạm một cột tuần: sinh viên vào học ngày nào, mấy giờ' {
@@ -241,7 +251,7 @@ try {
     if (Want 'gv03') {
         Start-Seg 'gv03-can-ho-tro' 'Giảng viên · Sinh viên cần hỗ trợ'
         Step 'Cần hỗ trợ: sinh viên mức Đỏ, Vàng kèm lý do' { Back-To-Tab 1 } 4
-        Step 'Lọc mức Đỏ' { Tap-Ui '^Đỏ$' 10 -Clickable | Out-Null } 3
+        Step 'Lọc mức Đỏ' { Wait-Ui '^Học phần' 60 | Out-Null; Tap-Ui '^Đỏ$' 30 -Clickable | Out-Null } 3
         Step 'Lọc mức Vàng' { Tap-Ui '^Vàng$' 10 -Clickable | Out-Null } 3
         Step 'Mở một sinh viên: lý do, ghi chú, nhắc riêng' { Tap-Ui '^Tất cả$' 10 -Clickable | Out-Null; Start-Sleep 1; Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match 'bài quá hạn|Chưa từng nộp' -and $_.Y -gt 600 } | Sort-Object Y)[0]) } 4
         Step 'Nhắc riêng: chọn mẫu tin nhắn (không gửi trong demo)' { $r = Scroll-To 'Nhắc riêng|Gửi nhắc' 6; if ($r) { Tap-Node $r; Start-Sleep 2; Back } } 3
@@ -281,8 +291,8 @@ try {
         Step 'Vắng nhiều: vắng từ 3 buổi hoặc có mặt dưới 80%' { Tap-Ui '^Vắng nhiều \(' 10 -Clickable | Out-Null; Slow-Scroll 1 500 } 4
         Step 'Đi học đều: có mặt từ 90%, vắng không quá 1 buổi' { Top; Tap-Ui '^Đi học đều \(' 10 -Clickable | Out-Null } 4
         Step 'Danh sách các buổi học' { Scroll-To '^Các buổi học' 12 | Out-Null; Slow-Scroll 1 500 } 3
-        Step 'Mở một buổi: trạng thái từng sinh viên' { Tap-Node (@(Get-UiNodes | Where-Object { $_.Clickable -and $_.Label -match 'Buổi \d+' } | Sort-Object Y)[0]) } 4
-        Step 'Lọc sinh viên vắng của buổi' { Tap-Ui '^Vắng$' 10 -Clickable | Out-Null } 4
+        Step 'Mở một buổi: trạng thái từng sinh viên' { $b = Scroll-To 'Buổi \d+ Có mặt' 30; if (-not $b) { throw 'không thấy buổi' }; Tap-Node $b; Wait-Ui '^Tất cả$' 20 | Out-Null } 4
+        Step 'Lọc sinh viên vắng của buổi' { Tap-Ui '^Vắng$' 20 -Clickable | Out-Null } 4
         Step 'Quay lại' { Back; Start-Sleep 1; Back; Start-Sleep 1; Back } 1
         Stop-Seg
     }
@@ -295,6 +305,6 @@ try {
     }
 } finally {
     & $adbExe -s $Serial shell pkill -INT screenrecord 2>$null | Out-Null
-    ($segments | ConvertTo-Json -Depth 5) | Set-Content -Encoding utf8 (Join-Path $Out 'segments.json')
+    Save-Segments
 }
 $segments | ForEach-Object { "{0,-24} {1,3} bước, lỗi {2}" -f $_.name, $_.steps.Count, @($_.steps | Where-Object { -not $_.ok }).Count }

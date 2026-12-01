@@ -27,7 +27,7 @@ FOOT = 'Dữ liệu LMS thật của Trường Đại học Đà Lạt · bản 
 
 def tf(name, text):
     p = os.path.join(work, name)
-    with open(p, 'w', encoding='utf-8') as f:
+    with open(p, 'w', encoding='utf-8', newline=chr(10)) as f:
         f.write(text)
     return p.replace('\\', '/').replace(':', '\\:')
 
@@ -53,9 +53,9 @@ def duration(path):
 
 def card(name, title, sub, seconds=4):
     out = os.path.join(work, f'{name}.mp4')
-    vf = (f"drawtext=fontfile='{FONT_B}':textfile='{tf(name + '-t.txt', wrap(title, 34))}':fontcolor={GREEN}:fontsize=64:"
+    vf = (f"drawtext=expansion=none:fontfile='{FONT_B}':textfile='{tf(name + '-t.txt', wrap(title, 34))}':fontcolor={GREEN}:fontsize=64:"
           f"x=(w-text_w)/2:y=(h/2)-140:line_spacing=18,"
-          f"drawtext=fontfile='{FONT}':textfile='{tf(name + '-s.txt', wrap(sub, 60))}':fontcolor={INK}:fontsize=36:"
+          f"drawtext=expansion=none:fontfile='{FONT}':textfile='{tf(name + '-s.txt', wrap(sub, 60))}':fontcolor={INK}:fontsize=36:"
           f"x=(w-text_w)/2:y=(h/2)+40:line_spacing=14")
     run(['-f', 'lavfi', '-i', f'color=c={BG}:s=1920x1080:d={seconds}:r=30', '-vf', vf,
          '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '24', '-preset', 'veryfast', out])
@@ -76,11 +76,11 @@ def segment(seg, idx):
     ]
     chain = '[base]'
     draws = [
-        f"drawtext=fontfile='{FONT}':text='{idx:02d}':fontcolor={MUTED}:fontsize=40:x=760:y=110",
-        f"drawtext=fontfile='{FONT_B}':textfile='{tf(seg['name'] + '-title.txt', wrap(seg['title'], 30))}':"
-        f"fontcolor={GREEN}:fontsize=58:x=760:y=170:line_spacing=16",
-        f"drawbox=x=760:y=330:w=1060:h=4:color={GREEN}@0.6:t=fill",
-        f"drawtext=fontfile='{FONT}':textfile='{tf('foot.txt', FOOT)}':fontcolor={MUTED}:fontsize=24:x=760:y=1010",
+        f"drawtext=expansion=none:fontfile='{FONT}':text='{idx:02d}':fontcolor={MUTED}:fontsize=40:x=760:y=110",
+        f"drawtext=expansion=none:fontfile='{FONT_B}':textfile='{tf(seg['name'] + '-title.txt', wrap(seg['title'], 36))}':"
+        f"fontcolor={GREEN}:fontsize=50:x=760:y=170:line_spacing=12",
+        f"drawbox=x=760:y=320:w=1060:h=4:color={GREEN}@0.6:t=fill",
+        f"drawtext=expansion=none:fontfile='{FONT}':textfile='{tf('foot.txt', FOOT)}':fontcolor={MUTED}:fontsize=24:x=760:y=1010",
     ]
     for i, s in enumerate(steps):
         start = max(0.0, float(s['t']))
@@ -88,8 +88,8 @@ def segment(seg, idx):
         if end <= start:
             continue
         draws.append(
-            f"drawtext=fontfile='{FONT}':textfile='{tf(f'{seg['name']}-{i}.txt', wrap(s['caption'], 34))}':"
-            f"fontcolor={INK}:fontsize=46:x=760:y=400:line_spacing=18:enable='between(t,{start:.2f},{end:.2f})'")
+            f"drawtext=expansion=none:fontfile='{FONT}':textfile='{tf(f'{seg['name']}-{i}.txt', wrap(s['caption'], 34))}':"
+            f"fontcolor={INK}:fontsize=44:x=760:y=380:line_spacing=14:enable='between(t,{start:.2f},{end:.2f})'")
     filters.append(chain + ','.join(draws) + '[v]')
     out = os.path.join(work, f"{idx:02d}-{seg['name']}.mp4")
     run(['-i', src, '-filter_complex', ';'.join(filters), '-map', '[v]', '-r', '30',
